@@ -17,22 +17,23 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 3;
+var API_VERSION = 4;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
-  leads: ['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority'],
-  customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note'],
+  leads: ['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender'],
+  customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender'],
   deliveries: ['id','customer_id','date','shifts','assignment_id'],
   invoices: ['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
   payments: ['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
   staff: ['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes'],
-  assignments: ['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes'],
+  assignments: ['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes','link','link_on','interval','chart'],
   feedback: ['id','customer_id','date','source','stage','staff_id','vendor_id','r1','r2','r3','r4','r5','overall','decision','comment','action'],
   sources: ['id','created','name','channel','org','contact','phone','email','area','notes','active'],
   activities: ['id','date','ref','ref_id','kind','text','next_date'],
   orders: ['id','number','customer_id','date','start_date','end_date','closed','notes'],
   order_lines: ['id','order_id','name','service','uom','qty','rate','vendor_id','vrate','notes'],
+  care_logs: ['id','customer_id','assignment_id','staff_id','kind','chart','created','edited','temp','temp_unit','pulse','rr','bp','spo2','o2','cbg','insulin','iv','po','drain','urine','notes','task','bowel','mood','appetite','sleep','mobility','signed'],
   settings: ['id','json']
 };
 
@@ -117,6 +118,7 @@ function delete_(name, id) {
 function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents);
+    if (req.action && String(req.action).indexOf('carer') === 0) return out_(carer_(req));
     var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
     if (!token || req.token !== token) return out_({ ok: false, error: 'Wrong passcode' });
     var lock = LockService.getScriptLock();
@@ -133,6 +135,55 @@ function doPost(e) {
       return out_({ ok: false, error: 'Unknown action' });
     } finally { lock.releaseLock(); }
   } catch (err) { return out_({ ok: false, error: String(err) }); }
+}
+
+/* ---------- carer links ----------
+ * A carer gets a private link for one duty (assignment). The link's secret opens only that
+ * patient's chart: it can read the patient's name, age, gender and next of kin, read the care logs
+ * of that patient, and add or edit care logs. It cannot see anything else. Timestamps are set here,
+ * on the server, so they show when the record was really created. Turn a link off in the app.
+ */
+function carer_(req) {
+  var link = String(req.link || '');
+  if (link.length < 20) return { ok: false, error: 'This link is not valid' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var a = readAll_('assignments').filter(function (x) { return x.link === link; })[0];
+    if (!a || a.link_on !== 'Yes') return { ok: false, error: 'This carer link has been switched off. Please contact Swayam Senior Care.' };
+    var c = readAll_('customers').filter(function (x) { return x.id === a.customer_id; })[0] || {};
+    var l = readAll_('leads').filter(function (x) { return x.id === c.lead_id; })[0] || {};
+    var st = readAll_('staff').filter(function (x) { return x.id === a.staff_id; })[0] || {};
+    var now = new Date().toISOString();
+    if (req.action === 'carer') {
+      var since = new Date(Date.now() - 62 * 864e5).toISOString();
+      var logs = readAll_('care_logs').filter(function (x) { return x.customer_id === a.customer_id && x.created >= since; });
+      var set = readAll_('settings'), main = set.filter(function (r) { return r.id === 'main'; })[0];
+      var cfg = main && main.json ? JSON.parse(main.json) : {};
+      var logo = set.filter(function (r) { return String(r.id).indexOf('asset:logo:') === 0; })
+        .sort(function (x, y) { return +x.id.split(':')[2] - +y.id.split(':')[2]; }).map(function (r) { return r.json; }).join('');
+      return { ok: true, version: API_VERSION, now: now,
+        patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', clinical: l.clinical || '' },
+        carer: { name: st.name || '', type: st.type || '' },
+        duty: { id: a.id, shift: a.shift, interval: a.interval || '2', chart: a.chart || 'daily', start_date: a.start_date, end_date: a.end_date },
+        company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo, logs: logs };
+    }
+    if (req.action === 'carerSave') {
+      var row = req.row || {}, cur = row.id ? readAll_('care_logs').filter(function (x) { return x.id === row.id; })[0] : null;
+      if (cur && cur.assignment_id !== a.id) return { ok: false, error: 'You can only edit your own entries' };
+      row.customer_id = a.customer_id; row.assignment_id = a.id; row.staff_id = a.staff_id;
+      if (cur) { row.created = cur.created; row.edited = now; } else { row.id = row.id || Utilities.getUuid(); row.created = now; row.edited = ''; }
+      upsert_('care_logs', row);
+      return { ok: true, row: row };
+    }
+    if (req.action === 'carerDelete') {
+      var d = readAll_('care_logs').filter(function (x) { return x.id === req.id; })[0];
+      if (!d || d.assignment_id !== a.id || d.kind !== 'task') return { ok: false, error: 'Only your own checklist ticks can be removed' };
+      delete_('care_logs', d.id);
+      return { ok: true };
+    }
+    return { ok: false, error: 'Unknown action' };
+  } finally { lock.releaseLock(); }
 }
 
 /**
