@@ -3,6 +3,7 @@
 A small back-office web app for running a home senior-care service: leads, customers, vendors, staff and duty assignments, delivered days, invoices (with PDF), customer and vendor payments, a margin ledger and feedback.
 
 - `index.html` – the whole app (plain HTML + JavaScript, no build step).
+- `manifest.webmanifest`, `sw.js`, `icons/` – make it installable as a phone / desktop app (PWA).
 - `vercel.json` – security headers for hosting on Vercel.
 - `apps-script/Code.gs` – Google Apps Script backend that stores data in a Google Sheet.
 - `apps-script/Private.example.gs` – template for your private seed data (vendors, bank details, logo, payment QR).
@@ -12,6 +13,15 @@ The app can run in two modes:
 - **This device only**: data stays in one browser's local storage. Good for trying it out.
 
 > **Keep private data out of this repo.** Your filled-in `Private.gs` (bank details, vendor phone numbers, payment QR) must never be committed or uploaded to Vercel. It is listed in `.gitignore`.
+
+## Features at a glance
+
+- **Dashboard** with a This month / Quarter / Year switch: active cases, invoiced, collected, open and overdue invoices, vendor payout, an invoiced-vs-collected chart, service mix and vendor balances. The year start (April by default, the Indian financial year) is set in Settings.
+- **Contacts**: one card per customer and vendor with **Call** and **WhatsApp** buttons. 10-digit numbers are treated as India (+91); type `+` and a country code for anything else. On Android, WhatsApp Business opens (switch in Settings). The opening message is editable in Settings.
+- **Phone and laptop layouts**: left sidebar on laptops, bottom bar and menu on phones; tables turn into cards on phones so nothing scrolls sideways. Forms open in a side panel.
+- **App lock**: Settings > App lock turns on Windows Hello (PIN / fingerprint / face) or phone fingerprint / face unlock for that device. The app locks on open and after a few minutes in the background.
+- **Install as an app**: on Android Chrome use menu > *Install app*; on iPhone Safari use Share > *Add to Home Screen*; on a laptop use the install icon in the address bar.
+- **Save errors are visible**: if a change does not reach the Google Sheet, a red banner says why, with a *Retry now* button.
 
 ## Quickest setup: upload the ready-made sheet
 
