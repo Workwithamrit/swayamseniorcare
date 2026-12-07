@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0f6b63">
+<title>Swayam Senior Care – Operations</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root{--pri:#0f6b63;--pri2:#0b524c;--bg:#f4f6f5;--card:#fff;--ink:#1c2523;--mut:#66726f;--line:#dde3e1;--warn:#b45309;--bad:#b42318;--ok:#157347;--soft:#e6f2f0}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--pri);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20}
+header b{font-size:16px;flex:1}
+#sync{font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.18)}
+nav{display:flex;gap:2px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);padding:0 8px;position:sticky;top:46px;z-index:19}
+nav button{border:0;background:none;padding:11px 12px;font:inherit;color:var(--mut);white-space:nowrap;border-bottom:3px solid transparent;cursor:pointer}
+nav button.on{color:var(--pri);border-color:var(--pri);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:14px}
+h2{margin:6px 0 12px;font-size:19px}
+h3{margin:16px 0 8px;font-size:15px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bar .sp{flex:1}
+button.b,a.b{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 12px;border-radius:8px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
+button.b.p{background:var(--pri);border-color:var(--pri);color:#fff}
+button.b.d{color:var(--bad)}
+button.b.s{padding:5px 9px;font-size:13px}
+input,select,textarea{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff;color:var(--ink)}
+.bar input,.bar select{width:auto;min-width:140px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi small{color:var(--mut);display:block}
+.kpi b{font-size:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card h4{margin:0 0 2px;font-size:15px}
+.card .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.m{color:var(--mut);font-size:13px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--pri2);margin:0 4px 4px 0}
+.tag.w{background:#fff3e0;color:var(--warn)}.tag.r{background:#fde8e6;color:var(--bad)}.tag.g{background:#e3f5ea;color:var(--ok)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#f0f4f3;font-weight:600;font-size:12.5px;color:var(--mut)}
+td.n,th.n{text-align:right;white-space:nowrap}
+.tw{overflow-x:auto}
+tr.tot td{font-weight:700;background:#f8faf9}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:14px}
+#modal.on{display:flex}
+.sheet{background:#fff;border-radius:14px;width:100%;max-width:640px;margin:auto}
+.sheet.wide{max-width:900px}
+.sh-h{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;border-radius:14px 14px 0 0;z-index:2}
+.sh-b{padding:14px}
+.x{border:0;background:none;font-size:18px;cursor:pointer}
+form .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.f{display:block}label.f span{display:block;font-size:12.5px;color:var(--mut);margin-bottom:3px}
+label.f.wide{grid-column:1/-1}
+form .act{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.hint{font-size:12.5px;color:var(--mut);margin:6px 0}
+.hint.w{color:var(--warn)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+.cal div{text-align:center;padding:8px 0;border-radius:8px;border:1px solid var(--line);cursor:pointer;font-size:14px;user-select:none}
+.cal div.h{border:0;cursor:default;font-size:12px;color:var(--mut);padding:2px}
+.cal div.e{border:0;cursor:default}
+.cal div.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.cal div.ev{outline:2px dashed #d7a24b}
+.cal div.any{background:#cfe7e3}
+.star{color:#c47f00;letter-spacing:1px}
+table.sm{font-size:13px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:10px;display:none;z-index:99;max-width:90%}
+.setup{max-width:520px;margin:30px auto}
+/* Invoice paper */
+.paper{width:794px;background:#fff;color:#111;border:1px solid #888;font:12.5px/1.5 "Segoe UI",system-ui,Arial,sans-serif}
+.paper *{box-sizing:border-box}
+.paper table{width:100%;border-collapse:collapse;border:0;border-radius:0;background:#fff;font-size:12.5px}
+.paper td,.paper th{padding:5px 8px;line-height:1.5;vertical-align:top;border:0}
+.paper .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid #888;gap:14px}
+.paper .brand{display:flex;align-items:center;gap:12px}
+.paper .brand img{height:60px;width:auto;display:block}
+.paper .brand b{font-size:19px;line-height:1.3;display:block}
+.paper .brand div div{color:#333;line-height:1.4;font-size:12px}
+.paper .ti{text-align:right}.paper .ti h1{margin:0 0 4px;font-size:25px;line-height:1.25;font-weight:400}
+.paper .mt td{padding:4px 20px;border-bottom:1px solid #888}
+.paper .mt td.l{color:#555;white-space:nowrap;width:1%}
+.paper .mt td.bl{border-left:1px solid #888}
+.paper .cu{padding:8px 20px;border-bottom:1px solid #888;background:#fafafa;line-height:1.6}
+.paper .it th{background:#f0f0f0;border-bottom:1px solid #888;border-right:1px solid #888;font-weight:600;text-align:left}
+.paper .it td{border-bottom:1px solid #888;border-right:1px solid #888}
+.paper .it th:last-child,.paper .it td:last-child{border-right:0}
+.paper .n{text-align:right;white-space:nowrap}
+.paper .ft{display:grid;grid-template-columns:1fr 300px}
+.paper .ft .lf{padding:10px 20px;border-right:1px solid #888}
+.paper .ft .rt{display:flex;flex-direction:column;justify-content:space-between;padding:10px 20px}
+.paper .bk{display:flex;gap:18px;align-items:flex-start;margin-top:8px}
+.paper .bk table{width:auto}
+.paper .bk td{padding:1px 10px 1px 0;white-space:nowrap}
+.paper .bk td:first-child{color:#555}
+.paper .qr img{display:block;width:147px;height:auto;image-rendering:pixelated}
+.paper .tt td{padding:3px 0}
+.paper .note{text-align:center;padding:6px;font-size:11.5px;color:#444;border-top:1px solid #888}
+@media(max-width:560px){form .g{grid-template-columns:1fr}.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><b>Swayam Senior Care</b><span id="sync"></span><button class="b s" id="menuBtn" style="display:none" data-act="tab" data-t="settings">⚙ Settings</button></header>
+<nav id="nav" style="display:none"></nav>
+<main id="view"></main>
+<div id="modal"></div>
+<div id="toast"></div>
+
+<script>
+/* ============ helpers ============ */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const today=()=>iso(new Date());
+const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return iso(d)};
+const diffDays=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
+const endOfMonth=s=>{const d=parseD(s);return iso(new Date(d.getFullYear(),d.getMonth()+1,0))};
+const fmtD=s=>s?String(s).split('-').reverse().join('/'):'';
+const inr=n=>Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const inr0=n=>{n=Number(n||0);return (n<0?'-':'')+'₹'+Math.abs(n).toLocaleString('en-IN',{maximumFractionDigits:0})};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const sum=(a,f)=>a.reduce((s,x)=>s+(Number(f(x))||0),0);
+function words(n){n=Math.round(n);if(!n)return 'Zero';const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+ const two=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?'-'+a[x%10]:'');
+ const three=x=>(x>=100?a[Math.floor(x/100)]+' Hundred'+(x%100?' ':''):'')+(x%100?two(x%100):'');
+ const s=[];const cr=Math.floor(n/1e7);n%=1e7;const lk=Math.floor(n/1e5);n%=1e5;const th=Math.floor(n/1e3);n%=1e3;
+ if(cr)s.push(words(cr)+' Crore');if(lk)s.push(two(lk)+' Lakh');if(th)s.push(two(th)+' Thousand');if(n)s.push(three(n));return s.join(' ')}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',2800)}
+
+/* ============ domain constants ============ */
+const SVC={GDA:'GDA (Attendant)',GNM:'GNM Nurse',SEMI:'Semi Nurse',BASIC:'Basic Nurse',ICU:'ICU Nurse',PHYSIO:'Physiotherapy',EQUIP:'Equipment',DIAG:'Diagnostics',THERAPY:'Therapy'};
+const CARE=['GDA','GNM','SEMI','BASIC','ICU'];
+const VCATS=['Home Care','Equipment','Physio','Diagnostics','Therapy','Multi-service'];
+const SVC_CAT={GDA:'Home Care',GNM:'Home Care',SEMI:'Home Care',BASIC:'Home Care',ICU:'Home Care',PHYSIO:'Physio',EQUIP:'Equipment',DIAG:'Diagnostics',THERAPY:'Therapy'};
+const LEAD_ST=['New','Contacted','Vendor shortlisted','Onboarded','Lost'];
+const CUST_ST=['Evaluation','Active','Closed'];
+const SCHEMA={
+ vendors:['id','desk','name','company','category','services','city','area','phone','kyc','active','notes',...Object.keys(SVC).map(k=>'r_'+k)],
+ leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status'],
+ customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes'],
+ deliveries:['id','customer_id','date','shifts','assignment_id'],
+ invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes'],
+ payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
+ staff:['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes'],
+ assignments:['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes'],
+ feedback:['id','customer_id','date','source','stage','staff_id','vendor_id','r1','r2','r3','r4','r5','overall','decision','comment','action'],
+};
+const NUMF={vendors:Object.keys(SVC).map(k=>'r_'+k),customers:['eval_days','first_days','rate_customer','rate_vendor'],deliveries:['shifts'],invoices:['qty','rate','amount'],payments:['amount'],staff:['exp_years'],assignments:['rate_vendor'],feedback:['r1','r2','r3','r4','r5','overall']};
+const BLANK_OK=new Set(['rate_customer','rate_vendor','exp_years','r1','r2','r3','r4','r5','overall',...Object.keys(SVC).map(k=>'r_'+k)]);
+const STYPE={GDA:'GDA (Attendant)',GNM:'GNM Nurse',SEMI:'Semi Nurse',BASIC:'Basic Nurse',ICU:'ICU Nurse',PHYSIO:'Physiotherapist',THERAPIST:'Therapist',OTHER:'Other'};
+const SHIFTS=['24 hr','12 hr day','12 hr night'];
+const SRC=[['Customer','Customer feedback (about staff / vendor)'],['Vendor','Vendor feedback (about customer)'],['Internal','Internal review (about staff)']];
+const STAGES=['Evaluation (day 2)','Closure','Ad-hoc'];
+const CR=['Punctuality','Care quality','Hygiene & grooming','Communication','Behaviour & attitude'];
+const FBL={Customer:CR,Internal:CR,Vendor:['Cooperation','Home environment & safety','Respect & behaviour','Clear instructions','Payment promptness']};
+const DEFAULT_SETTINGS={company:'Swayam Senior Care',address:'',contact:'',prefix:'SSC',dueDays:3,evalDays:2,firstDays:15,
+ signatory:'Amrit on behalf of Swayam Senior Care',
+ bank:{name:'',bank:'',branch:'',account:'',ifsc:'',swift:''},
+ rates:Object.fromEntries(Object.keys(SVC).map(k=>[k,{vendor:'',short:'',long:''}]))};
+DEFAULT_SETTINGS.rates.GDA={vendor:900,short:1400,long:1350};
+
+/* ============ data layer (local device or Google Sheet via Apps Script) ============ */
+const store={mode:'',url:'',token:''};
+let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
+let queue=Promise.resolve();
+const setSync=(t,c)=>{const e=$('#sync');e.textContent=t;e.style.background=c||''};
+function normalise(t,r){(NUMF[t]||[]).forEach(f=>{r[f]=(r[f]===''||r[f]==null)?(BLANK_OK.has(f)?'':0):Number(r[f])});SCHEMA[t].forEach(f=>{if(r[f]==null)r[f]=''; if(typeof r[f]!=='number')r[f]=String(r[f])});return r}
+const mergeDeep=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))a[k]=mergeDeep(a[k]||{},b[k]);else a[k]=b[k]}return a};
+async function remote(action,payload={}){
+ const r=await fetch(store.url,{method:'POST',body:JSON.stringify({token:store.token,action,...payload})});
+ const j=await r.json();if(!j.ok)throw new Error(j.error||'Request failed');return j}
+function enqueue(action,payload){
+ setSync('Saving…','rgba(255,200,0,.35)');
+ queue=queue.then(()=>remote(action,payload)).then(()=>setSync('Saved ✓'),e=>{setSync('Sync error','rgba(255,80,80,.5)');toast('Not saved to Google Sheet: '+e.message)})}
+function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
+async function loadAll(){
+ if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}setSync('This device only');return}
+ setSync('Loading…');const j=await remote('all');
+ Object.keys(SCHEMA).forEach(t=>db[t]=(j.data[t]||[]).filter(r=>r.id).map(r=>normalise(t,r)));
+ const s=(j.data.settings||[]).find(r=>r.id==='main');db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),s&&s.json?JSON.parse(s.json):{});
+ const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
+ ['logo','qr'].forEach(n=>{db.assets[n]=ar.filter(r=>r.id.startsWith('asset:'+n+':')).sort((a,b)=>+a.id.split(':')[2]-+b.id.split(':')[2]).map(r=>r.json).join('')});
+ setSync('Synced ✓')}
+function save(t,row){normalise(t,row);const i=db[t].findIndex(x=>x.id===row.id);if(i<0)db[t].push(row);else db[t][i]=row;
+ if(store.mode==='local')persist();else enqueue('upsert',{table:t,row})}
+function remove(t,id){db[t]=db[t].filter(x=>x.id!==id);if(store.mode==='local')persist();else enqueue('delete',{table:t,id})}
+function saveAsset(name,data){db.assets[name]=data;if(store.mode==='local'){persist();return}
+ const CH=40000,parts=data?Math.ceil(data.length/CH):0;
+ for(let k=0;k<parts;k++)enqueue('upsert',{table:'settings',row:{id:'asset:'+name+':'+k,json:data.slice(k*CH,(k+1)*CH)}});
+ for(let k=parts;k<parts+4;k++)enqueue('delete',{table:'settings',id:'asset:'+name+':'+k})}
+function pickAsset(name){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{saveAsset(name,r.result);render();toast('Saved exactly as uploaded')};r.readAsDataURL(f)};i.click()}
+function saveSettings(){if(store.mode==='local')persist();else enqueue('upsert',{table:'settings',row:{id:'main',json:JSON.stringify(db.settings)}})}
+
+/* ============ lookups & maths ============ */
+const cust=id=>db.customers.find(c=>c.id===id);
+const vend=id=>db.vendors.find(v=>v.id===id);
+const lead=id=>db.leads.find(l=>l.id===id);
+const inv=id=>db.invoices.find(i=>i.id===id);
+const staff=id=>db.staff.find(s=>s.id===id);
+const asg=id=>db.assignments.find(a=>a.id===id);
+const unitOf=svc=>CARE.includes(svc)?'days':'units';
+const vendorRate=(v,svc)=>{const x=v&&v['r_'+svc];return (x===''||x==null)?(db.settings.rates[svc]?.vendor??''):x};
+const custRate=(svc,stay)=>db.settings.rates[svc]?.[stay]??'';
+const dlv=(cid,from,to)=>db.deliveries.filter(d=>d.customer_id===cid&&(!from||d.date>=from)&&(!to||d.date<=to));
+const dRate=d=>{const a=d.assignment_id&&asg(d.assignment_id);if(a&&a.rate_vendor!=='')return Number(a.rate_vendor)||0;const c=cust(d.customer_id);return c?(Number(c.rate_vendor)||0):0};
+const dVendor=d=>{const a=d.assignment_id&&asg(d.assignment_id);if(a&&a.vendor_id)return a.vendor_id;const c=cust(d.customer_id);return c?c.vendor_id:''};
+const delivered=(cid,from,to)=>new Set(dlv(cid,from,to).map(d=>d.date)).size;
+const invPaid=id=>sum(db.payments.filter(p=>p.direction==='IN'&&p.invoice_id===id),p=>p.amount);
+const invStatus=i=>{const p=invPaid(i.id);return p>=i.amount-.005?['Paid','g']:p>0?['Part paid','w']:['Unpaid','r']};
+const invPayable=i=>sum(dlv(i.customer_id,i.period_from,i.period_to),dRate);
+const invVendorPaid=i=>sum(db.payments.filter(p=>p.direction==='OUT'&&p.invoice_id===i.id),p=>p.amount);
+function stats(c){
+ const invs=db.invoices.filter(i=>i.customer_id===c.id);
+ const invoiced=sum(invs,i=>i.amount),received=sum(db.payments.filter(p=>p.direction==='IN'&&p.customer_id===c.id),p=>p.amount);
+ const all=dlv(c.id),payable=sum(all,dRate),days=new Set(all.map(d=>d.date)).size;
+ const ub=all.filter(d=>!invs.some(i=>d.date>=i.period_from&&d.date<=i.period_to));
+ const ubCost=sum(ub,dRate),ubDays=new Set(ub.map(d=>d.date)).size;
+ const vpaid=sum(db.payments.filter(p=>p.direction==='OUT'&&p.customer_id===c.id),p=>p.amount);
+ return {invoiced,received,recv:invoiced-received,days,payable,ubCost,ubDays,billedCost:payable-ubCost,vpaid,vdue:payable-vpaid,margin:invoiced-(payable-ubCost),cash:received-vpaid}}
+function vendorSummary(){const m={};const g=id=>m[id]||(m[id]={payable:0,paid:0});
+ db.deliveries.forEach(d=>{const v=dVendor(d);if(v)g(v).payable+=dRate(d)});
+ db.payments.filter(p=>p.direction==='OUT').forEach(p=>{const v=p.vendor_id||(cust(p.customer_id)||{}).vendor_id;if(v)g(v).paid+=Number(p.amount)||0});return m}
+const avg=a=>{a=a.filter(x=>x!==''&&x!=null&&!isNaN(x));return a.length?{v:a.reduce((s,x)=>s+Number(x),0)/a.length,n:a.length}:null};
+const ratingOf=f=>{const r=avg(db.feedback.filter(f).map(x=>x.overall));return r?`★ ${r.v.toFixed(1)} (${r.n})`:''};
+const stars=n=>n===''||n==null?'–':'★'.repeat(Math.round(n))+'☆'.repeat(5-Math.round(n));
+function activeAsg(cid){const t=today();return db.assignments.filter(a=>a.customer_id===cid&&a.start_date<=t&&(!a.end_date||a.end_date>=t))}
+function onDuty(sid){const t=today();return db.assignments.find(a=>a.staff_id===sid&&a.start_date<=t&&(!a.end_date||a.end_date>=t))}
+const maskA=a=>{const d=String(a||'').replace(/\D/g,'');return d?('XXXX XXXX '+d.slice(-4)):''};
+function nextInvoiceNo(dateISO){
+ const pre=db.settings.prefix||'SSC',y=dateISO.slice(0,4),m=MON[+dateISO.slice(5,7)-1];
+ const mx=Math.max(0,...db.invoices.filter(i=>i.number.startsWith(pre+'/')).map(i=>parseInt(i.number.split('/').pop(),10)||0));
+ return `${pre}/${y}/${m}/${String(mx+1).padStart(4,'0')}`}
+
+/* ============ form + modal helpers ============ */
+const F={
+ t:(l,n,v='',o={})=>`<label class="f ${o.wide?'wide':''}"><span>${l}</span><input name="${n}" value="${esc(v)}" type="${o.type||'text'}" ${o.req?'required':''} ${o.ph?`placeholder="${esc(o.ph)}"`:''} ${o.step?`step="${o.step}"`:''} ${o.id?`id="${o.id}"`:''} ${o.inp?'inputmode="decimal"':''}></label>`,
+ s:(l,n,v,opts,o={})=>`<label class="f ${o.wide?'wide':''}"><span>${l}</span><select name="${n}" ${o.id?`id="${o.id}"`:''}>${opts.map(x=>{const [val,lab]=Array.isArray(x)?x:[x,x];return `<option value="${esc(val)}" ${String(val)===String(v)?'selected':''}>${esc(lab)}</option>`}).join('')}</select></label>`,
+ a:(l,n,v='')=>`<label class="f wide"><span>${l}</span><textarea name="${n}" rows="2">${esc(v)}</textarea></label>`};
+const fdata=f=>Object.fromEntries(new FormData(f).entries());
+function modal(title,body,o={}){const m=$('#modal');m.innerHTML=`<div class="sheet ${o.wide?'wide':''}"><div class="sh-h"><b>${title}</b><button class="x" data-close>✕</button></div><div class="sh-b">${body}</div></div>`;
+ m.classList.add('on');m.onclick=e=>{if(e.target===m||e.target.closest('[data-close]'))closeModal()};o.mount&&o.mount(m)}
+const closeModal=()=>{$('#modal').classList.remove('on');$('#modal').innerHTML=''};
+const confirmDo=(msg,fn)=>{if(confirm(msg))fn()};
+
+/* ============ app shell ============ */
+let tab='home',filters={vq:'',vcat:'',vact:'Active',lst:'Open',cst:'Open',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All'};
+const TABS=[['home','Home'],['leads','Leads'],['customers','Customers'],['staff','Staff'],['invoices','Invoices'],['ledger','Ledger'],['feedback','Feedback'],['vendors','Vendors'],['settings','Settings']];
+function shell(){$('#nav').style.display='flex';$('#menuBtn').style.display='none';$('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="tab" data-t="${k}">${l}</button>`).join('');render()}
+function render(){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));({home:rHome,leads:rLeads,customers:rCustomers,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,settings:rSettings})[tab]()}
+
+/* ============ HOME ============ */
+function todos(){
+ const out=[],t=today();
+ db.customers.filter(c=>c.status!=='Closed').forEach(c=>{
+  const invs=db.invoices.filter(i=>i.customer_id===c.id).sort((a,b)=>a.period_to<b.period_to?-1:1);
+  const endEval=addDays(c.start_date,-1);
+  if(!invs.length){
+   if(t>=c.start_date)out.push([`First invoice (${c.first_days} days upfront) due – evaluation ended ${fmtD(endEval)}`,c,'','newInv','Create invoice']);
+   else out.push([`Evaluation until ${fmtD(endEval)} – decide to continue`,c,'w'])
+  } else {const last=invs[invs.length-1];if(last.period_to<t)out.push([`Next invoice due from ${fmtD(addDays(last.period_to,1))}`,c,'','newInv','Create invoice'])}
+  if(t>=c.start_date&&!db.feedback.some(f=>f.customer_id===c.id&&f.stage.startsWith('Evaluation')))out.push(['Evaluation ended – capture feedback and decide',c,'w','fbEval','Add feedback']);
+  if(t>=c.eval_start&&!db.assignments.some(a=>a.customer_id===c.id&&(!a.end_date||a.end_date>=t)))out.push(['No staff assigned to duty',c,'w','assign','Assign staff'])});
+ db.invoices.forEach(i=>{const [st]=invStatus(i);if(st!=='Paid'&&i.due_date<today()){const c=cust(i.customer_id);if(c)out.push([`Payment overdue: ${i.number} (${inr0(i.amount-invPaid(i.id))}, due ${fmtD(i.due_date)})`,c,'r','payIn','Record payment'])}});
+ return out}
+function rHome(){
+ const cs=db.customers.map(c=>[c,stats(c)]);
+ const act=db.customers.filter(c=>c.status!=='Closed').length,open=db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)).length;
+ const T=k=>sum(cs,x=>x[1][k]);const td=todos();
+ $('#view').innerHTML=`<h2>Overview</h2>
+ <div class="grid">
+  <div class="kpi"><small>Open leads</small><b>${open}</b></div><div class="kpi"><small>Customers in service</small><b>${act}</b></div>
+  <div class="kpi"><small>Balance from customers</small><b>${inr0(T('recv'))}</b></div><div class="kpi"><small>Balance to vendors</small><b>${inr0(T('vdue'))}</b></div>
+  <div class="kpi"><small>Net margin (billed − vendor cost)</small><b>${inr0(T('margin'))}</b></div><div class="kpi"><small>Cash in hand (received − paid to vendors)</small><b>${inr0(T('cash'))}</b></div></div>
+ <h3>To do</h3>
+ ${td.length?`<div class="cards">${td.map(([m,c,k,act,lab])=>`<div class="card"><h4>${esc(c.name)}</h4><div class="m">${esc(m)}</div><div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${act?`<button class="b s" data-act="${act}" data-id="${c.id}">${lab}</button>`:''}</div></div>`).join('')}</div>`:'<p class="m">Nothing pending. 🎉</p>'}
+ <h3>Quick add</h3><div class="bar"><button class="b p" data-act="addLead">+ New lead</button><button class="b" data-act="addVendor">+ New vendor</button><button class="b" data-act="addStaff">+ New staff</button><button class="b" data-act="newInv">+ New invoice</button></div>`}
+
+/* ============ VENDORS ============ */
+function rVendors(){
+ const q=filters.vq.toLowerCase();
+ const list=db.vendors.filter(v=>(!q||[v.name,v.company,v.area,v.services,v.phone].join(' ').toLowerCase().includes(q))&&(!filters.vcat||v.category===filters.vcat)&&(filters.vact==='All'||(filters.vact==='Active')===(v.active!=='No')));
+ $('#view').innerHTML=`<h2>Vendor pool <span class="m">(${list.length} of ${db.vendors.length})</span></h2>
+ <div class="bar"><input id="vq" placeholder="Search name, company, area…" value="${esc(filters.vq)}">
+ <select id="vcat"><option value="">All categories</option>${VCATS.map(c=>`<option ${filters.vcat===c?'selected':''}>${c}</option>`).join('')}</select>
+ <select id="vact">${['Active','Inactive','All'].map(c=>`<option ${filters.vact===c?'selected':''}>${c}</option>`).join('')}</select>
+ <span class="sp"></span><button class="b p" data-act="addVendor">+ Add vendor</button></div>
+ <div class="cards">${list.map(v=>{const staffN=db.staff.filter(x=>x.vendor_id===v.id).length,vr=ratingOf(f=>f.vendor_id===v.id&&f.source!=='Vendor');const rs=Object.keys(SVC).filter(k=>v['r_'+k]!=='').map(k=>`${SVC[k].split(' ')[0]} ${inr0(v['r_'+k])}`);
+ return `<div class="card"><h4>${esc(v.company||v.name)}</h4><div class="m">${esc(v.name)} · ${esc(v.area)}, ${esc(v.city)}</div>
+ <div style="margin-top:6px"><span class="tag">${esc(v.category)}</span><span class="tag">${esc(v.services)}</span><span class="tag ${v.kyc==='Done'?'g':'w'}">KYC ${esc(v.kyc)}</span>${v.active==='No'?'<span class="tag r">Inactive</span>':''}</div>
+ ${rs.length?`<div class="m">Rates/day: ${esc(rs.join(' · '))}</div>`:'<div class="m">Rates: not captured yet</div>'}
+ ${v.notes?`<div class="m">📝 ${esc(v.notes)}</div>`:''}
+ <div class="m">${staffN} staff${vr?` · ${vr} feedback`:''}</div>
+ <div class="row"><a class="b s" href="tel:${esc(v.phone.replace(/\s/g,''))}">📞 ${esc(v.phone)}</a><button class="b s" data-act="vendorStaff" data-id="${v.id}">Staff (${staffN})</button><button class="b s" data-act="editVendor" data-id="${v.id}">Edit</button></div></div>`}).join('')||'<p class="m">No vendors match.</p>'}</div>`;
+ $('#vq').oninput=e=>{filters.vq=e.target.value;const p=e.target.selectionStart;rVendors();const n=$('#vq');n.focus();n.setSelectionRange(p,p)};
+ $('#vcat').onchange=e=>{filters.vcat=e.target.value;rVendors()};$('#vact').onchange=e=>{filters.vact=e.target.value;rVendors()}}
+function vendorForm(id){
+ const v=id?vend(id):{id:uid(),desk:'Home Care',name:'',company:'',category:'Home Care',services:'GDA / Nursing',city:'Bengaluru',area:'',phone:'',kyc:'Pending',active:'Yes',notes:''};
+ Object.keys(SVC).forEach(k=>{if(v['r_'+k]==null)v['r_'+k]=''});
+ modal(id?'Edit vendor':'Add vendor',`<form id="vf"><div class="g">
+ ${F.t('Contact person','name',v.name,{req:1})}${F.t('Company / business name','company',v.company)}
+ ${F.s('Category','category',v.category,VCATS)}${F.t('Services offered','services',v.services,{ph:'e.g. GDA / Nursing, Equipment'})}
+ ${F.t('Phone','phone',v.phone,{req:1,type:'tel'})}${F.t('Desk','desk',v.desk)}
+ ${F.t('Area / address','area',v.area)}${F.t('City','city',v.city)}
+ ${F.s('KYC','kyc',v.kyc,['Done','Pending'])}${F.s('Status','active',v.active,['Yes','No'].map(x=>[x,x==='Yes'?'Active':'Inactive']))}
+ </div><h3>Vendor rate per day / shift (₹) <span class="m">– leave blank if not agreed yet</span></h3><div class="g">
+ ${Object.keys(SVC).map(k=>F.t(SVC[k],'r_'+k,v['r_'+k],{inp:1})).join('')}</div>
+ <div class="g">${F.a('Notes','notes',v.notes)}</div>
+ <div class="act">${id?'<button type="button" class="b d" id="vdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{ $('#vf').onsubmit=e=>{e.preventDefault();save('vendors',{...v,...fdata(e.target),id:v.id});closeModal();render();toast('Vendor saved')};
+  const d=$('#vdel');if(d)d.onclick=()=>confirmDo('Delete this vendor?',()=>{remove('vendors',v.id);closeModal();render()})}})}
+
+/* ============ LEADS ============ */
+function rLeads(){
+ const list=db.leads.filter(l=>filters.lst==='All'||(filters.lst==='Open'?!['Onboarded','Lost'].includes(l.status):l.status===filters.lst)).sort((a,b)=>a.created<b.created?1:-1);
+ $('#view').innerHTML=`<h2>Leads</h2><div class="bar"><select id="lst">${['Open','All',...LEAD_ST].map(c=>`<option ${filters.lst===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><button class="b p" data-act="addLead">+ New lead</button></div>
+ <div class="cards">${list.map(l=>`<div class="card"><h4>${esc(l.name)} <span class="tag ${l.status==='Onboarded'?'g':l.status==='Lost'?'r':'w'}">${esc(l.status)}</span></h4>
+ <div class="m">${esc(l.phone)} · ${esc(l.area||l.address)}</div>
+ <div style="margin-top:6px"><span class="tag">${esc(SVC[l.service]||l.service)}</span><span class="tag">${esc(l.shift)} hr</span>${l.gender_pref&&l.gender_pref!=='No preference'?`<span class="tag">${esc(l.gender_pref)} carer</span>`:''}${l.language?`<span class="tag">${esc(l.language)}</span>`:''}${l.religion?`<span class="tag">${esc(l.religion)}</span>`:''}${l.food?`<span class="tag">${esc(l.food)}</span>`:''}</div>
+ <div class="m">Next of kin: ${esc(l.nok_name||'–')}${l.nok_relation?` (${esc(l.nok_relation)})`:''} ${esc(l.nok_phone)}</div>
+ ${l.expected_start?`<div class="m">Expected start: ${fmtD(l.expected_start)}</div>`:''}${l.notes?`<div class="m">📝 ${esc(l.notes)}</div>`:''}
+ <div class="row">${l.status!=='Onboarded'?`<button class="b s p" data-act="onboard" data-id="${l.id}">Confirm onboarding</button>`:''}<button class="b s" data-act="editLead" data-id="${l.id}">Edit</button></div></div>`).join('')||'<p class="m">No leads here.</p>'}</div>`;
+ $('#lst').onchange=e=>{filters.lst=e.target.value;rLeads()}}
+function leadForm(id){
+ const l=id?lead(id):{id:uid(),created:today(),name:'',phone:'',address:'',area:'',nok_name:'',nok_relation:'',nok_phone:'',service:'GDA',shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:'New'};
+ modal(id?'Edit lead':'New lead',`<form id="lf"><h3 style="margin-top:0">Customer</h3><div class="g">
+ ${F.t('Customer name','name',l.name,{req:1})}${F.t('Phone','phone',l.phone,{type:'tel'})}
+ ${F.t('Area / locality','area',l.area)}${F.t('Full address','address',l.address)}</div>
+ <h3>Next of kin</h3><div class="g">${F.t('Name','nok_name',l.nok_name)}${F.t('Relationship','nok_relation',l.nok_relation)}${F.t('Phone','nok_phone',l.nok_phone,{type:'tel'})}</div>
+ <h3>Service required</h3><div class="g">
+ ${F.s('Service type','service',l.service,Object.entries(SVC))}${F.s('Shift','shift',l.shift,[['12','12 hours'],['24','24 hours']])}
+ ${F.s('Expected stay','expected_stay',l.expected_stay,[['long','15 days or more'],['short','Under 15 days']])}${F.t('Expected start date','expected_start',l.expected_start,{type:'date'})}</div>
+ <h3>Carer preferences</h3><div class="g">
+ ${F.t('Language preference','language',l.language,{ph:'e.g. Kannada, Hindi, Telugu'})}${F.t('Religion preference','religion',l.religion)}
+ ${F.t('Food preference','food',l.food,{ph:'Veg / Non-veg / Jain…'})}${F.s('Gender preference','gender_pref',l.gender_pref,['No preference','Female','Male'])}
+ ${F.a('Other preferences / notes','notes',l.notes)}${F.s('Status','status',l.status,LEAD_ST)}</div>
+ <div class="act">${id?'<button type="button" class="b d" id="ldel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{$('#lf').onsubmit=e=>{e.preventDefault();save('leads',{...l,...fdata(e.target),id:l.id,created:l.created});closeModal();render();toast('Lead saved')};
+  const d=$('#ldel');if(d)d.onclick=()=>confirmDo('Delete this lead?',()=>{remove('leads',l.id);closeModal();render()})}})}
+
+/* ============ ONBOARDING ============ */
+function vendorOptions(svc,sel){
+ const cat=SVC_CAT[svc];const match=db.vendors.filter(v=>v.active!=='No'&&(v.category===cat||v.category==='Multi-service'||v.services.toLowerCase().includes((SVC[svc]||'').split(' ')[0].toLowerCase())));
+ const rest=db.vendors.filter(v=>v.active!=='No'&&!match.includes(v));
+ const o=v=>`<option value="${v.id}" ${v.id===sel?'selected':''}>${esc(v.company||v.name)} – ${esc(v.area)}${v.kyc!=='Done'?' (KYC pending)':''}</option>`;
+ return `<optgroup label="Suggested for ${esc(SVC[svc]||svc)}">${match.map(o).join('')}</optgroup><optgroup label="Other vendors">${rest.map(o).join('')}</optgroup>`}
+function onboardForm(leadId,custId){
+ const L=leadId?lead(leadId):null,E=custId?cust(custId):null;
+ const d=E||{id:uid(),lead_id:L.id,name:L.name,phone:L.phone,address:[L.address,L.area].filter(Boolean).join(', '),service:L.service,shift:L.shift,vendor_id:'',eval_start:L.expected_start||today(),eval_days:db.settings.evalDays,first_days:db.settings.firstDays,rate_customer:'',rate_vendor:'',status:'Evaluation',end_date:'',notes:'',stay:L.expected_stay};
+ const stay=E?(E.rate_customer==custRate(E.service,'short')&&E.rate_customer!==custRate(E.service,'long')?'short':'long'):(d.stay||'long');
+ modal(E?'Edit customer / service':'Confirm onboarding',`<form id="of">
+ <p class="hint"><b>${esc(d.name)}</b> – ${esc(SVC[d.service])}, ${d.shift} hr shift. Evaluation first, then the first invoice is raised upfront.</p><div class="g">
+ ${F.s('Service','service',d.service,Object.entries(SVC),{id:'o_svc'})}${F.s('Shift','shift',d.shift,[['12','12 hours'],['24','24 hours']])}
+ ${F.s('Vendor assigned','vendor_id','',[],{id:'o_v',wide:1})}
+ ${F.t('Evaluation start','eval_start',d.eval_start,{type:'date',req:1,id:'o_es'})}${F.t('Evaluation days','eval_days',d.eval_days,{type:'number',id:'o_ed'})}
+ ${F.t('Service (billing) starts','start_date',d.start_date||addDays(d.eval_start,d.eval_days),{type:'date',id:'o_sd'})}${F.t('First invoice – days upfront','first_days',d.first_days,{type:'number'})}
+ ${F.s('Stay length (picks rate)','stay',stay,[['long','15 days or more'],['short','Under 15 days']],{id:'o_stay'})}${F.s('Status','status',d.status,CUST_ST)}
+ ${F.t('Customer rate per day/shift (₹)','rate_customer',d.rate_customer,{inp:1,id:'o_rc'})}${F.t('Vendor rate per day/shift (₹)','rate_vendor',d.rate_vendor,{inp:1,id:'o_rv'})}
+ ${E?F.t('Service end date','end_date',d.end_date,{type:'date'}):''}${F.a('Notes','notes',d.notes)}</div>
+ <div class="hint" id="o_h"></div>
+ <div class="act">${E?'<button type="button" class="b d" id="odel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">${E?'Save':'Confirm onboarding'}</button></div></form>`,
+ {mount:()=>{
+  const form=$('#of'),vs=$('#o_v');
+  const fillV=()=>{vs.innerHTML=vendorOptions($('#o_svc').value,vs.dataset.sel||d.vendor_id);if(!vs.value&&vs.options.length)vs.selectedIndex=0;hint()};
+  const rates=(vendorChanged)=>{const svc=$('#o_svc').value;if(!E||vendorChanged!==undefined){ $('#o_rc').value=custRate(svc,$('#o_stay').value); $('#o_rv').value=vendorRate(vend(vs.value),svc)} };
+  const hint=()=>{const v=vend(vs.value);$('#o_h').className='hint'+(v&&v.kyc!=='Done'?' w':'');$('#o_h').textContent=v?(v.kyc!=='Done'?'⚠ This vendor’s KYC is pending. ':'')+`${v.name} · ${v.phone}`:''};
+  fillV();if(!E)rates(true);
+  $('#o_svc').onchange=()=>{fillV();rates(true)};vs.onchange=()=>{hint();rates(true)};$('#o_stay').onchange=()=>rates(true);
+  const sd=()=>{$('#o_sd').value=addDays($('#o_es').value,+$('#o_ed').value||0)};$('#o_es').onchange=sd;$('#o_ed').oninput=sd;
+  form.onsubmit=e=>{e.preventDefault();const f=fdata(form);if(!f.vendor_id){toast('Select a vendor');return}
+   const row={...d,...f,id:d.id};delete row.stay;
+   save('customers',row);if(L)save('leads',{...L,status:'Onboarded'});
+   closeModal();tab='customers';shell();toast(E?'Saved':'Onboarding confirmed – evaluation started');if(!E)openCust(row.id)};
+  const dl=$('#odel');if(dl)dl.onclick=()=>confirmDo('Delete this customer and ALL their deliveries, invoices and payments?',()=>{
+   ['deliveries','assignments','feedback'].forEach(t=>db[t].filter(x=>x.customer_id===d.id).forEach(x=>remove(t,x.id)));db.invoices.filter(x=>x.customer_id===d.id).forEach(x=>remove('invoices',x.id));db.payments.filter(x=>x.customer_id===d.id).forEach(x=>remove('payments',x.id));remove('customers',d.id);closeModal();render()});
+  vs.dataset.sel=d.vendor_id}})}
+
+/* ============ CUSTOMERS ============ */
+function rCustomers(){
+ const list=db.customers.filter(c=>filters.cst==='All'||(filters.cst==='Open'?c.status!=='Closed':c.status===filters.cst));
+ $('#view').innerHTML=`<h2>Customers</h2><div class="bar"><select id="cst">${['Open','All',...CUST_ST].map(c=>`<option ${filters.cst===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><span class="m">Confirm onboarding from a lead</span><button class="b" data-act="tab" data-t="leads">Go to leads</button></div>
+ <div class="cards">${list.map(c=>{const s=stats(c),v=vend(c.vendor_id);return `<div class="card"><h4>${esc(c.name)} <span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span></h4>
+ <div class="m">${esc(SVC[c.service])} · ${c.shift} hr · ${esc(v?(v.company||v.name):'No vendor')}</div>
+ <div class="m">Billing from ${fmtD(c.start_date)} · Delivered ${s.days} ${unitOf(c.service)}</div>
+ <div class="m">Invoiced ${inr0(s.invoiced)} · Received ${inr0(s.received)} · Due ${inr0(s.recv)}</div>
+ <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button><button class="b s" data-act="newInv" data-id="${c.id}">Invoice</button></div></div>`}).join('')||'<p class="m">No customers yet.</p>'}</div>`;
+ $('#cst').onchange=e=>{filters.cst=e.target.value;rCustomers()}}
+let cal={y:0,m:0,cid:'',asg:''},pendingAsg='';
+const asgLabel=a=>{const st=staff(a.staff_id);return `${st?st.name:'Staff'} · ${a.shift} · ${fmtD(a.start_date)}–${a.end_date?fmtD(a.end_date):'ongoing'}`};
+function openCust(id){
+ const c=cust(id);if(!c)return;const s=stats(c),v=vend(c.vendor_id),L=lead(c.lead_id);
+ const asgs=db.assignments.filter(a=>a.customer_id===id).sort((a,b)=>a.start_date<b.start_date?1:-1);
+ if(cal.cid!==id){const b=parseD(today());const act=activeAsg(id)[0];cal={y:b.getFullYear(),m:b.getMonth(),cid:id,asg:act?act.id:''}}
+ if(cal.asg&&!asgs.some(a=>a.id===cal.asg))cal.asg='';
+ if(pendingAsg&&asgs.some(a=>a.id===pendingAsg)){cal.asg=pendingAsg;pendingAsg=''}
+ const first=new Date(cal.y,cal.m,1),nd=new Date(cal.y,cal.m+1,0).getDate(),off=(first.getDay()+6)%7;
+ const mine=new Set(db.deliveries.filter(d=>d.customer_id===id&&(d.assignment_id||'')===cal.asg).map(d=>d.date));
+ const anyd=new Set(db.deliveries.filter(d=>d.customer_id===id).map(d=>d.date));
+ const evEnd=addDays(c.start_date,-1);
+ let cells=['M','T','W','T','F','S','S'].map(x=>`<div class="h">${x}</div>`).join('')+'<div class="e"></div>'.repeat(off);
+ for(let d=1;d<=nd;d++){const ds=iso(new Date(cal.y,cal.m,d));cells+=`<div data-act="day" data-d="${ds}" class="${mine.has(ds)?'on':anyd.has(ds)?'any':''} ${ds>=c.eval_start&&ds<=evEnd?'ev':''}">${d}</div>`}
+ const invs=db.invoices.filter(i=>i.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
+ const fbs=db.feedback.filter(f=>f.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
+ const cur=activeAsg(id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean);
+ modal(esc(c.name),`
+ <div class="m">📞 ${esc(c.phone)} · ${esc(c.address)}</div>
+ ${L?`<div class="m">Next of kin: ${esc(L.nok_name||'–')} ${L.nok_relation?`(${esc(L.nok_relation)})`:''} ${esc(L.nok_phone)}</div>
+ <div class="m">Prefs: ${[L.gender_pref!=='No preference'&&L.gender_pref,L.language,L.religion,L.food,L.notes].filter(Boolean).map(esc).join(' · ')||'none'}</div>`:''}
+ <div style="margin:8px 0"><span class="tag">${esc(SVC[c.service])}</span><span class="tag">${c.shift} hr shift</span><span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span>
+ <span class="tag">Customer ₹${c.rate_customer===''?'–':inr(c.rate_customer)}/day</span><span class="tag">Vendor ₹${c.rate_vendor===''?'–':inr(c.rate_vendor)}/day</span></div>
+ <div class="m">Vendor: <b>${esc(v?(v.company||v.name):'–')}</b> ${v?`· ${esc(v.name)} · <a href="tel:${esc(v.phone.replace(/\s/g,''))}">${esc(v.phone)}</a>`:''}</div>
+ <div class="m">On duty now: <b>${cur.length?esc(cur.join(', ')):'no staff assigned'}</b></div>
+ <div class="m">Evaluation ${fmtD(c.eval_start)} – ${fmtD(evEnd)} (${c.eval_days} days) · billing starts ${fmtD(c.start_date)}</div>
+ <div class="bar" style="margin-top:10px"><button class="b p s" data-act="newInv" data-id="${id}">+ Invoice</button><button class="b s" data-act="payIn" data-id="${id}">+ Customer payment</button><button class="b s" data-act="payOut" data-id="${id}">+ Vendor payment</button><button class="b s" data-act="assign" data-id="${id}">+ Assign staff</button><button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><button class="b s" data-act="editCust" data-id="${id}">Edit</button>${c.status==='Evaluation'?`<button class="b s" data-act="setStatus" data-id="${id}" data-s="Active">Mark Active</button>`:''}${c.status!=='Closed'?`<button class="b s d" data-act="setStatus" data-id="${id}" data-s="Closed">Close service</button>`:''}</div>
+ <div class="grid"><div class="kpi"><small>Billed</small><b>${inr0(s.invoiced)}</b></div><div class="kpi"><small>Received from customer</small><b>${inr0(s.received)}</b></div><div class="kpi"><small>Balance from customer</small><b>${inr0(s.recv)}</b></div>
+ <div class="kpi"><small>Vendor payable</small><b>${inr0(s.payable)}</b></div><div class="kpi"><small>Paid to vendor</small><b>${inr0(s.vpaid)}</b></div><div class="kpi"><small>Balance to vendor</small><b>${inr0(s.vdue)}</b></div>
+ <div class="kpi"><small>Net margin (billed − vendor cost)</small><b>${inr0(s.margin)}</b></div><div class="kpi"><small>Days delivered</small><b>${s.days}</b>${s.ubDays?`<small>${s.ubDays} not yet billed</small>`:''}</div></div>
+ <h3>Staff on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Staff</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td>${esc(st?st.name:'?')}<div class="m">${st?esc(STYPE[st.type]||''):''}</div></td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n"><button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
+ <h3>Days delivered <span class="m">(tap a day; dashed = evaluation; light green = covered by another duty)</span></h3>
+ <label class="f"><span>Marking days for</span><select id="calAsg"><option value="" ${cal.asg===''?'selected':''}>Customer level (no staff)</option>${asgs.map(a=>`<option value="${a.id}" ${cal.asg===a.id?'selected':''}>${esc(asgLabel(a))}</option>`).join('')}</select></label>
+ <div class="bar" style="margin-top:8px"><button class="b s" data-act="calnav" data-n="-1">‹</button><b>${MON[cal.m]} ${cal.y}</b><button class="b s" data-act="calnav" data-n="1">›</button><span class="sp"></span><span class="m">Mark range:</span><input type="date" id="rg1" style="width:140px"><input type="date" id="rg2" style="width:140px"><button class="b s" data-act="range">Mark</button></div>
+ <div class="cal">${cells}</div>
+ <h3>Invoices</h3>${invs.length?`<div class="tw"><table class="sm"><tr><th>No.</th><th>Period</th><th class="n">Amount</th><th>Status</th><th></th></tr>${invs.map(i=>{const [st,k]=invStatus(i);return `<tr><td>${esc(i.number)}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td><span class="tag ${k}">${st}</span></td><td class="n"><button class="b s" data-act="viewInv" data-id="${i.id}">View / PDF</button></td></tr>`}).join('')}</table></div>`:'<p class="m">No invoices yet.</p>'}
+ <h3>Feedback</h3>${fbs.length?fbs.map(f=>fbCard(f,true)).join(''):'<p class="m">No feedback captured yet.</p>'}`,
+ {wide:1,mount:()=>{$('#calAsg').onchange=e=>{cal.asg=e.target.value;openCust(id)}}})}
+function toggleDay(cid,ds){const ex=db.deliveries.find(d=>d.customer_id===cid&&d.date===ds&&(d.assignment_id||'')===cal.asg);if(ex)remove('deliveries',ex.id);else save('deliveries',{id:uid(),customer_id:cid,date:ds,shifts:1,assignment_id:cal.asg})}
+
+/* ---- staff assignment ---- */
+function staffOptions(c,sel){
+ const ok=db.staff.filter(x=>x.status!=='Inactive');
+ const m=ok.filter(x=>x.type===c.service||x.vendor_id===c.vendor_id),r=ok.filter(x=>!m.includes(x));
+ const o=x=>{const od=onDuty(x.id),v=vend(x.vendor_id);return `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.name)} – ${esc(STYPE[x.type]||x.type)} – ${esc(v?(v.company||v.name):'')}${od&&od.customer_id!==c.id?' (on duty: '+esc((cust(od.customer_id)||{}).name||'')+')':''}</option>`};
+ return `<option value="">– select staff –</option><optgroup label="Suggested (same service type or vendor)">${m.map(o).join('')}</optgroup><optgroup label="Other staff">${r.map(o).join('')}</optgroup>`}
+function assignForm(cid,staffId,editId){
+ const E=editId?asg(editId):null;
+ const pool=db.customers.filter(c=>c.status!=='Closed'||(E&&E.customer_id===c.id)||c.id===cid);
+ if(!pool.length){toast('Confirm a customer onboarding first');return}
+ if(!db.staff.length){toast('Add staff under a vendor first');return}
+ const c0=cust(cid||(E&&E.customer_id))||pool[0];
+ const d=E||{id:uid(),customer_id:c0.id,staff_id:staffId||'',vendor_id:'',shift:c0.shift==='12'?'12 hr day':'24 hr',start_date:today()<c0.start_date?c0.start_date:today(),end_date:'',rate_vendor:'',notes:''};
+ modal(E?'Edit duty assignment':'Assign staff to duty',`<form id="af"><div class="g">
+ ${F.s('Customer','customer_id',d.customer_id,pool.map(c=>[c.id,c.name]),{id:'a_c',wide:1})}
+ <label class="f wide"><span>Staff</span><select name="staff_id" id="a_s" required></select></label>
+ ${F.s('Shift','shift',d.shift,SHIFTS)}${F.t('Vendor rate per day/shift (₹)','rate_vendor',d.rate_vendor,{inp:1,id:'a_r'})}
+ ${F.t('Duty starts','start_date',d.start_date,{type:'date',req:1,id:'a_sd'})}${F.t('Duty ends (blank = ongoing)','end_date',d.end_date,{type:'date'})}
+ ${E?'':`<label class="f wide"><span>This replaces (optional – ends that duty the day before)</span><select name="replacing" id="a_rep"></select></label>`}
+ ${F.a('Notes','notes',d.notes)}</div><div class="hint" id="a_h"></div>
+ <div class="act">${E?'<button type="button" class="b d" id="adel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save duty</button></div></form>`,
+ {mount:()=>{
+  const C=()=>cust($('#a_c').value),S=()=>staff($('#a_s').value);
+  const fillS=()=>{$('#a_s').innerHTML=staffOptions(C(),d.staff_id)};
+  const fillRep=()=>{const r=$('#a_rep');if(!r)return;r.innerHTML='<option value="">– not a replacement –</option>'+db.assignments.filter(a=>a.customer_id===C().id&&!a.end_date).map(a=>`<option value="${a.id}">${esc(asgLabel(a))}</option>`).join('')};
+  const rate=()=>{const st=S(),c=C();if(!st){return}const r=(st.vendor_id===c.vendor_id&&c.rate_vendor!=='')?c.rate_vendor:vendorRate(vend(st.vendor_id),c.service);$('#a_r').value=(r===''||r==null)?c.rate_vendor:r;
+   const od=onDuty(st.id);$('#a_h').className='hint'+(od&&od.customer_id!==c.id?' w':'');$('#a_h').textContent=od&&od.customer_id!==c.id?`⚠ ${st.name} is currently on duty with ${(cust(od.customer_id)||{}).name}.`:`${st.name} · ${st.phone}`};
+  fillS();fillRep();if(E){$('#a_s').value=E.staff_id}
+  $('#a_c').onchange=()=>{d.staff_id='';fillS();fillRep()};$('#a_s').onchange=rate;
+  if(d.staff_id&&!E)rate();
+  $('#af').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(!f.staff_id){toast('Select staff');return}
+   if(f.end_date&&f.end_date<f.start_date){toast('End is before start');return}
+   const st=staff(f.staff_id);const rp=f.replacing;delete f.replacing;
+   if(rp){const o=asg(rp);if(o)save('assignments',{...o,end_date:addDays(f.start_date,-1)})}
+   save('assignments',{...d,...f,id:d.id,vendor_id:st.vendor_id});if(!E)pendingAsg=d.id;closeModal();render();openCust(f.customer_id);toast('Duty saved')};
+  const dl=$('#adel');if(dl)dl.onclick=()=>confirmDo('Delete this duty? Days already marked against it are also removed.',()=>{db.deliveries.filter(x=>x.assignment_id===d.id).forEach(x=>remove('deliveries',x.id));remove('assignments',d.id);closeModal();render();openCust(d.customer_id)})}})}
+
+/* ---- staff master ---- */
+function rStaff(){
+ const q=filters.sq.toLowerCase();
+ const okSt=x=>{const od=!!onDuty(x.id);switch(filters.sst){case 'All':return true;case 'Inactive':return x.status==='Inactive';case 'On duty':return od;case 'Available now':return x.status!=='Inactive'&&!od;default:return x.status!=='Inactive'}};
+ const list=db.staff.filter(x=>(!q||[x.name,x.phone,x.address,x.languages,x.religion,x.food].join(' ').toLowerCase().includes(q))&&(!filters.sv||x.vendor_id===filters.sv)&&(!filters.stype||x.type===filters.stype)&&okSt(x));
+ $('#view').innerHTML=`<h2>Staff <span class="m">(${list.length} of ${db.staff.length})</span></h2>
+ <div class="bar"><input id="sq" placeholder="Search name, phone, language…" value="${esc(filters.sq)}">
+ <select id="sv"><option value="">All vendors</option>${db.vendors.map(v=>`<option value="${v.id}" ${filters.sv===v.id?'selected':''}>${esc(v.company||v.name)}</option>`).join('')}</select>
+ <select id="stype"><option value="">All types</option>${Object.entries(STYPE).map(([k,l])=>`<option value="${k}" ${filters.stype===k?'selected':''}>${l}</option>`).join('')}</select>
+ <select id="sst">${['Active','Available now','On duty','Inactive','All'].map(c=>`<option ${filters.sst===c?'selected':''}>${c}</option>`).join('')}</select>
+ <span class="sp"></span><button class="b p" data-act="addStaff">+ Add staff</button></div>
+ <div class="cards">${list.map(x=>{const v=vend(x.vendor_id),od=onDuty(x.id),r=ratingOf(f=>f.staff_id===x.id&&f.source!=='Vendor');return `<div class="card"><h4>${esc(x.name)} <span class="tag">${esc(STYPE[x.type]||x.type)}</span>${x.status==='Inactive'?'<span class="tag r">Inactive</span>':od?'<span class="tag w">On duty</span>':'<span class="tag g">Available</span>'}</h4>
+ <div class="m">${esc(v?(v.company||v.name):'No vendor')}${x.gender?' · '+esc(x.gender):''}${x.age?' · '+esc(x.age)+' yrs':''}${x.exp_years!==''?' · '+x.exp_years+' yrs exp':''}</div>
+ <div style="margin-top:6px">${[x.languages,x.religion,x.food].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+ ${x.address?`<div class="m">📍 ${esc(x.address)}</div>`:''}${x.aadhaar?`<div class="m">Aadhaar: ${esc(maskA(x.aadhaar))}</div>`:''}
+ ${od?`<div class="m">On duty with <b>${esc((cust(od.customer_id)||{}).name||'')}</b> (${esc(od.shift)})</div>`:''}${r?`<div class="m">${r} feedback</div>`:''}
+ <div class="row"><a class="b s" href="tel:${esc(String(x.phone).replace(/\s/g,''))}">📞 ${esc(x.phone)}</a><button class="b s p" data-act="assignStaff" data-id="${x.id}">Assign to duty</button><button class="b s" data-act="editStaff" data-id="${x.id}">Edit</button></div></div>`}).join('')||'<p class="m">No staff yet. Add staff under a vendor.</p>'}</div>`;
+ $('#sq').oninput=e=>{filters.sq=e.target.value;const p=e.target.selectionStart;rStaff();const n=$('#sq');n.focus();n.setSelectionRange(p,p)};
+ ['sv','stype','sst'].forEach(k=>$('#'+k).onchange=e=>{filters[k]=e.target.value;rStaff()})}
+function staffForm(id,vendorId){
+ const x=id?staff(id):{id:uid(),vendor_id:vendorId||'',name:'',type:'GDA',gender:'Female',age:'',phone:'',alt_phone:'',aadhaar:'',address:'',languages:'',religion:'',food:'',exp_years:'',emergency_name:'',emergency_phone:'',status:'Active',joined:'',notes:''};
+ if(!db.vendors.length){toast('Add a vendor first');return}
+ modal(id?'Edit staff':'Add staff',`<form id="sf2"><div class="g">
+ ${F.s('Vendor','vendor_id',x.vendor_id,[['','– select vendor –'],...db.vendors.map(v=>[v.id,v.company||v.name])],{wide:1})}
+ ${F.t('Full name','name',x.name,{req:1})}${F.s('Staff type','type',x.type,Object.entries(STYPE))}
+ ${F.s('Gender','gender',x.gender,['Female','Male','Other'])}${F.t('Age','age',x.age,{inp:1})}
+ ${F.t('Phone','phone',x.phone,{type:'tel',req:1})}${F.t('Alternate phone','alt_phone',x.alt_phone,{type:'tel'})}
+ ${F.t('Aadhaar number (12 digits)','aadhaar',x.aadhaar,{inp:1,ph:'XXXX XXXX XXXX'})}${F.t('Experience (years)','exp_years',x.exp_years,{inp:1})}
+ ${F.t('Address','address',x.address,{wide:1})}
+ ${F.t('Languages known','languages',x.languages,{ph:'e.g. Kannada, Hindi'})}${F.t('Religion','religion',x.religion)}
+ ${F.t('Food preference','food',x.food,{ph:'Veg / Non-veg'})}${F.s('Status','status',x.status,['Active','Inactive'])}
+ ${F.t('Emergency contact name','emergency_name',x.emergency_name)}${F.t('Emergency contact phone','emergency_phone',x.emergency_phone,{type:'tel'})}
+ ${F.a('Notes','notes',x.notes)}</div>
+ <p class="hint">Aadhaar is stored in your Google Sheet in plain text. Keep that Sheet private.</p>
+ <div class="act">${id?'<button type="button" class="b d" id="sdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{$('#sf2').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(!f.vendor_id){toast('Select a vendor');return}
+   if(f.aadhaar){const dg=f.aadhaar.replace(/\D/g,'');if(dg.length!==12){toast('Aadhaar must be 12 digits');return}f.aadhaar=dg.replace(/(\d{4})(?=\d)/g,'$1 ')}
+   save('staff',{...x,...f,id:x.id});closeModal();render();toast('Staff saved')};
+  const d=$('#sdel');if(d)d.onclick=()=>confirmDo('Delete this staff member?',()=>{if(db.assignments.some(a=>a.staff_id===x.id)){toast('Has duty history – mark Inactive instead');return}remove('staff',x.id);closeModal();render()})}})}
+
+/* ---- feedback ---- */
+const fbOpts=[['','–'],['1','1 – Poor'],['2','2'],['3','3 – OK'],['4','4'],['5','5 – Excellent']];
+function fbCard(f,compact){
+ const c=cust(f.customer_id),st=staff(f.staff_id),v=vend(f.vendor_id);
+ const crit=FBL[f.source].map((l,i)=>f['r'+(i+1)]!==''?`${l} ${f['r'+(i+1)]}/5`:'').filter(Boolean).join(' · ');
+ const about=f.source==='Vendor'?`about customer ${c?c.name:''}`:`about ${st?st.name:'vendor'}${v?' ('+(v.company||v.name)+')':''}`;
+ return `<div class="card" style="margin-bottom:8px"><h4>${fmtD(f.date)}${compact?'':' · '+esc(c?c.name:'')} <span class="tag">${esc(f.source)}</span><span class="tag">${esc(f.stage)}</span></h4>
+ <div class="m">${esc(about)}</div><div><span class="star">${stars(f.overall)}</span> ${f.overall!==''?`<b>${f.overall}/5</b>`:''}${f.decision?` <span class="tag ${f.decision==='Continue'?'g':'r'}">${esc(f.decision)}</span>`:''}</div>
+ ${crit?`<div class="m">${esc(crit)}</div>`:''}${f.comment?`<div style="margin-top:4px">${esc(f.comment)}</div>`:''}${f.action?`<div class="m">➡ Action: ${esc(f.action)}</div>`:''}
+ <div class="row"><button class="b s" data-act="fbEdit" data-id="${f.id}">Edit</button></div></div>`}
+function feedbackForm(cid,editId,stage0){
+ const E=editId?db.feedback.find(f=>f.id===editId):null;
+ if(!db.customers.length){toast('No customers yet');return}
+ const c0=cust(cid||(E&&E.customer_id))||db.customers[0];
+ const d=E||{id:uid(),customer_id:c0.id,date:today(),source:'Customer',stage:stage0||'Ad-hoc',staff_id:'',vendor_id:'',r1:'',r2:'',r3:'',r4:'',r5:'',overall:'',decision:'',comment:'',action:''};
+ const rate=(i)=>`<label class="f"><span id="fl${i}"></span><select name="r${i}">${fbOpts.map(([v,l])=>`<option value="${v}" ${String(d['r'+i])===v?'selected':''}>${l}</option>`).join('')}</select></label>`;
+ modal(E?'Edit feedback':'Add feedback',`<form id="ff"><div class="g">
+ ${F.s('Customer','customer_id',d.customer_id,db.customers.map(c=>[c.id,c.name]),{id:'f_c',wide:1})}
+ ${F.s('Feedback type','source',d.source,SRC,{id:'f_s',wide:1})}
+ ${F.s('Stage','stage',d.stage,STAGES)}${F.t('Date','date',d.date,{type:'date',req:1})}
+ <label class="f wide" id="f_stw"><span>About which staff</span><select name="staff_id" id="f_st"></select></label>
+ ${[1,2,3,4,5].map(rate).join('')}
+ <label class="f"><span>Overall rating</span><select name="overall">${fbOpts.map(([v,l])=>`<option value="${v}" ${String(d.overall)===v?'selected':''}>${l}</option>`).join('')}</select></label>
+ ${F.s('Decision','decision',d.decision,['','Continue','Replace staff','Stop service'].map(x=>[x,x||'– none –']))}
+ ${F.a('Comments (what was said, in detail)','comment',d.comment)}${F.a('Action / follow-up','action',d.action)}</div>
+ <div class="act">${E?'<button type="button" class="b d" id="fdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save feedback</button></div></form>`,
+ {mount:()=>{
+  const sync=()=>{const src=$('#f_s').value;FBL[src].forEach((l,i)=>$('#fl'+(i+1)).textContent=l+' (1-5)');$('#f_stw').style.display=src==='Vendor'?'none':'';
+   const cid2=$('#f_c').value;const ids=[...new Set(db.assignments.filter(a=>a.customer_id===cid2).map(a=>a.staff_id))];
+   $('#f_st').innerHTML='<option value="">– vendor in general / not staff-specific –</option>'+ids.map(i=>{const st=staff(i);return st?`<option value="${i}" ${d.staff_id===i?'selected':''}>${esc(st.name)} (${esc(STYPE[st.type]||'')})</option>`:''}).join('')};
+  $('#f_s').onchange=sync;$('#f_c').onchange=()=>{d.staff_id='';sync()};sync();
+  $('#ff').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(f.source==='Vendor')f.staff_id='';
+   const st=staff(f.staff_id);f.vendor_id=st?st.vendor_id:(cust(f.customer_id)||{}).vendor_id||'';
+   save('feedback',{...d,...f,id:d.id});closeModal();render();if(tab!=='feedback')openCust(f.customer_id);toast('Feedback saved')};
+  const dl=$('#fdel');if(dl)dl.onclick=()=>confirmDo('Delete this feedback?',()=>{remove('feedback',d.id);closeModal();render()})}})}
+function rFeedback(){
+ const list=db.feedback.filter(f=>filters.fsrc==='All'||f.source===filters.fsrc).sort((a,b)=>a.date<b.date?1:-1);
+ const sRows=db.staff.map(x=>[x,avg(db.feedback.filter(f=>f.staff_id===x.id&&f.source!=='Vendor').map(f=>f.overall))]).filter(r=>r[1]);
+ const vRows=db.vendors.map(x=>[x,avg(db.feedback.filter(f=>f.vendor_id===x.id&&f.source!=='Vendor').map(f=>f.overall))]).filter(r=>r[1]);
+ const tbl=(h,rows,name)=>rows.length?`<div class="tw"><table class="sm"><tr><th>${h}</th><th class="n">Avg overall</th><th class="n">Entries</th></tr>${rows.map(([x,a])=>`<tr><td>${esc(name(x))}</td><td class="n"><span class="star">${stars(a.v)}</span> ${a.v.toFixed(1)}</td><td class="n">${a.n}</td></tr>`).join('')}</table></div>`:'';
+ $('#view').innerHTML=`<h2>Feedback</h2><div class="bar"><select id="fsrc">${['All',...SRC.map(x=>x[0])].map(c=>`<option ${filters.fsrc===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><button class="b p" data-act="fbAdd">+ Add feedback</button></div>
+ ${sRows.length||vRows.length?`<div class="cards">${sRows.length?`<div>${tbl('Staff',sRows,x=>x.name)}</div>`:''}${vRows.length?`<div>${tbl('Vendor',vRows,x=>x.company||x.name)}</div>`:''}</div>`:''}
+ <h3>Entries</h3><div class="cards">${list.map(f=>fbCard(f)).join('')||'<p class="m">No feedback yet.</p>'}</div>`;
+ $('#fsrc').onchange=e=>{filters.fsrc=e.target.value;rFeedback()}}
+
+/* ============ INVOICES ============ */
+function rInvoices(){
+ const list=[...db.invoices].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.number<b.number?1:-1);
+ $('#view').innerHTML=`<h2>Invoices</h2><div class="bar"><span class="sp"></span><button class="b p" data-act="newInv">+ New invoice</button></div>
+ <div class="tw"><table><tr><th>No.</th><th>Customer</th><th>Period</th><th class="n">Amount</th><th class="n">Paid</th><th>Status</th><th></th></tr>
+ ${list.map(i=>{const c=cust(i.customer_id),[st,k]=invStatus(i);return `<tr><td>${esc(i.number)}<div class="m">${fmtD(i.date)}</div></td><td>${esc(c?c.name:'–')}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(invPaid(i.id))}</td><td><span class="tag ${k}">${st}</span></td><td class="n"><button class="b s" data-act="viewInv" data-id="${i.id}">View / PDF</button></td></tr>`}).join('')||'<tr><td colspan="7" class="m">No invoices yet.</td></tr>'}</table></div>`}
+function invoiceForm(cid,editId){
+ const E=editId?inv(editId):null;
+ const pool=db.customers.filter(c=>c.status!=='Closed'||(E&&E.customer_id===c.id)||c.id===cid);
+ if(!pool.length){toast('Confirm a customer onboarding first');return}
+ const c0=cust(cid||(E&&E.customer_id))||pool[0];
+ const d0=E||{id:uid(),number:'',customer_id:c0.id,date:today(),due_date:'',type:'first',period_from:'',period_to:'',qty:'',rate:'',amount:0,description:'',notes:''};
+ modal(E?'Edit invoice':'New invoice',`<form id="if"><div class="g">
+ ${F.s('Customer','customer_id',d0.customer_id,pool.map(c=>[c.id,`${c.name} – ${SVC[c.service]}`]),{id:'i_c',wide:1})}
+ ${F.s('Invoice type','type',d0.type,[['first','First invoice – upfront (after evaluation)'],['monthly','Monthly – delivered days'],['custom','Custom']],{id:'i_t',wide:1})}
+ ${F.t('Invoice number','number',d0.number,{id:'i_n',req:1})}${F.t('Invoice date','date',d0.date,{type:'date',id:'i_d',req:1})}
+ ${F.t('Period from','period_from',d0.period_from,{type:'date',id:'i_f',req:1})}${F.t('Period to','period_to',d0.period_to,{type:'date',id:'i_to',req:1})}
+ ${F.t('Quantity (days / shifts)','qty',d0.qty,{id:'i_q',inp:1,req:1})}${F.t('Rate per day / shift (₹)','rate',d0.rate,{id:'i_r',inp:1,req:1})}
+ ${F.t('Due date','due_date',d0.due_date,{type:'date',id:'i_due'})}${F.t('Amount (₹)','amount',d0.amount,{id:'i_a'})}
+ ${F.t('Line description','description',d0.description,{id:'i_desc',wide:1})}${F.a('Internal notes','notes',d0.notes)}</div>
+ <div class="hint" id="i_h"></div>
+ <div class="act">${E?'<button type="button" class="b d" id="idel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">${E?'Save':'Create invoice'}</button></div></form>`,
+ {mount:()=>{
+  const g=id=>$('#'+id),C=()=>cust(g('i_c').value);
+  const money=()=>{g('i_a').value=((+g('i_q').value||0)*(+g('i_r').value||0)).toFixed(2)};
+  const desc=()=>{const c=C();g('i_desc').value=`${CARE.includes(c.service)?'Care/Nurse Buddy Services':SVC[c.service]} – ${SVC[c.service]}, ${c.shift} hr shift (${fmtD(g('i_f').value)} to ${fmtD(g('i_to').value)})`};
+  const due=()=>{g('i_due').value=addDays(g('i_d').value,+db.settings.dueDays||3)};
+  const hint=()=>{const c=C(),n=delivered(c.id,g('i_f').value,g('i_to').value);g('i_h').textContent=`Days marked delivered in this period: ${n}. `+(g('i_t').value==='first'?`First invoice is upfront for ${c.first_days} days.`:'');};
+  const fromType=(full)=>{const c=C(),t=g('i_t').value;
+   let t2=t;
+   if(full){g('i_r').value=c.rate_customer;
+    const prev=db.invoices.filter(i=>i.customer_id===c.id&&i.id!==d0.id).sort((a,b)=>a.period_to<b.period_to?-1:1).pop();
+    g('i_f').value=prev?addDays(prev.period_to,1):c.start_date;
+    if(!E){t2=prev?'monthly':'first';g('i_t').value=t2}}
+   const f=g('i_f').value;
+   if(t2==='first'){g('i_to').value=addDays(f,(+c.first_days||15)-1);g('i_q').value=+c.first_days||15}
+   else if(t2==='monthly'){const to=endOfMonth(f);g('i_to').value=to;const n=delivered(c.id,f,to);g('i_q').value=n||diffDays(f,to)+1}
+   money();desc();hint()};
+  if(!E){g('i_n').value=nextInvoiceNo(g('i_d').value);due();fromType(true)}else hint();
+  g('i_c').onchange=()=>{if(!E)fromType(true)};g('i_t').onchange=()=>fromType(false);
+  g('i_f').onchange=()=>fromType(false);g('i_to').onchange=()=>{if(g('i_t').value!=='first'){const c=C();g('i_q').value=delivered(c.id,g('i_f').value,g('i_to').value)||diffDays(g('i_f').value,g('i_to').value)+1}money();desc();hint()};
+  g('i_q').oninput=money;g('i_r').oninput=money;
+  g('i_d').onchange=()=>{due();if(!E)g('i_n').value=nextInvoiceNo(g('i_d').value)};
+  $('#if').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
+   if(f.period_to<f.period_from){toast('Period end is before start');return}
+   const row={...d0,...f,id:d0.id};save('invoices',row);closeModal();render();viewInvoice(row.id)};
+  const dl=$('#idel');if(dl)dl.onclick=()=>confirmDo('Delete this invoice? Payments linked to it stay but become unlinked.',()=>{db.payments.filter(p=>p.invoice_id===d0.id).forEach(p=>save('payments',{...p,invoice_id:''}));remove('invoices',d0.id);closeModal();render()})}})}
+
+function invoiceHTML(i){
+ const c=cust(i.customer_id)||{},S=db.settings,B=S.bank,paid=invPaid(i.id),bal=i.amount-paid,A=db.assets||{};
+ const paise=Math.round((i.amount%1)*100);
+ const wd='Indian Rupee '+words(Math.floor(i.amount))+(paise?' and '+words(paise)+' Paise':'')+' Only';
+ const row=(l,v)=>v?`<tr><td>${l}</td><td>: ${esc(v)}</td></tr>`:'';
+ return `<div class="paper">
+ <div class="hd"><div class="brand">${A.logo?`<img src="${A.logo}" alt="">`:''}<div><b>${esc(S.company)}</b>${S.address?`<div>${esc(S.address).replace(/\n/g,'<br>')}</div>`:''}${S.contact?`<div>${esc(S.contact)}</div>`:''}</div></div>
+ <div class="ti"><h1>INVOICE</h1><div>Invoice No. <b>${esc(i.number)}</b></div></div></div>
+ <table class="mt"><tr><td class="l">Invoice Date</td><td><b>: ${fmtD(i.date)}</b></td><td class="l bl">Service Period</td><td><b>: ${fmtD(i.period_from)} – ${fmtD(i.period_to)}</b></td></tr>
+ <tr><td class="l">Payment Due Date</td><td><b>: ${fmtD(i.due_date)}</b></td><td class="l bl">Service Start Date</td><td><b>: ${fmtD(c.start_date)}</b></td></tr></table>
+ <div class="cu">Order For : <b>${esc(c.name)}</b> &nbsp;·&nbsp; Phone : ${esc(c.phone)}${c.address?`<br>Address : ${esc(c.address)}`:''}</div>
+ <table class="it"><tr><th style="width:42px">S.No.</th><th>Item &amp; Description</th><th class="n" style="width:105px">Qty</th><th class="n" style="width:95px">Rate</th><th class="n" style="width:105px">Amount</th></tr>
+ <tr><td>1</td><td>${esc(i.description)}</td><td class="n">${i.qty} ${unitOf(c.service||'GDA')}<br><span style="color:#555">${c.shift?c.shift+' hr shift':''}</span></td><td class="n">${inr(i.rate)}</td><td class="n">${inr(i.amount)}</td></tr></table>
+ <div class="ft"><div class="lf"><div style="color:#555">Total In Words</div><b><i>${wd}</i></b>
+  <div class="bk"><div><div style="margin-bottom:3px"><b>Pay by bank transfer</b></div><table>${row('Account Name',B.name)}${row('Bank Name',B.bank)}${row('Branch',B.branch)}${row('Account No.',B.account)}${row('IFSC',B.ifsc)}${row('SWIFT Code',B.swift)}</table>${A.qr?'<div style="margin-top:6px;color:#555">or scan the QR to pay by UPI</div>':''}</div>${A.qr?`<div class="qr"><img src="${A.qr}" alt="Scan and pay"></div>`:''}</div></div>
+ <div class="rt"><table class="tt"><tr><td>Sub Total</td><td class="n">${inr(i.amount)}</td></tr><tr><td><b>Total</b></td><td class="n"><b>₹${inr(i.amount)}</b></td></tr>${paid>0?`<tr><td>Payment received</td><td class="n">(−) ${inr(paid)}</td></tr>`:''}<tr><td style="font-size:15px"><b>Balance Due</b></td><td class="n" style="font-size:15px"><b>₹${inr(bal)}</b></td></tr></table>
+  <div style="text-align:right;margin-top:16px"><b>${esc(S.company.toUpperCase())}</b><br><br><br>${esc(S.signatory)}<br><span style="color:#555">Authorized Signature</span></div></div></div>
+ <div class="note">This is a computer generated invoice and does not require a signature</div></div>`}
+function viewInvoice(id){
+ const i=inv(id);if(!i)return;
+ modal(esc(i.number),`<div class="bar"><button class="b p" data-act="pdf" data-id="${id}">⬇ Download PDF</button>${navigator.canShare?`<button class="b" data-act="sharePdf" data-id="${id}">Share</button>`:''}<button class="b" data-act="payIn" data-id="${id}" data-inv="1">+ Record payment</button><button class="b" data-act="editInv" data-id="${id}">Edit</button></div>
+ <div id="prev" style="overflow:auto"><div id="prevIn" style="transform-origin:0 0">${invoiceHTML(i)}</div></div>`,
+ {wide:1,mount:()=>{const w=Math.min(1,($('#prev').clientWidth-2)/794);if(w<1){$('#prevIn').style.transform=`scale(${w})`;$('#prev').style.height=($('#prevIn').firstElementChild.offsetHeight*w+4)+'px'}}})}
+async function makePdf(i){
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';host.innerHTML=invoiceHTML(i);document.body.appendChild(host);
+ try{const w=html2pdf().set({margin:0,filename:i.number.replace(/\//g,'-')+'.pdf',image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true,scrollY:0,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['avoid-all']}}).from(host.firstElementChild);
+  return {w}}finally{setTimeout(()=>host.remove(),20000)}}
+async function downloadPdf(id){const i=inv(id);if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}toast('Preparing PDF…');try{const {w}=await makePdf(i);await w.save();toast('PDF downloaded')}catch(e){toast('PDF failed: '+e.message)}}
+async function sharePdf(id){const i=inv(id);try{const {w}=await makePdf(i);const blob=await w.outputPdf('blob');const f=new File([blob],i.number.replace(/\//g,'-')+'.pdf',{type:'application/pdf'});if(navigator.canShare({files:[f]}))await navigator.share({files:[f],title:i.number});else toast('Sharing not supported – use Download')}catch(e){if(e.name!=='AbortError')toast('Share failed: '+e.message)}}
+
+/* ============ PAYMENTS ============ */
+function paymentForm(dir,cid,invId){
+ const I=invId?inv(invId):null,c0=cust(cid||(I&&I.customer_id))||db.customers[0];
+ if(!c0){toast('No customers yet');return}
+ const modes=['UPI','Bank transfer','Cash','Cheque','Other'];
+ modal(dir==='IN'?'Customer payment received':'Payment to vendor',`<form id="pf"><div class="g">
+ ${F.s('Customer','customer_id',c0.id,db.customers.map(c=>[c.id,c.name]),{id:'p_c',wide:1})}
+ ${dir==='OUT'?F.s('Vendor paid','vendor_id',c0.vendor_id,db.vendors.map(v=>[v.id,v.company||v.name]),{id:'p_v',wide:1}):''}
+ ${F.s(dir==='IN'?'Against invoice':'Pay for invoice period (maps payable)','invoice_id',I?I.id:'',[],{id:'p_i',wide:1})}
+ ${F.t('Amount (₹)','amount','',{id:'p_a',inp:1,req:1})}${F.t('Date','date',today(),{type:'date',req:1})}
+ ${F.s('Mode','mode','UPI',modes)}${F.t('Payment reference (UTR / txn ID)','ref','',{ph:'e.g. UTR / UPI ref'})}
+ ${F.a('Notes','notes','')}</div><div class="hint" id="p_h"></div>
+ <div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save payment</button></div></form>`,
+ {mount:()=>{
+  const sel=$('#p_i'),cs=$('#p_c');
+  const fill=()=>{const list=db.invoices.filter(i=>i.customer_id===cs.value).sort((a,b)=>a.date<b.date?-1:1);
+   sel.innerHTML=`<option value="">${dir==='IN'?'– Advance / not linked –':'– Not linked to an invoice –'}</option>`+list.map(i=>`<option value="${i.id}" ${I&&I.id===i.id?'selected':''}>${esc(i.number)} · ${fmtD(i.period_from)}–${fmtD(i.period_to)} · ${inr0(i.amount)}</option>`).join('');amt()};
+  const amt=()=>{const i=inv(sel.value),c=cust(cs.value);let h='';
+   if(i){if(dir==='IN'){const b=i.amount-invPaid(i.id);$('#p_a').value=b>0?b:'';h=`Invoice balance: ${inr(b)}`}
+    else{const due=invPayable(i)-invVendorPaid(i);$('#p_a').value=due>0?due:'';h=`Vendor cost for this invoice period: ${inr(invPayable(i))} (${delivered(c.id,i.period_from,i.period_to)} days delivered), already paid ${inr(invVendorPaid(i))}`}}
+   else if(dir==='OUT'){const s=stats(c);h=`This customer – vendor payable ${inr(s.payable)}, paid ${inr(s.vpaid)}, balance ${inr(s.vdue)}`}
+   $('#p_h').textContent=h};
+  cs.onchange=()=>{if(dir==='OUT')$('#p_v').value=cust(cs.value).vendor_id;fill()};sel.onchange=amt;fill();
+  $('#pf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);save('payments',{id:uid(),direction:dir,...f});closeModal();render();toast('Payment recorded');if(I)viewInvoice(I.id);else if(tab==='customers'||tab==='home')openCust(f.customer_id)}}})}
+
+/* ============ LEDGER ============ */
+function rLedger(){
+ const rows=db.customers.map(c=>[c,stats(c)]);const T=k=>sum(rows,r=>r[1][k]);const vs=vendorSummary();
+ $('#view').innerHTML=`<h2>Ledger</h2>
+ <p class="m"><b>Example:</b> 15 days × ₹1,400 = ₹21,000 billed to customer; vendor cost 15 × ₹900 = ₹13,500; net margin ₹7,500. Vendor cost counts days actually delivered. Tap a customer for the invoice-by-invoice view.</p>
+ <div class="tw"><table><tr><th>Customer / vendor</th><th class="n">Billed</th><th class="n">Received from customer</th><th class="n">Balance from customer</th><th class="n">Vendor payable</th><th class="n">Paid to vendor</th><th class="n">Balance to vendor</th><th class="n">Net margin</th><th class="n">Cash in hand</th></tr>
+ ${rows.map(([c,s])=>`<tr style="cursor:pointer" data-act="ledgerDetail" data-id="${c.id}"><td><b>${esc(c.name)}</b><div class="m">${esc((vend(c.vendor_id)||{}).company||'–')}${s.ubDays?` · <span style="color:var(--warn)">${s.ubDays} days not yet billed</span>`:''}</div></td><td class="n">${inr0(s.invoiced)}</td><td class="n">${inr0(s.received)}</td><td class="n">${inr0(s.recv)}</td><td class="n">${inr0(s.payable)}</td><td class="n">${inr0(s.vpaid)}</td><td class="n">${inr0(s.vdue)}</td><td class="n"><b>${inr0(s.margin)}</b></td><td class="n">${inr0(s.cash)}</td></tr>`).join('')||'<tr><td colspan="9" class="m">No data yet.</td></tr>'}
+ <tr class="tot"><td>Total</td>${['invoiced','received','recv','payable','vpaid','vdue','margin','cash'].map(k=>`<td class="n">${inr0(T(k))}</td>`).join('')}</tr></table></div>
+ <p class="m">Net margin = billed − vendor cost of the billed days. Cash in hand = received − paid to vendors. Days delivered but not yet invoiced add to vendor payable but not yet to margin.</p>
+ <h3>Payable by vendor (all customers)</h3><div class="tw"><table class="sm"><tr><th>Vendor</th><th class="n">Payable</th><th class="n">Paid</th><th class="n">Balance to vendor</th></tr>
+ ${Object.entries(vs).map(([id,x])=>`<tr><td>${esc((vend(id)||{}).company||(vend(id)||{}).name||id)}</td><td class="n">${inr(x.payable)}</td><td class="n">${inr(x.paid)}</td><td class="n"><b>${inr(x.payable-x.paid)}</b></td></tr>`).join('')||'<tr><td colspan="4" class="m">Nothing yet.</td></tr>'}</table></div>
+ <h3>All payments</h3><div class="tw"><table class="sm"><tr><th>Date</th><th>Type</th><th>Customer</th><th>Vendor</th><th>Invoice</th><th class="n">Amount</th><th>Reference</th><th></th></tr>
+ ${[...db.payments].sort((a,b)=>a.date<b.date?1:-1).map(p=>{const c=cust(p.customer_id),i=inv(p.invoice_id),v=vend(p.vendor_id||(c||{}).vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To vendor'}</span></td><td>${esc(c?c.name:'–')}</td><td>${p.direction==='OUT'?esc(v?(v.company||v.name):'–'):'–'}</td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div></td><td class="n"><button class="b s d" data-act="delPay" data-id="${p.id}">✕</button></td></tr>`}).join('')||'<tr><td colspan="8" class="m">No payments recorded.</td></tr>'}</table></div>`}
+function ledgerDetail(id){
+ const c=cust(id),s=stats(c),invs=db.invoices.filter(i=>i.customer_id===id).sort((a,b)=>a.period_from<b.period_from?-1:1);
+ const linked=sum(invs,invVendorPaid),unl=s.vpaid-linked;
+ const rowsI=invs.map(i=>{const pay=invPayable(i),vp=invVendorPaid(i),rec=invPaid(i);return `<tr><td>${esc(i.number)}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${i.qty} × ${inr(i.rate)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(rec)}</td><td class="n">${inr(i.amount-rec)}</td><td class="n">${delivered(id,i.period_from,i.period_to)}</td><td class="n">${inr(pay)}</td><td class="n">${inr(vp)}</td><td class="n">${inr(pay-vp)}</td><td class="n"><b>${inr(i.amount-pay)}</b></td></tr>`}).join('');
+ const byA={};dlv(id).forEach(d=>{const k=d.assignment_id||'';(byA[k]=byA[k]||{n:0,cost:0}).n++;byA[k].cost+=dRate(d)});
+ modal(`${esc(c.name)} – customer vs vendor`,`<p class="m">Primary vendor: <b>${esc((vend(c.vendor_id)||{}).company||'–')}</b></p>
+ <div class="tw"><table class="sm"><tr><th>Invoice</th><th>Period</th><th class="n">Days × rate</th><th class="n">Billed</th><th class="n">Received</th><th class="n">Balance from customer</th><th class="n">Days delivered</th><th class="n">Vendor payable</th><th class="n">Paid to vendor</th><th class="n">Balance to vendor</th><th class="n">Net margin</th></tr>
+ ${rowsI||'<tr><td colspan="11" class="m">No invoices.</td></tr>'}
+ ${s.ubDays?`<tr><td colspan="6">Delivered, not yet invoiced</td><td class="n">${s.ubDays}</td><td class="n">${inr(s.ubCost)}</td><td class="n">0.00</td><td class="n">${inr(s.ubCost)}</td><td class="n">–</td></tr>`:''}
+ ${unl?`<tr><td colspan="8">Paid to vendor, not linked to an invoice</td><td class="n">${inr(unl)}</td><td class="n">${inr(-unl)}</td><td></td></tr>`:''}
+ <tr class="tot"><td colspan="3">Total</td><td class="n">${inr(s.invoiced)}</td><td class="n">${inr(s.received)}</td><td class="n">${inr(s.recv)}</td><td class="n">${s.days}</td><td class="n">${inr(s.payable)}</td><td class="n">${inr(s.vpaid)}</td><td class="n">${inr(s.vdue)}</td><td class="n">${inr(s.margin)}</td></tr></table></div>
+ ${invs.map(i=>{const pay=invPayable(i);return `<div class="hint"><b>${esc(i.number)}</b>: ${i.qty} days × ₹${inr(i.rate)} = <b>${inr0(i.amount)}</b> from customer · vendor cost <b>${inr0(pay)}</b> · net margin <b>${inr0(i.amount-pay)}</b></div>`}).join('')}
+ <h3>Vendor cost by staff</h3><div class="tw"><table class="sm"><tr><th>Staff</th><th class="n">Days</th><th class="n">Cost</th></tr>${Object.entries(byA).map(([k,x])=>{const a=k?asg(k):null;return `<tr><td>${a?esc(asgLabel(a)):'Customer level (no staff)'}</td><td class="n">${x.n}</td><td class="n">${inr(x.cost)}</td></tr>`}).join('')||'<tr><td colspan="3" class="m">No days marked.</td></tr>'}</table></div>
+ <div class="bar" style="margin-top:12px"><button class="b" data-act="payIn" data-id="${id}">+ Customer payment</button><button class="b" data-act="payOut" data-id="${id}">+ Vendor payment</button><button class="b" data-act="openCust" data-id="${id}">Open customer</button></div>`,{wide:1})}
+
+/* ============ SETTINGS ============ */
+function rSettings(){
+ const S=db.settings;
+ $('#view').innerHTML=`<h2>Settings</h2><form id="sf" class="card"><h3 style="margin-top:0">Business</h3><div class="g">
+ ${F.t('Company name','company',S.company)}${F.t('Invoice prefix','prefix',S.prefix)}
+ ${F.a('Address (shown on invoice)','address',S.address)}${F.t('Phone / email (shown on invoice)','contact',S.contact)}
+ ${F.t('Signatory text','signatory',S.signatory,{wide:1})}
+ ${F.t('Payment due (days after invoice)','dueDays',S.dueDays,{type:'number'})}${F.t('Evaluation days','evalDays',S.evalDays,{type:'number'})}${F.t('First invoice – days upfront','firstDays',S.firstDays,{type:'number'})}</div>
+ <h3>Payment details on invoice</h3><div class="g">
+ ${F.t('Account name','b_name',S.bank.name)}${F.t('Bank','b_bank',S.bank.bank)}${F.t('Branch','b_branch',S.bank.branch)}${F.t('Account number','b_account',S.bank.account)}${F.t('IFSC','b_ifsc',S.bank.ifsc)}${F.t('SWIFT code','b_swift',S.bank.swift)}</div>
+ <h3>Rate card (₹ per day / shift – 12 hr and 24 hr same) <span class="m">blank = enter per case</span></h3>
+ <div class="tw"><table><tr><th>Service</th><th>Vendor</th><th>Customer &lt;15 days</th><th>Customer 15+ days</th></tr>${Object.keys(SVC).map(k=>`<tr><td>${SVC[k]}</td>${['vendor','short','long'].map(f=>`<td><input name="r_${k}_${f}" value="${esc(S.rates[k][f])}" inputmode="decimal"></td>`).join('')}</tr>`).join('')}</table></div>
+ <div class="act"><button class="b p">Save settings</button></div></form>
+ <h3>Logo and payment QR</h3><div class="cards"><div class="card"><b>Logo</b> <span class="m">(top-left of invoice)</span><div style="margin:8px 0">${db.assets.logo?`<img src="${db.assets.logo}" style="height:60px">`:'<span class="m">Not set</span>'}</div><div class="row"><button class="b s" data-act="upLogo">Upload logo</button>${db.assets.logo?'<button class="b s d" data-act="rmLogo">Remove</button>':''}</div></div>
+ <div class="card"><b>Payment QR</b> <span class="m">(beside bank details)</span><div style="margin:8px 0">${db.assets.qr?`<img src="${db.assets.qr}" style="width:147px;image-rendering:pixelated">`:'<span class="m">Not set</span>'}</div><div class="row"><button class="b s" data-act="upQr">Upload QR</button>${db.assets.qr?'<button class="b s d" data-act="rmQr">Remove</button>':''}</div></div></div>
+ <p class="m">Images are stored and printed exactly as uploaded – no resizing, cropping or recolouring. Use the highest-resolution QR you have; a larger original scans more reliably when printed.</p>
+ <h3>Data</h3><div class="bar"><button class="b" data-act="backup">⬇ Download backup (JSON)</button>${store.mode==='local'?'<button class="b" data-act="restore">⬆ Restore backup</button>':''}<button class="b d" data-act="signout">Disconnect this device</button></div>
+ <p class="m">Mode: ${store.mode==='local'?'data stored only in this browser':'synced to your Google Sheet'}. Vendor phone numbers and customer details are never stored in the website code itself.</p>`;
+ $('#sf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
+  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,
+   bank:{name:f.b_name,bank:f.b_bank,branch:f.b_branch,account:f.b_account,ifsc:f.b_ifsc,swift:f.b_swift},rates:{}};
+  Object.keys(SVC).forEach(k=>{n.rates[k]={};['vendor','short','long'].forEach(x=>{const v=f[`r_${k}_${x}`];n.rates[k][x]=v===''?'':Number(v)})});
+  db.settings=n;saveSettings();toast('Settings saved')}}
+
+/* ============ actions ============ */
+const A={
+ tab:d=>{tab=d.t;shell()},
+ addVendor:()=>vendorForm(),editVendor:d=>vendorForm(d.id),
+ addLead:()=>leadForm(),editLead:d=>leadForm(d.id),
+ onboard:d=>onboardForm(d.id),editCust:d=>onboardForm(null,d.id),
+ openCust:d=>openCust(d.id),
+ newInv:d=>invoiceForm(d.id),editInv:d=>invoiceForm(null,d.id),viewInv:d=>viewInvoice(d.id),
+ pdf:d=>downloadPdf(d.id),sharePdf:d=>sharePdf(d.id),
+ payIn:d=>d.inv?paymentForm('IN',null,d.id):paymentForm('IN',d.id),payOut:d=>paymentForm('OUT',d.id),
+ delPay:d=>confirmDo('Delete this payment record?',()=>{remove('payments',d.id);render()}),
+ ledgerDetail:d=>ledgerDetail(d.id),
+ day:(d)=>{toggleDay(cal.cid,d.d);openCust(cal.cid)},
+ calnav:d=>{cal.m+=+d.n;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}openCust(cal.cid)},
+ range:()=>{const a=$('#rg1').value,b=$('#rg2').value;if(!a||!b||b<a){toast('Pick a valid from/to');return}
+  const have=new Set(db.deliveries.filter(x=>x.customer_id===cal.cid&&(x.assignment_id||'')===cal.asg).map(x=>x.date));let n=0;for(let x=a;x<=b;x=addDays(x,1)){if(!have.has(x)){save('deliveries',{id:uid(),customer_id:cal.cid,date:x,shifts:1,assignment_id:cal.asg});n++}}toast(n+' days marked');openCust(cal.cid)},
+ setStatus:d=>{const c=cust(d.id);if(d.s==='Closed'&&!confirm('Close this service?'))return;save('customers',{...c,status:d.s,end_date:d.s==='Closed'?today():c.end_date});
+  if(d.s==='Closed'){db.assignments.filter(a=>a.customer_id===d.id&&!a.end_date).forEach(a=>save('assignments',{...a,end_date:today()}))}
+  openCust(d.id);render();if(d.s==='Closed'&&confirm('Service closed. Capture closure feedback now?'))feedbackForm(d.id,null,'Closure')},
+ vendorStaff:d=>{filters.sv=d.id;filters.sst='All';tab='staff';shell()},
+ addStaff:()=>staffForm(null,filters.sv||''),editStaff:d=>staffForm(d.id),
+ assign:d=>assignForm(d.id),assignStaff:d=>assignForm(null,d.id),asgEdit:d=>assignForm(null,null,d.id),
+ endDuty:d=>{const a=asg(d.id);if(a&&confirm('End this duty today?')){save('assignments',{...a,end_date:today()});openCust(a.customer_id)}},
+ fbEval:d=>feedbackForm(d.id,null,'Evaluation (day 2)'),fbAdd:d=>feedbackForm(d.id||null),fbEdit:d=>feedbackForm(null,d.id),
+ upLogo:()=>pickAsset('logo'),upQr:()=>pickAsset('qr'),rmLogo:()=>{saveAsset('logo','');render()},rmQr:()=>{saveAsset('qr','');render()},
+ backup:()=>{const b=new Blob([JSON.stringify(db,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`swayam-backup-${today()}.json`;a.click()},
+ restore:()=>{const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{});persist();render();toast('Backup restored')}catch(e){toast('Invalid backup file')}};i.click()},
+ signout:()=>confirmDo('Disconnect this device? Data in Google Sheet is not deleted. (In "this device only" mode the local data is kept in this browser.)',()=>{localStorage.removeItem('ssc_cfg');location.reload()}),
+};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||!A[el.dataset.act])return;A[el.dataset.act](el.dataset)});
+
+/* ============ start-up ============ */
+function setupScreen(err){
+ $('#view').innerHTML=`<div class="setup"><h2>Welcome</h2>${err?`<p class="hint w">${esc(err)}</p>`:''}
+ <form id="gs" class="card"><h3 style="margin-top:0">Connect to Google Sheet (recommended)</h3><div class="g" style="grid-template-columns:1fr">
+ ${F.t('Apps Script web app URL','url','',{req:1,ph:'https://script.google.com/macros/s/…/exec'})}${F.t('Passcode','token','',{type:'password',req:1})}</div><div class="act"><button class="b p">Connect</button></div></form>
+ <form id="lo" class="card" style="margin-top:12px"><h3 style="margin-top:0">Try on this device only</h3><p class="m">Data stays in this browser. You can connect to the Google Sheet later; download a backup first.</p><div class="act"><button class="b">Use this device only</button></div></form></div>`;
+ $('#gs').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target);Object.assign(store,{mode:'sheet',url:f.url.trim(),token:f.token});
+  try{await loadAll();localStorage.setItem('ssc_cfg',JSON.stringify(store));shell()}catch(x){setupScreen('Could not connect: '+x.message)}};
+ $('#lo').onsubmit=async e=>{e.preventDefault();Object.assign(store,{mode:'local'});localStorage.setItem('ssc_cfg',JSON.stringify(store));await loadAll();shell()}}
+(async function(){
+ const cfg=JSON.parse(localStorage.getItem('ssc_cfg')||'null');
+ if(!cfg){setupScreen();return}
+ Object.assign(store,cfg);
+ try{await loadAll();shell()}catch(e){setupScreen('Could not load data: '+e.message)}
+})();
+</script>
+</body>
+</html>

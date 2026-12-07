@@ -1,0 +1,11 @@
+# Private seed data: bank details, vendor phone numbers, logo and payment QR. Never commit.
+private/
+Private.gs
+apps-script/Private.gs
+*.zip
+
+# Local tooling
+.vercel/
+.env*
+.DS_Store
+Thumbs.db

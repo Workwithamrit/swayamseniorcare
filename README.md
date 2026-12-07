@@ -1,0 +1,70 @@
+# Swayam Senior Care – Operations tool
+
+A small back-office web app for running a home senior-care service: leads, customers, vendors, staff and duty assignments, delivered days, invoices (with PDF), customer and vendor payments, a margin ledger and feedback.
+
+- `index.html` – the whole app (plain HTML + JavaScript, no build step).
+- `vercel.json` – security headers for hosting on Vercel.
+- `apps-script/Code.gs` – Google Apps Script backend that stores data in a Google Sheet.
+- `apps-script/Private.example.gs` – template for your private seed data (vendors, bank details, logo, payment QR).
+
+The app can run in two modes:
+- **Google Sheet** (recommended): data lives in your Google Sheet, so every device sees the same data.
+- **This device only**: data stays in one browser's local storage. Good for trying it out.
+
+> **Keep private data out of this repo.** Your filled-in `Private.gs` (bank details, vendor phone numbers, payment QR) must never be committed or uploaded to Vercel. It is listed in `.gitignore`.
+
+## 1. Set up the Google Sheet backend (about 10 minutes)
+
+1. Go to [sheets.new](https://sheets.new) to create a new Google Sheet. Name it, for example, "Swayam Senior Care Data".
+2. In the Sheet, open **Extensions > Apps Script**. A script editor opens in a new tab.
+3. In the editor you will see a file called `Code.gs`. Delete everything in it, paste the whole of [`apps-script/Code.gs`](apps-script/Code.gs), and press **Ctrl+S** to save.
+4. Optional, to pre-load your vendors, bank details, logo and payment QR: click **+** next to "Files" > **Script**, name it `Private` (it becomes `Private.gs`), and paste your private seed file into it (start from [`apps-script/Private.example.gs`](apps-script/Private.example.gs) and fill in your details). Save.
+   Without this file everything still works; you enter vendors and bank details inside the app later.
+5. Click the **gear icon (Project Settings)** on the left. Scroll to **Script properties** > **Add script property**.
+   - Property: `TOKEN`
+   - Value: a long passcode you choose (12+ characters, for example four random words). This is the password for the app.
+   - Click **Save script properties**.
+6. Back in the editor (the `< >` icon on the left), pick **checkSetup** in the function dropdown at the top and click **Run**.
+   The first time, Google asks you to authorise: **Review permissions** > choose your account > **Advanced** > **Go to (project name)** > **Allow**. This is your own script asking to edit your own Sheet.
+   The log at the bottom should show `TOKEN passcode set: yes`.
+7. Pick **seed** in the dropdown and click **Run**. It creates all the tabs in your Sheet (vendors, leads, customers, …) and loads the data from `Private.gs` if you added it. Running it again is safe; it never overwrites existing data.
+8. Click **Deploy > New deployment**. Click the gear next to "Select type" > **Web app**.
+   - Description: `v1`
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+   - Click **Deploy**, then copy the **Web app URL** (it ends in `/exec`).
+
+   "Anyone" only means the URL can be reached. Every request without your passcode is rejected.
+
+## 2. Connect the app to the Sheet
+
+1. Open the app (your Vercel URL from step 3, or `index.html` served locally).
+2. On the Welcome screen, paste the `/exec` URL into **Apps Script web app URL** and your passcode into **Passcode**.
+3. Click **Connect**. The badge at the top right should say **Synced ✓**. Anything you add now is saved straight into the Google Sheet.
+
+To disconnect a device, use **Settings > Disconnect**. Data in the Sheet is not deleted.
+
+## 3. Host the app on Vercel
+
+1. In Vercel: **Add New > Project** > import this GitHub repo. Framework preset: **Other**. No build command, no output directory.
+2. Deploy, then open the Vercel URL and connect it as in step 2.
+
+Only `index.html` and `vercel.json` are needed for hosting. The `apps-script/` folder holds no secrets but is not used by the website.
+
+## Run it locally
+
+Any static file server works, for example from this folder:
+
+```powershell
+npx serve .
+```
+
+## Updating the backend later
+
+1. Paste the new `Code.gs` over the old one in Apps Script and save.
+2. Run **seed** once more (safe: it only adds new tabs and columns).
+3. **Deploy > Manage deployments** > pencil icon > Version: **New version** > **Deploy**. The `/exec` URL stays the same.
+
+## Day-to-day use
+
+Leads > Confirm onboarding (evaluation starts) > mark delivered days on the customer calendar > Create invoice (first 15 days upfront, then monthly) > record customer and vendor payments > Ledger shows the margin. Company address, rate card, bank details, due days, logo and QR are editable in **Settings**.
