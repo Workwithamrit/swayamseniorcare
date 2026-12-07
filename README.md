@@ -13,7 +13,20 @@ The app can run in two modes:
 
 > **Keep private data out of this repo.** Your filled-in `Private.gs` (bank details, vendor phone numbers, payment QR) must never be committed or uploaded to Vercel. It is listed in `.gitignore`.
 
-## 1. Set up the Google Sheet backend (about 10 minutes)
+## Quickest setup: upload the ready-made sheet
+
+[`sheet/Swayam Senior Care Data (blank).xlsx`](sheet/) already has all 10 tabs and headers, so you can skip `seed`. (Keep your filled-in copy with real vendors, bank details, logo and QR on your own PC only; never commit it.)
+
+1. Upload the `.xlsx` to Google Drive, open it, then **File > Save as Google Sheets**. Use the new Google Sheets copy from now on; Apps Script cannot work on an `.xlsx` file.
+2. In that Google Sheet: **Extensions > Apps Script**. Replace the default code with [`apps-script/Code.gs`](apps-script/Code.gs) and save. No `Private.gs` is needed, because the data is already in the sheet.
+3. **Project Settings > Script properties** > add `TOKEN` = a long passcode.
+4. Run **checkSetup**. The log should say `Tabs: all 10 present` and `TOKEN passcode set: yes`.
+5. **Deploy > New deployment > Web app**, Execute as **Me**, Who has access **Anyone**, then copy the `/exec` URL.
+6. Connect the app as in step 2 below.
+
+If you opened Apps Script from script.google.com instead of from inside the Sheet, add a second script property `SHEET_ID` with the id from the Sheet's URL (`docs.google.com/spreadsheets/d/<SHEET_ID>/edit`).
+
+## 1. Set up the Google Sheet backend from scratch (about 10 minutes)
 
 1. Go to [sheets.new](https://sheets.new) to create a new Google Sheet. Name it, for example, "Swayam Senior Care Data".
 2. In the Sheet, open **Extensions > Apps Script**. A script editor opens in a new tab.

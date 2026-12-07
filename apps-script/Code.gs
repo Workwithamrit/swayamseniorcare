@@ -46,12 +46,25 @@ function seedData_() {
   };
 }
 
+/**
+ * The Google Sheet that holds the data. Uses the Sheet this script was opened from
+ * (Extensions > Apps Script). For a standalone script, add a Script property SHEET_ID
+ * with the long id from the Sheet's URL: docs.google.com/spreadsheets/d/<SHEET_ID>/edit
+ */
+function ss_() {
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (id) return SpreadsheetApp.openById(String(id).trim());
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('No Google Sheet found. Open Apps Script from Extensions > Apps Script inside the Sheet, or add a SHEET_ID script property.');
+  return ss;
+}
+
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function doGet() { return out_({ ok: true, service: 'Swayam Senior Care API' }); }
 
 function sheet_(name) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = ss_();
   var sh = ss.getSheetByName(name), cols = SCHEMA[name];
   if (!sh) {
     sh = ss.insertSheet(name);
@@ -131,7 +144,7 @@ function seed() {
     var CH = 40000, parts = Math.ceil(data.length / CH);
     for (var k = 0; k < parts; k++) upsert_('settings', { id: 'asset:' + n + ':' + k, json: data.substr(k * CH, CH) });
   });
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), def = ss.getSheetByName('Sheet1');
+  var ss = ss_(), def = ss.getSheetByName('Sheet1');
   if (def && ss.getSheets().length > 1) ss.deleteSheet(def);
   Logger.log('Seed done. Vendors in sheet: ' + readAll_('vendors').length);
 }
@@ -140,7 +153,13 @@ function seed() {
 function checkSetup() {
   var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
   var s = seedData_();
-  Logger.log('Bound to a Google Sheet: ' + (SpreadsheetApp.getActiveSpreadsheet() ? 'yes' : 'NO - open Apps Script from Extensions > Apps Script inside the Sheet'));
+  try {
+    var ss = ss_();
+    var missing = Object.keys(SCHEMA).filter(function (t) { return !ss.getSheetByName(t); });
+    Logger.log('Google Sheet: "' + ss.getName() + '"');
+    Logger.log('Tabs: ' + (missing.length ? 'MISSING ' + missing.join(', ') + ' - run seed to create them' : 'all ' + Object.keys(SCHEMA).length + ' present'));
+    if (ss.getSheetByName('vendors')) Logger.log('Vendors in sheet: ' + Math.max(0, ss.getSheetByName('vendors').getLastRow() - 1));
+  } catch (err) { Logger.log('Google Sheet: NOT FOUND - ' + err.message); }
   Logger.log('TOKEN passcode set: ' + (token ? 'yes (' + token.length + ' characters' + (token.length < 12 ? ', use 12 or more' : '') + ')' : 'NO - add it in Project Settings > Script properties'));
   Logger.log('Private.gs found: ' + (typeof PRIVATE_VENDORS !== 'undefined' ? 'yes, ' + s.vendors.length + ' vendors' : 'no (fine, you can add vendors in the app)'));
   Logger.log('Logo / QR in Private.gs: ' + (s.assets.logo ? 'logo ' : '') + (s.assets.qr ? 'qr' : '') + (!s.assets.logo && !s.assets.qr ? 'none (upload them later in Settings)' : ''));
