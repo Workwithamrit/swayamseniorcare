@@ -36,11 +36,15 @@ The app can run in two modes:
 - **Family link**: on the customer's Care & duty tab, *Family link* makes one view-only link for the NOK and the customer (Overview, Timeline, Daily report; nothing can be changed and the raw ICU table is not shown on screen). Switch it off, or make a new link, at any time. Anyone with the link can see the patient's health data, so share it only with the family.
 - **Care logs Sheet**: care entries can live in a separate Google Sheet (for example "Swayam Senior Care Logs"), one tab per customer. Paste its link in Settings > Care charts; existing entries move there on the next load. A customer can use their own Sheet instead (Customer details > *Care logs Sheet*), for example one kept on the NOK's Drive and shared with the Google account that runs the Apps Script.
 - **Care settings**: Settings > Care charts sets the Normal / Watch / Alert ranges for SpO₂, temperature, pulse, BP and blood sugar, and the values offered for ICU lines (In place, Changed, Removed, N/A, and any you add).
+- **Care audit log**: every create, edit and delete of a care entry adds a row to an **Audit** tab in the Sheet that holds that customer's logs: time, customer, entry type, action, who did it (the carer's name, or Office) and what changed (old → new). Deleted entries stay in the customer's tab with a deleted time; the app hides them.
+- **Staff photo and ID**: add a photo and ID images (front and back) when you add or edit staff. They are saved in a private folder in your Google Drive, *Swayam Senior Care – Files › Staff*. The full Aadhaar number is stored, and the app shows only the last 4 digits until you click **View**.
+- **Carer profile link**: *Profile link* on a staff card makes a view-only page for the customer and family with the photo, type, gender, age, experience, languages, food preference, masked Aadhaar and the ID images. It never shows the phone or address. Switch it off, or make a new link, at any time.
+- **Customer files**: the customer's *Files* tab uploads prescriptions, reports and agreements (up to 10 MB each) to *Swayam Senior Care – Files › Customers* in your Drive. Office only. Delete moves a file to the Drive trash.
 - **Save errors are visible**: if a change does not reach the Google Sheet, a red banner says why, with a *Retry now* button.
 
 ## Quickest setup: upload the ready-made sheet
 
-[`sheet/Swayam Senior Care Data (blank).xlsx`](sheet/) already has all 16 tabs and headers, so you can skip `seed`. (Keep your filled-in copy with real vendors, bank details, logo and QR on your own PC only; never commit it.)
+[`sheet/Swayam Senior Care Data (blank).xlsx`](sheet/) already has all 17 tabs and headers, so you can skip `seed`. (Keep your filled-in copy with real vendors, bank details, logo and QR on your own PC only; never commit it.)
 
 1. Upload the `.xlsx` to Google Drive, open it, then **File > Save as Google Sheets**. Use the new Google Sheets copy from now on; Apps Script cannot work on an `.xlsx` file.
 2. In that Google Sheet: **Extensions > Apps Script**. Replace the default code with [`apps-script/Code.gs`](apps-script/Code.gs) and save. No `Private.gs` is needed, because the data is already in the sheet.
@@ -102,7 +106,7 @@ npx serve .
 1. Paste the new `Code.gs` over the old one in Apps Script and save.
 2. Run **seed** once more (safe: it only adds new tabs and columns).
 3. **Deploy > Manage deployments** > pencil icon > Version: **New version** > **Deploy**. The `/exec` URL stays the same.
-4. If Google asks for permission when you run **seed** (for example, because the script now opens a separate Care logs Sheet), click **Review permissions** > your account > **Allow**.
+4. If Google asks for permission when you run **seed** (for example, because the script now opens a separate Care logs Sheet or saves files to Google Drive), click **Review permissions** > your account > **Allow**.
 
 ## Day-to-day use
 
