@@ -1,6 +1,6 @@
 # Swayam Senior Care – Operations tool
 
-A small back-office web app for running a home senior-care service: leads, customers, vendors, staff and duty assignments, delivered days, invoices (with PDF), customer and vendor payments, a margin ledger and feedback.
+A small back-office web app for running a home senior-care service: lead sources and referral partners, leads with a contact log, customers, orders with service lines, vendors, staff and duty assignments, delivered days, invoices (with PDF), customer and vendor payments, a margin ledger and feedback.
 
 - `index.html` – the whole app (plain HTML + JavaScript, no build step).
 - `manifest.webmanifest`, `sw.js`, `icons/` – make it installable as a phone / desktop app (PWA).
@@ -23,16 +23,22 @@ The app can run in two modes:
 - **Install as an app**: on Android Chrome use menu > *Install app*; on iPhone Safari use Share > *Add to Home Screen*; on a laptop use the install icon in the address bar.
 - **Lead intake over WhatsApp**: on a lead, *Send intake form* opens WhatsApp with the question list (age, height, weight, clinical status, NOK, address, email, service, language, assessment time). When the family replies, use *Paste reply*: the app reads the answers into the lead, and the customer's *Care profile* shows them. *+ From WhatsApp reply* on Leads creates a new lead straight from a reply.
 - **Send invoice to customer**: in an invoice, *Send to customer*. On a phone it opens the share sheet with the PDF and the message (pick WhatsApp Business); on a laptop it downloads the PDF and opens the WhatsApp chat with the message, ready for you to attach the PDF. Message templates are in Settings.
+- **Sources**: every lead can be tagged with where it came from (website, calls, walk-ins, hospitals, doctors, referral partners). The Sources screen shows leads, onboarded customers, conversion and billed revenue per channel and per partner, plus a log of interactions with each partner.
+- **Leads**: quick add (name, phone, source, priority, services as tick boxes plus your own), stages New > Contacted > Assessment booked > Onboarded / Lost, and a contact log. Calls and WhatsApp messages started from the app are logged automatically; add notes and a follow-up date by hand. Follow-ups due show on the Dashboard.
+- **Mark onboarded** turns a lead into a customer with the same details in one tap.
+- **Customer page**: status chips, a pinned important note, and tabs for Overview, Orders, Care & duty (staff and delivered days), Invoices & payments, and Notes.
+- **Orders**: an order holds one or more service lines, each with unit (day, 12 / 24 hr shift, hour, visit, session, item, month, or your own), quantity, price, vendor and vendor price. A service that is not in the list can be typed in and saved to your service list (Settings > Services and units). Open = invoice not raised or not fully paid; Active = paid up and running; Closed = ended and paid.
+- **Invoices from orders**: *+ Create invoice* copies the order lines (first invoice upfront days, monthly delivered days, the whole order, or custom), and *Send to NOK* sends it to the next of kin on WhatsApp. Vendor payout is split per vendor on each order.
 - **Save errors are visible**: if a change does not reach the Google Sheet, a red banner says why, with a *Retry now* button.
 
 ## Quickest setup: upload the ready-made sheet
 
-[`sheet/Swayam Senior Care Data (blank).xlsx`](sheet/) already has all 10 tabs and headers, so you can skip `seed`. (Keep your filled-in copy with real vendors, bank details, logo and QR on your own PC only; never commit it.)
+[`sheet/Swayam Senior Care Data (blank).xlsx`](sheet/) already has all 14 tabs and headers, so you can skip `seed`. (Keep your filled-in copy with real vendors, bank details, logo and QR on your own PC only; never commit it.)
 
 1. Upload the `.xlsx` to Google Drive, open it, then **File > Save as Google Sheets**. Use the new Google Sheets copy from now on; Apps Script cannot work on an `.xlsx` file.
 2. In that Google Sheet: **Extensions > Apps Script**. Replace the default code with [`apps-script/Code.gs`](apps-script/Code.gs) and save. No `Private.gs` is needed, because the data is already in the sheet.
 3. **Project Settings > Script properties** > add `TOKEN` = a long passcode.
-4. Run **checkSetup**. The log should say `Tabs: all 10 present` and `TOKEN passcode set: yes`.
+4. Run **checkSetup**. The log should say `Tabs: all 14 present` and `TOKEN passcode set: yes`.
 5. **Deploy > New deployment > Web app**, Execute as **Me**, Who has access **Anyone**, then copy the `/exec` URL.
 6. Connect the app as in step 2 below.
 
@@ -92,4 +98,6 @@ npx serve .
 
 ## Day-to-day use
 
-Leads > Confirm onboarding (evaluation starts) > mark delivered days on the customer calendar > Create invoice (first 15 days upfront, then monthly) > record customer and vendor payments > Ledger shows the margin. Company address, rate card, bank details, due days, logo and QR are editable in **Settings**.
+Leads (tag the source, log calls) > Mark onboarded > + New order with the services > mark delivered days on the customer's Care & duty tab > + Create invoice from the order (first 15 days upfront, then monthly) and Send to NOK > record customer payments and pay each vendor its share > Ledger shows the margin.
+
+When you update from an older version, the app turns each existing customer into one order (one service line) and links its invoices, once. Company address, rate card, bank details, due days, logo and QR are editable in **Settings**.

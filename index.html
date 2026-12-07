@@ -70,7 +70,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #bfdbfe;border-color:v
 .kpi b{font-size:22px;letter-spacing:-.01em}
 .kpi .sub{font-size:12px;color:var(--mut);margin-top:2px}
 .dash{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:16px}
-@media(max-width:899px){.dash{grid-template-columns:1fr}}
+.dash.d2{grid-template-columns:1fr 1fr}
+@media(max-width:899px){.dash,.dash.d2{grid-template-columns:1fr}}
 .panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--sh)}
 .panel h4{margin:0 0 10px;font-size:15px}
 .leg{display:flex;gap:14px;font-size:12.5px;color:var(--mut);margin-top:6px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
@@ -127,6 +128,14 @@ tr.tot td{font-weight:700;background:#f9fafb}
 .sh-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}
 .sh-h b{font-size:17px}
 .sh-b{padding:18px}
+.tag.src{background:#f3e8ff;color:#7c3aed}.tag.vd{background:#f3e8ff;color:#7c3aed}
+.chips2{display:flex;flex-wrap:wrap;gap:8px}.chips2>span{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff;min-width:0}.chips2 small{font-size:11px;color:var(--mut)}.chips2 b{font-size:13.5px}
+.pin{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:12px;background:#ecfeff;border:1px solid #a5f3fc}
+.tabs{display:flex;gap:2px;margin-top:12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.tabs button{border:0;background:none;padding:9px 12px;font:inherit;font-size:14px;color:var(--mut);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent}.tabs button.on{color:var(--pri);border-bottom-color:var(--pri);font-weight:600}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px}.chk label,.ck{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}.chk input,.ck input{width:auto;margin:0}.ck{font-size:12.5px;color:var(--mut);margin-top:4px}
+details.more{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 14px}details.more summary{cursor:pointer;font-weight:600}
+.tl .ti2{border-left:2px solid var(--line);padding:4px 0 8px 10px;margin-left:2px}
+.olt input,.olt select{min-width:70px}.olt td{vertical-align:top}.olt td:first-child{min-width:170px}.olt td:nth-child(2) select{min-width:110px}
 .x{border:0;background:#f3f4f6;width:34px;height:34px;border-radius:10px;font-size:16px;cursor:pointer}
 form .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 label.f{display:block}label.f span{display:block;font-size:12.5px;color:#374151;font-weight:500;margin-bottom:4px}
@@ -223,21 +232,31 @@ const SVC={GDA:'GDA (Attendant)',GNM:'GNM Nurse',SEMI:'Semi Nurse',BASIC:'Basic 
 const CARE=['GDA','GNM','SEMI','BASIC','ICU'];
 const VCATS=['Home Care','Equipment','Physio','Diagnostics','Therapy','Multi-service'];
 const SVC_CAT={GDA:'Home Care',GNM:'Home Care',SEMI:'Home Care',BASIC:'Home Care',ICU:'Home Care',PHYSIO:'Physio',EQUIP:'Equipment',DIAG:'Diagnostics',THERAPY:'Therapy'};
-const LEAD_ST=['New','Contacted','Vendor shortlisted','Onboarded','Lost'];
+const LEAD_ST=['New','Contacted','Assessment booked','Onboarded','Lost'];
+const PRIO=['High','Normal','Low'];
+const CHANNELS=['Phone call','WhatsApp','Email','Website form','Walk-in','Hospital','Doctor','Referral partner','Word of mouth','Social media','Other'];
+const ACT_K=['Call','WhatsApp','Email','Visit','Note'];
+const UOMS=['Day','12 hr shift','24 hr shift','Hour','Visit','Session','Item','Month'];
+const DAYU=new Set(['Day','12 hr shift','24 hr shift']);
+const SVC_UOM={PHYSIO:'Session',THERAPY:'Session',EQUIP:'Month',DIAG:'Item'};
 const CUST_ST=['Evaluation','Active','Closed'];
 const SCHEMA={
  vendors:['id','desk','name','company','category','services','city','area','phone','kyc','active','notes',...Object.keys(SVC).map(k=>'r_'+k)],
- leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw'],
- customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes'],
+ leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority'],
+ customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note'],
  deliveries:['id','customer_id','date','shifts','assignment_id'],
- invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes'],
+ invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
  payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
  staff:['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes'],
  assignments:['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes'],
  feedback:['id','customer_id','date','source','stage','staff_id','vendor_id','r1','r2','r3','r4','r5','overall','decision','comment','action'],
+ sources:['id','created','name','channel','org','contact','phone','email','area','notes','active'],
+ activities:['id','date','ref','ref_id','kind','text','next_date'],
+ orders:['id','number','customer_id','date','start_date','end_date','closed','notes'],
+ order_lines:['id','order_id','name','service','uom','qty','rate','vendor_id','vrate','notes'],
 };
-const NUMF={vendors:Object.keys(SVC).map(k=>'r_'+k),customers:['eval_days','first_days','rate_customer','rate_vendor'],deliveries:['shifts'],invoices:['qty','rate','amount'],payments:['amount'],staff:['exp_years'],assignments:['rate_vendor'],feedback:['r1','r2','r3','r4','r5','overall']};
-const BLANK_OK=new Set(['rate_customer','rate_vendor','exp_years','r1','r2','r3','r4','r5','overall',...Object.keys(SVC).map(k=>'r_'+k)]);
+const NUMF={vendors:Object.keys(SVC).map(k=>'r_'+k),customers:['eval_days','first_days','rate_customer','rate_vendor'],deliveries:['shifts'],invoices:['qty','rate','amount'],order_lines:['qty','rate','vrate'],payments:['amount'],staff:['exp_years'],assignments:['rate_vendor'],feedback:['r1','r2','r3','r4','r5','overall']};
+const BLANK_OK=new Set(['vrate','rate_customer','rate_vendor','exp_years','r1','r2','r3','r4','r5','overall',...Object.keys(SVC).map(k=>'r_'+k)]);
 const STYPE={GDA:'GDA (Attendant)',GNM:'GNM Nurse',SEMI:'Semi Nurse',BASIC:'Basic Nurse',ICU:'ICU Nurse',PHYSIO:'Physiotherapist',THERAPIST:'Therapist',OTHER:'Other'};
 const SHIFTS=['24 hr','12 hr day','12 hr night'];
 const SRC=[['Customer','Customer feedback (about staff / vendor)'],['Vendor','Vendor feedback (about customer)'],['Internal','Internal review (about staff)']];
@@ -251,15 +270,16 @@ const DEFAULT_SETTINGS={company:'Swayam Senior Care',address:'',contact:'',prefi
 DEFAULT_SETTINGS.rates.GDA={vendor:900,short:1400,long:1350};
 Object.assign(DEFAULT_SETTINGS,{waMsg:'Hello {name}, this is Swayam Senior Care. ',waBiz:true,fyStart:4,
  invMsg:'Hi {name}, Please find the Invoice for service {start} to {end} for {total}. Please share a screenshot of payment once completed.\n\nThanks for choosing Team Swayam for Care',
+ uoms:[],catalog:[],
  intakeMsg:'Hello{name}, greetings from Team Swayam. To plan the right care, please reply to this message with these details:\n\n{form}\n\nThank you.'});
 
 /* ============ data layer (local device or Google Sheet via Apps Script) ============ */
 const store={mode:'',url:'',token:''};
-let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
+let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
 let queue=Promise.resolve();
 const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.textContent=t;e.style.background=c||''}})};
 let failed=[],scriptOld=false;
-function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML='<b>Update the Google script.</b> New lead details (age, height, clinical status, email, assessment date…) will not be saved until you paste the new Code.gs and deploy a New version. See README > Updating the backend.';b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
+function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML='<b>Update the Google script.</b> Orders, sources, contact notes and new lead / customer details will not be saved until you paste the new Code.gs and deploy a New version. See README > Updating the backend.';b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
 function normalise(t,r){(NUMF[t]||[]).forEach(f=>{r[f]=(r[f]===''||r[f]==null)?(BLANK_OK.has(f)?'':0):Number(r[f])});SCHEMA[t].forEach(f=>{if(r[f]==null)r[f]=''; if(typeof r[f]!=='number')r[f]=String(r[f])});return r}
 const mergeDeep=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))a[k]=mergeDeep(a[k]||{},b[k]);else a[k]=b[k]}return a};
 async function remote(action,payload={}){
@@ -274,13 +294,23 @@ async function retrySync(){const list=failed;failed=[];showFail();setSync('Savin
  showFail();if(failed.length){setSync('Not saved','#fee2e2');toast('Still not saved: '+failed[0].err)}else{setSync('Saved ✓','#dcfce7');toast('All changes saved to the Sheet')}}
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
- if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}setSync('This device only');return}
- setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=2);
+ if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}postLoad();setSync('This device only');return}
+ setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=3);
  Object.keys(SCHEMA).forEach(t=>db[t]=(j.data[t]||[]).filter(r=>r.id).map(r=>normalise(t,r)));
  const s=(j.data.settings||[]).find(r=>r.id==='main');db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),s&&s.json?JSON.parse(s.json):{});
  const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
  ['logo','qr'].forEach(n=>{db.assets[n]=ar.filter(r=>r.id.startsWith('asset:'+n+':')).sort((a,b)=>+a.id.split(':')[2]-+b.id.split(':')[2]).map(r=>r.json).join('')});
- setSync('Synced ✓')}
+ postLoad();setSync('Synced ✓')}
+// old stage name; and once: each existing customer becomes one order with one service line, its invoices linked to it
+function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});
+ if(db.settings.ordersMigrated||(store.mode==='sheet'&&scriptOld))return;
+ const t0=nextOrderNo();let n=parseInt(t0.replace(/\D/g,''),10);
+ [...db.customers].sort((a,b)=>(a.eval_start||'')<(b.eval_start||'')?-1:1).forEach(c=>{if(db.orders.some(o=>o.customer_id===c.id))return;
+  const o={id:uid(),number:'ORD-'+String(n++).padStart(4,'0'),customer_id:c.id,date:c.eval_start||today(),start_date:c.start_date||c.eval_start||today(),end_date:c.end_date||'',closed:c.status==='Closed'?'Yes':'',notes:''};
+  const days=delivered(c.id);save('orders',o);
+  save('order_lines',{id:uid(),order_id:o.id,name:SVC[c.service]||c.service,service:c.service,uom:CARE.includes(c.service)?(c.shift==='12'?'12 hr shift':'24 hr shift'):(SVC_UOM[c.service]||'Item'),qty:days||(+c.first_days||15),rate:c.rate_customer,vendor_id:c.vendor_id,vrate:c.rate_vendor,notes:''});
+  db.invoices.filter(i=>i.customer_id===c.id&&!i.order_id).forEach(i=>save('invoices',{...i,order_id:o.id}))});
+ db.settings.ordersMigrated=true;saveSettings()}
 function save(t,row){normalise(t,row);const i=db[t].findIndex(x=>x.id===row.id);if(i<0)db[t].push(row);else db[t][i]=row;
  if(store.mode==='local')persist();else enqueue('upsert',{table:t,row})}
 function remove(t,id){db[t]=db[t].filter(x=>x.id!==id);if(store.mode==='local')persist();else enqueue('delete',{table:t,id})}
@@ -307,18 +337,21 @@ const dVendor=d=>{const a=d.assignment_id&&asg(d.assignment_id);if(a&&a.vendor_i
 const delivered=(cid,from,to)=>new Set(dlv(cid,from,to).map(d=>d.date)).size;
 const invPaid=id=>sum(db.payments.filter(p=>p.direction==='IN'&&p.invoice_id===id),p=>p.amount);
 const invStatus=i=>{const p=invPaid(i.id);return p>=i.amount-.005?['Paid','g']:p>0?['Part paid','w']:['Unpaid','r']};
-const invPayable=i=>sum(dlv(i.customer_id,i.period_from,i.period_to),dRate);
-const invVendorPaid=i=>sum(db.payments.filter(p=>p.direction==='OUT'&&p.invoice_id===i.id),p=>p.amount);
+const invPayable=i=>{const L=invLines(i);return L?sum(L,lineCost):sum(dlv(i.customer_id,i.period_from,i.period_to),dRate)};
+const invVendorPaid=(i,v)=>sum(db.payments.filter(p=>p.direction==='OUT'&&p.invoice_id===i.id&&(!v||p.vendor_id===v)),p=>p.amount);
 function stats(c){
  const invs=db.invoices.filter(i=>i.customer_id===c.id);
  const invoiced=sum(invs,i=>i.amount),received=sum(db.payments.filter(p=>p.direction==='IN'&&p.customer_id===c.id),p=>p.amount);
- const all=dlv(c.id),payable=sum(all,dRate),days=new Set(all.map(d=>d.date)).size;
+ const all=dlv(c.id),days=new Set(all.map(d=>d.date)).size;
  const ub=all.filter(d=>!invs.some(i=>d.date>=i.period_from&&d.date<=i.period_to));
  const ubCost=sum(ub,dRate),ubDays=new Set(ub.map(d=>d.date)).size;
+ const billedCost=sum(invs,invPayable),payable=billedCost+ubCost;
  const vpaid=sum(db.payments.filter(p=>p.direction==='OUT'&&p.customer_id===c.id),p=>p.amount);
- return {invoiced,received,recv:invoiced-received,days,payable,ubCost,ubDays,billedCost:payable-ubCost,vpaid,vdue:payable-vpaid,margin:invoiced-(payable-ubCost),cash:received-vpaid}}
+ return {invoiced,received,recv:invoiced-received,days,payable,ubCost,ubDays,billedCost,vpaid,vdue:payable-vpaid,margin:invoiced-billedCost,cash:received-vpaid}}
+// vendor payable: invoice lines (each line names its vendor) or, for older one-line invoices, the days delivered; plus days delivered but not yet invoiced
 function vendorSummary(){const m={};const g=id=>m[id]||(m[id]={payable:0,paid:0});
- db.deliveries.forEach(d=>{const v=dVendor(d);if(v)g(v).payable+=dRate(d)});
+ db.invoices.forEach(i=>{const L=invLines(i);if(L)L.forEach(l=>{if(l.vendor_id)g(l.vendor_id).payable+=lineCost(l)});else dlv(i.customer_id,i.period_from,i.period_to).forEach(d=>{const v=dVendor(d);if(v)g(v).payable+=dRate(d)})});
+ db.deliveries.forEach(d=>{if(!db.invoices.some(i=>i.customer_id===d.customer_id&&d.date>=i.period_from&&d.date<=i.period_to)){const v=dVendor(d);if(v)g(v).payable+=dRate(d)}});
  db.payments.filter(p=>p.direction==='OUT').forEach(p=>{const v=p.vendor_id||(cust(p.customer_id)||{}).vendor_id;if(v)g(v).paid+=Number(p.amount)||0});return m}
 const avg=a=>{a=a.filter(x=>x!==''&&x!=null&&!isNaN(x));return a.length?{v:a.reduce((s,x)=>s+Number(x),0)/a.length,n:a.length}:null};
 const ratingOf=f=>{const r=avg(db.feedback.filter(f).map(x=>x.overall));return r?`★ ${r.v.toFixed(1)} (${r.n})`:''};
@@ -330,6 +363,33 @@ function nextInvoiceNo(dateISO){
  const pre=db.settings.prefix||'SSC',y=dateISO.slice(0,4),m=MON[+dateISO.slice(5,7)-1];
  const mx=Math.max(0,...db.invoices.filter(i=>i.number.startsWith(pre+'/')).map(i=>parseInt(i.number.split('/').pop(),10)||0));
  return `${pre}/${y}/${m}/${String(mx+1).padStart(4,'0')}`}
+
+const src=id=>db.sources.find(x=>x.id===id);
+const ord=id=>db.orders.find(o=>o.id===id);
+const oLines=oid=>db.order_lines.filter(l=>l.order_id===oid);
+const invLines=i=>{if(i&&i.lines){try{const a=JSON.parse(i.lines);if(Array.isArray(a)&&a.length)return a}catch(e){}}return null};
+const lineAmt=l=>(Number(l.qty)||0)*(Number(l.rate)||0);
+const lineCost=l=>(Number(l.qty)||0)*(Number(l.vrate)||0);
+const allUoms=()=>[...new Set([...UOMS,...(db.settings.uoms||[])])];
+const nowStamp=()=>{const d=new Date();return today()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const acts=(ref,id)=>db.activities.filter(a=>a.ref===ref&&a.ref_id===id).sort((a,b)=>a.date<b.date?1:-1);
+const nextFU=(ref,id)=>{const a=acts(ref,id)[0];return a?a.next_date:''};
+function logAct(ref,id,kind,text,next){if(!id)return;save('activities',{id:uid(),date:nowStamp(),ref,ref_id:id,kind,text:text||'',next_date:next||''});
+ if(ref==='lead'){const l=lead(id);if(l&&l.status==='New'&&kind!=='Note')save('leads',{...l,status:'Contacted'})}}
+const ago=s=>{if(!s)return '';const d=diffDays(String(s).slice(0,10),today());return d<=0?'today':d===1?'yesterday':d+' days ago'};
+const leadSvcs=l=>{const a=String(l.services||'').split(',').map(x=>x.trim()).filter(Boolean);return a.length?a:[SVC[l.service]||l.service].filter(Boolean)};
+const srcOf=c=>src(c.source_id||(lead(c.lead_id)||{}).source_id);
+const nokOf=c=>{const L=lead(c.lead_id)||{};return {name:c.nok_name||L.nok_name||'',rel:c.nok_relation||L.nok_relation||'',phone:c.nok_phone||L.nok_phone||''}};
+// finds a source by name, or creates it (channel Other) so a lead can be tagged by just typing
+function srcByName(name){const n=String(name||'').trim();if(!n)return '';const ex=db.sources.find(s=>s.name.toLowerCase()===n.toLowerCase());if(ex)return ex.id;
+ const s={id:uid(),created:today(),name:n,channel:'Other',org:'',contact:'',phone:'',email:'',area:'',notes:'',active:'Yes'};save('sources',s);return s.id}
+const srcInput=(s)=>`<label class="f"><span>Source (how they found us)</span><input name="src_name" list="srcL" value="${esc(s?s.name:'')}" placeholder="e.g. Website, Dr Rao, Apollo Hospital"><datalist id="srcL">${db.sources.filter(x=>x.active!=='No').map(x=>`<option value="${esc(x.name)}">`).join('')}</datalist></label>`;
+/* contact log (calls, WhatsApp, notes) shared by leads, customers and sources */
+function actLog(ref,id,extra){const list=acts(ref,id);
+ return `<form class="actf" data-ref="${ref}" data-id="${id}"><div class="g"><label class="f"><span>Type</span><select name="kind">${ACT_K.map(k=>`<option ${k==='Note'?'selected':''}>${k}</option>`).join('')}</select></label>${F.t('Next follow-up (optional)','next_date','',{type:'date'})}
+ <label class="f wide"><span>What happened</span><textarea name="text" rows="2" placeholder="e.g. Spoke to son, wants female carer from Monday" required></textarea></label></div><div class="act" style="margin-top:6px"><button class="b p s">Add to log</button></div></form>
+ <div class="tl">${list.map(a=>`<div class="ti2"><b>${esc(a.kind)}</b> <span class="m">${fmtD(a.date.slice(0,10))} ${esc(a.date.slice(11))}</span>${a.next_date?` <span class="tag w">follow up ${fmtD(a.next_date)}</span>`:''}${a.text?`<div>${esc(a.text)}</div>`:''}</div>`).join('')||'<p class="m">Nothing logged yet. Calls and WhatsApp messages started from the app are logged automatically.</p>'}${extra||''}</div>`}
+function bindActForms(root,reopen){root.querySelectorAll('form.actf').forEach(f=>f.onsubmit=e=>{e.preventDefault();const d=fdata(f);logAct(f.dataset.ref,f.dataset.id,d.kind,d.text.trim(),d.next_date);toast('Added to log');reopen()})}
 
 /* ============ form + modal helpers ============ */
 const F={
@@ -343,16 +403,17 @@ const closeModal=()=>{$('#modal').classList.remove('on');$('#modal').innerHTML='
 const confirmDo=(msg,fn)=>{if(confirm(msg))fn()};
 
 /* ============ app shell ============ */
-let tab='home',filters={vq:'',vcat:'',vact:'Active',lst:'All',cst:'All',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All',ost:'Active'},period='month';
+let tab='home',filters={vq:'',vcat:'',vact:'Active',lst:'All',cst:'All',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All',ost:'Open',lsrc:'',srq:'',srch:''},period='month';
 const IC={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',leads:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c1.8.8 3 2.6 3.5 5.4"/>',
+ sources:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
  orders:'<path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 11h6M9 15h6"/>',
  contacts:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3"/>',staff:'<circle cx="12" cy="7" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
  invoices:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',ledger:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',feedback:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
  vendors:'<path d="M3 9l2-5h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
-const TABS=[['home','Dashboard'],['leads','Leads'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Staff'],['feedback','Feedback'],['settings','Settings']];
-const NAVG=[['Work',['home','leads','orders','customers','contacts']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
+const TABS=[['home','Dashboard'],['leads','Leads'],['sources','Sources'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Staff'],['feedback','Feedback'],['settings','Settings']];
+const NAVG=[['Work',['home','leads','orders','customers','contacts','sources']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
 const TL=Object.fromEntries(TABS);
 function shell(){document.body.classList.add('in');showFail();$('#app').classList.add('in');$('#menuBtn').style.visibility='visible';
  $('#brand').innerHTML='<img src="icons/icon-192.png" alt="" onerror="this.remove()"><span>Swayam Senior Care</span>';
@@ -362,7 +423,7 @@ function shell(){document.body.classList.add('in');showFail();$('#app').classLis
  render()}
 function render(){document.body.classList.remove('drawer');
  document.querySelectorAll('#nav button,#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#ttl').textContent=TL[tab]||'Swayam Senior Care';
- ({home:rHome,leads:rLeads,orders:rOrders,customers:rCustomers,contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,settings:rSettings})[tab]();labelTables($('#view'))}
+ ({home:rHome,leads:rLeads,sources:rSources,orders:rOrders,customers:rCustomers,contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,settings:rSettings})[tab]();labelTables($('#view'))}
 /* phones: tables turn into cards; each cell gets its column name */
 function labelTables(root){root.querySelectorAll('table').forEach(t=>{if(t.closest('.paper'))return;t.classList.add('rt');
  const hr=[...t.rows].find(r=>r.querySelector('th'));if(!hr)return;hr.classList.add('thr');const H=[];[...hr.cells].forEach(c=>{for(let i=0;i<(c.colSpan||1);i++)H.push(i?'':c.textContent.trim())});
@@ -377,8 +438,10 @@ function waLink(phone,name,custom){const n=intlNum(phone);if(!n)return '';const 
  if(isAndroid&&db.settings.waBiz!==false){const fb=encodeURIComponent(`https://wa.me/${n}${msg?'?text='+encodeURIComponent(msg):''}`);return `intent://send/?phone=${n}${q}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${fb};end`}
  return `https://wa.me/${n}${msg?'?text='+encodeURIComponent(msg):''}`}
 const telLink=p=>{const n=intlNum(p);return n?'tel:+'+n:''};
-function callWa(phone,name,small=true){if(!intlNum(phone))return '';const s=small?' s':'';
- return `<a class="b call${s}" href="${esc(telLink(phone))}">📞 Call</a><a class="b wa${s}" href="${esc(waLink(phone,name))}" target="_blank" rel="noopener">💬 WhatsApp</a>`}
+function callWa(phone,name,small=true,ref,rid){if(!intlNum(phone))return '';const s=small?' s':'';const lg=k=>ref&&rid?` data-lref="${ref}" data-lid="${esc(rid)}" data-lk="${k}"`:'';
+ return `<a class="b call${s}" href="${esc(telLink(phone))}"${lg('Call')}>📞 Call</a><a class="b wa${s}" href="${esc(waLink(phone,name))}" target="_blank" rel="noopener"${lg('WhatsApp')}>💬 WhatsApp</a>`}
+// calls and WhatsApp started from the app are logged against the lead / customer / source
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-lref]');if(a)logAct(a.dataset.lref,a.dataset.lid,a.dataset.lk,'')},true);
 
 /* ============ HOME ============ */
 function todos(){
@@ -395,6 +458,10 @@ function todos(){
  db.invoices.forEach(i=>{const [st]=invStatus(i);if(st!=='Paid'&&i.due_date<today()){const c=cust(i.customer_id);if(c)out.push([`Payment overdue: ${i.number} (${inr0(i.amount-invPaid(i.id))}, due ${fmtD(i.due_date)})`,c,'r','payIn','Record payment'])}});
  return out}
 /* ============ DASHBOARD ============ */
+function leadPanels(R){const ls=db.leads.filter(l=>inP(l.created,R));const by={};ls.forEach(l=>{const s=src(l.source_id),k=s?s.channel:'No source',r=by[k]||(by[k]={n:0,on:0});r.n++;if(l.status==='Onboarded')r.on++});
+ const rows=Object.entries(by).sort((a,b)=>b[1].n-a[1].n),mx=Math.max(1,...rows.map(r=>r[1].n));const st=LEAD_ST.map(x=>[x,db.leads.filter(l=>l.status===x).length]),smx=Math.max(1,...st.map(x=>x[1]));
+ return `<div class="dash d2"><div class="panel"><div style="display:flex;align-items:center"><h4 style="flex:1">Leads by source · ${esc(R.label)}</h4><button class="b s" data-act="tab" data-t="sources">Sources</button></div>${rows.length?`<div class="slist">${rows.map(([k,r])=>`<div class="r"><span>${esc(k)}</span><div class="pbar"><i style="width:${r.n/mx*100}%"></i></div><b style="width:64px;text-align:right">${r.n} <span class="m">/ ${r.on} won</span></b></div>`).join('')}</div>`:'<p class="m">No leads this period.</p>'}</div>
+ <div class="panel"><div style="display:flex;align-items:center"><h4 style="flex:1">Lead pipeline (all)</h4><button class="b s" data-act="tab" data-t="leads">Leads</button></div><div class="slist">${st.map(([k,n])=>`<div class="r"><span>${k}</span><div class="pbar"><i style="width:${n/smx*100}%"></i></div><b style="width:28px;text-align:right">${n}</b></div>`).join('')}</div></div></div>`}
 function periodRange(p){const now=parseD(today()),y=now.getFullYear(),m=now.getMonth(),fs=(+db.settings.fyStart||4)-1;
  const fyLbl=(sy)=>fs===0?String(sy):`FY ${sy}-${String((sy+1)%100).padStart(2,'0')}`;
  if(p==='month'){const a=new Date(y,m,1),b=new Date(y,m+1,0);return {from:iso(a),to:iso(b),label:`${MON[m]} ${y}`,months:6}}
@@ -444,58 +511,148 @@ function rHome(){
  <div class="dash"><div class="panel"><h4>Invoiced vs collected</h4>${barChart(ms)}<div class="leg"><span><i style="background:#2563eb"></i>Invoiced</span><span><i style="background:#93c5fd"></i>Collected</span></div></div>
   <div class="panel"><h4>Invoice status · ${esc(R.label)}</h4><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">${donut(invAmt?colOnInv/invAmt:0)}
    <div class="slist" style="flex:1;min-width:140px"><div class="r"><span><span class="tag g">Paid</span></span><b>${paidL.length}</b></div><div class="r"><span><span class="tag w">Open</span></span><b>${openL.length}</b></div><div class="m">Open balance ${inr0(openBal)}</div><div class="m">% of this period's invoices collected</div></div></div></div></div>
- <div class="dash" style="grid-template-columns:1fr 1fr"><div class="panel"><h4>Service details (active cases)</h4>${Object.keys(bySvc).length?`<div class="slist">${Object.entries(bySvc).sort((a,b)=>b[1].length-a[1].length).map(([k,a])=>`<div class="r"><span>${esc(SVC[k]||k)}</span><div class="pbar"><i style="width:${a.length/svcMax*100}%"></i></div><b style="width:28px;text-align:right">${a.length}</b></div>`).join('')}</div>
+ <div class="dash d2"><div class="panel"><h4>Service details (active cases)</h4>${Object.keys(bySvc).length?`<div class="slist">${Object.entries(bySvc).sort((a,b)=>b[1].length-a[1].length).map(([k,a])=>`<div class="r"><span>${esc(SVC[k]||k)}</span><div class="pbar"><i style="width:${a.length/svcMax*100}%"></i></div><b style="width:28px;text-align:right">${a.length}</b></div>`).join('')}</div>
    <div style="margin-top:12px">${live.slice(0,8).map(c=>{const on=activeAsg(c.id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean);return `<div class="r" style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);cursor:pointer" data-act="openCust" data-id="${c.id}"><span style="flex:1"><b style="font-size:14px">${esc(c.name)}</b><div class="m">${esc(SVC[c.service]||'')} · ${c.shift} hr · ${on.length?esc(on.join(', ')):'no staff on duty'}</div></span><span class="tag ${c.status==='Active'?'g':'w'}">${esc(c.status)}</span></div>`}).join('')}</div>`:'<p class="m">No active cases.</p>'}</div>
   <div class="panel"><h4>Vendor payout</h4>${Object.keys(vs).length?`<table class="sm"><tr><th>Vendor</th><th class="n">Payable</th><th class="n">Paid</th><th class="n">Balance</th></tr>${Object.entries(vs).sort((a,b)=>(b[1].payable-b[1].paid)-(a[1].payable-a[1].paid)).slice(0,8).map(([id,x])=>`<tr><td>${esc((vend(id)||{}).company||(vend(id)||{}).name||id)}</td><td class="n">${inr0(x.payable)}</td><td class="n">${inr0(x.paid)}</td><td class="n"><b>${inr0(x.payable-x.paid)}</b></td></tr>`).join('')}</table>`:'<p class="m">No vendor costs yet. Mark delivered days on a customer to see payouts.</p>'}</div></div>
+ ${leadPanels(R)}
+ ${(()=>{const fu=[...db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)).map(l=>['lead',l,nextFU('lead',l.id)]),...db.sources.filter(s=>s.active!=='No').map(s=>['src',s,nextFU('src',s.id)])].filter(x=>x[2]&&x[2]<=t).sort((a,b)=>a[2]<b[2]?-1:1);
+  return fu.length?`<h3>Follow-ups due</h3><div class="cards">${fu.map(([k,x,dd])=>`<div class="card"><h4>${esc(x.name)} <span class="tag ${k==='lead'?leadTag(x.status):'src'}">${k==='lead'?esc(x.status):'Partner'}</span></h4><div class="m">Follow up ${fmtD(dd)}${dd<t?' (overdue)':''}${(acts(k,x.id)[0]||{}).text?' · '+esc(acts(k,x.id)[0].text):''}</div><div class="row"><button class="b s p" data-act="${k==='lead'?'openLead':'openSource'}" data-id="${x.id}">Open</button>${callWa(k==='lead'?(x.phone||x.nok_phone):x.phone,x.name,true,k,x.id)}</div></div>`).join('')}</div>`:''})()}
  <h3>To do</h3>
  ${td.length?`<div class="cards">${td.map(([m,c,k,act,lab])=>`<div class="card"><h4>${esc(c.name)}</h4><div class="m">${esc(m)}</div><div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${act?`<button class="b s" data-act="${act}" data-id="${c.id}">${lab}</button>`:''}</div></div>`).join('')}</div>`:'<p class="m">Nothing pending. 🎉</p>'}
- <h3>Quick add</h3><div class="bar"><button class="b p" data-act="addLead">+ New lead</button><button class="b" data-act="addVendor">+ New vendor</button><button class="b" data-act="addStaff">+ New staff</button><button class="b" data-act="newInv">+ New invoice</button></div>`}
+ <h3>Quick add</h3><div class="bar"><button class="b p" data-act="addLead">+ New lead</button><button class="b" data-act="newOrder">+ New order</button><button class="b" data-act="addVendor">+ New vendor</button><button class="b" data-act="addStaff">+ New staff</button><button class="b" data-act="newInv">+ New invoice</button></div>`}
 
-/* ============ ORDERS (one order = one onboarded customer service) ============ */
-const ORD_ST=[['Open','Evaluation','In evaluation, not billing yet'],['Active','Active','Billing'],['Closed','Closed','Service ended']];
-const ordState=c=>c.status==='Closed'?'Closed':c.status==='Active'?'Active':'Open';
-function orderNo(c){const all=[...db.customers].sort((a,b)=>(a.eval_start||'')<(b.eval_start||'')?-1:(a.eval_start||'')>(b.eval_start||'')?1:a.id<b.id?-1:1);
- return 'ORD-'+String(all.indexOf(c)+1).padStart(4,'0')}
-function orderMoney(c){const invs=db.invoices.filter(i=>i.customer_id===c.id);const s=stats(c);
+/* ============ ORDERS (customer -> order with service lines -> invoices) ============ */
+const ORD_ST=[['Open','Invoice not raised yet, or not fully paid'],['Active','Paid up, service running'],['Closed','Service ended and fully paid']];
+const ordEnded=o=>o.closed==='Yes'||!!(o.end_date&&o.end_date<today());
+function orderMoney(o){const invs=db.invoices.filter(i=>i.order_id===o.id),L=oLines(o.id);
  const open=invs.filter(i=>invStatus(i)[0]!=='Paid'),over=open.filter(i=>i.due_date<today());
- return {invs,n:invs.length,invoiced:s.invoiced,received:s.received,bal:s.recv,open:open.length,over:over.length,vdue:s.vdue,ubDays:s.ubDays}}
+ const invoiced=sum(invs,i=>i.amount),received=sum(invs,i=>invPaid(i.id));
+ return {invs,n:invs.length,value:sum(L,lineAmt),cost:sum(L,lineCost),invoiced,received,bal:invoiced-received,open:open.length,over:over.length}}
+function ordState(o){const m=orderMoney(o);if((!m.n&&m.value>0)||m.bal>0.005)return 'Open';return ordEnded(o)?'Closed':'Active'}
+const ordTag=k=>k==='Active'?'g':k==='Closed'?'':'w';
+function ordDur(o){const a=o.start_date||o.date;if(!a)return '';if(a>today())return `starts ${fmtD(a)}`;const b=ordEnded(o)?(o.end_date&&o.end_date<today()?o.end_date:today()):today();const n=diffDays(a,b)+1;return `${n} day${n===1?'':'s'}${ordEnded(o)?'':' so far'}`}
+function nextOrderNo(){const mx=Math.max(0,...db.orders.map(o=>parseInt(String(o.number).replace(/\D/g,''),10)||0));return 'ORD-'+String(mx+1).padStart(4,'0')}
+function orderCard(o,withCust){const c=cust(o.customer_id)||{},m=orderMoney(o),k=ordState(o),L=oLines(o.id),last=[...m.invs].sort((a,b)=>a.date<b.date?1:-1)[0];
+ const vs=[...new Set(L.map(l=>l.vendor_id).filter(Boolean))].map(id=>{const v=vend(id);return v?(v.company||v.name):''}).filter(Boolean);
+ return `<div class="card"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="m">${esc(o.number)}</div><h4>${withCust?esc(c.name):L.map(l=>esc(l.name)).join(', ')||'No services yet'}</h4></div><span class="tag ${ordTag(k)}">${k}</span></div>
+ ${withCust?`<div class="m">${L.map(l=>`${esc(l.name)} (${l.qty} ${esc(l.uom)})`).join(' · ')||'No services yet'}</div>`:''}
+ <div class="m">${fmtD(o.start_date||o.date)}${o.end_date?' – '+fmtD(o.end_date):' – ongoing'} · ${ordDur(o)}${vs.length?' · '+esc(vs.join(', ')):''}</div>
+ <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px"><div><small class="m">Order value</small><div><b>${inr0(m.value)}</b></div></div><div><small class="m">Invoiced</small><div><b>${inr0(m.invoiced)}</b></div></div><div><small class="m">Balance due</small><div><b style="color:${m.bal>0?'var(--bad)':'var(--ok)'}">${inr0(m.bal)}</b></div></div></div>
+ <div class="m">${m.n?`${m.n} invoice${m.n>1?'s':''}${m.open?` · ${m.open} not fully paid`:' · all paid'}${m.over?` · <span style="color:var(--bad)">${m.over} overdue</span>`:''}${last?` · last ${esc(last.number)}`:''}`:'No invoice yet'}</div>
+ <div class="row"><button class="b s p" data-act="viewOrder" data-id="${o.id}">Open</button>${k!=='Closed'?`<button class="b s" data-act="newInv" data-o="${o.id}">+ Invoice</button>`:''}${last?`<button class="b s" data-act="viewInv" data-id="${last.id}">Last invoice</button>`:''}${m.bal>0&&last?`<button class="b s" data-act="payIn" data-id="${last.id}" data-inv="1">+ Payment</button>`:''}</div></div>`}
 function rOrders(){
- const k=filters.ost;const cnt=Object.fromEntries(ORD_ST.map(([x])=>[x,db.customers.filter(c=>ordState(c)===x).length]));
- const list=db.customers.filter(c=>ordState(c)===k).sort((a,b)=>(a.eval_start||'')<(b.eval_start||'')?1:-1);
+ const k=filters.ost;const st=Object.fromEntries(db.orders.map(o=>[o.id,ordState(o)]));const cnt=Object.fromEntries(ORD_ST.map(([x])=>[x,db.orders.filter(o=>st[o.id]===x).length]));
+ const list=db.orders.filter(o=>st[o.id]===k).sort((a,b)=>(a.date||'')<(b.date||'')?1:-1);
  $('#view').innerHTML=`<h2>Orders</h2>
- <div class="bar"><div class="seg">${ORD_ST.map(([x])=>`<button class="${k===x?'on':''}" data-act="ost" data-k="${x}">${x} <span class="m">${cnt[x]}</span></button>`).join('')}</div><span class="sp"></span><button class="b" data-act="tab" data-t="leads">+ New order from a lead</button></div>
- <p class="m" style="margin-top:-6px">${esc(ORD_ST.find(x=>x[0]===k)[2])}</p>
- <div class="cards">${list.map(c=>{const m=orderMoney(c),v=vend(c.vendor_id),on=activeAsg(c.id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean),last=[...m.invs].sort((a,b)=>a.date<b.date?1:-1)[0];
-  return `<div class="card"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="m">${orderNo(c)}</div><h4>${esc(c.name)}</h4></div><span class="tag ${k==='Active'?'g':k==='Closed'?'r':'w'}">${k}</span></div>
-  <div class="m">${esc(SVC[c.service]||'')} · ${c.shift} hr · ${esc(v?(v.company||v.name):'No vendor')}</div>
-  <div class="m">${k==='Open'?`Evaluation ${fmtD(c.eval_start)} · billing from ${fmtD(c.start_date)}`:k==='Closed'?`${fmtD(c.start_date)} – ${fmtD(c.end_date)}`:`Since ${fmtD(c.start_date)}`}${on.length?` · on duty: ${esc(on.join(', '))}`:''}</div>
-  <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px"><div><small class="m">Invoiced</small><div><b>${inr0(m.invoiced)}</b></div></div><div><small class="m">Received</small><div><b>${inr0(m.received)}</b></div></div><div><small class="m">Balance</small><div><b style="color:${m.bal>0?'var(--bad)':'var(--ok)'}">${inr0(m.bal)}</b></div></div></div>
-  <div class="m">${m.n?`${m.n} invoice${m.n>1?'s':''}${m.open?` · ${m.open} open`:' · all paid'}${m.over?` · <span style="color:var(--bad)">${m.over} overdue</span>`:''}${last?` · last ${esc(last.number)}`:''}`:'No invoice yet'}${m.ubDays?` · ${m.ubDays} days not yet billed`:''}</div>
-  <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${k!=='Closed'?`<button class="b s" data-act="newInv" data-id="${c.id}">+ Invoice</button>`:''}${last?`<button class="b s" data-act="viewInv" data-id="${last.id}">Last invoice</button>`:''}${m.bal>0?`<button class="b s" data-act="payIn" data-id="${c.id}">+ Payment</button>`:''}</div></div>`}).join('')||`<p class="m">No ${k.toLowerCase()} orders.</p>`}</div>`}
+ <div class="bar"><div class="seg">${ORD_ST.map(([x])=>`<button class="${k===x?'on':''}" data-act="ost" data-k="${x}">${x} <span class="m">${cnt[x]}</span></button>`).join('')}</div><span class="sp"></span><button class="b p" data-act="newOrder">+ New order</button></div>
+ <p class="m" style="margin-top:-6px">${esc(ORD_ST.find(x=>x[0]===k)[1])}</p>
+ <div class="cards">${list.map(o=>orderCard(o,true)).join('')||`<p class="m">No ${k.toLowerCase()} orders.</p>`}</div>`}
 function orderOverview(){
- const rows=ORD_ST.map(([x])=>{const cs=db.customers.filter(c=>ordState(c)===x),ms=cs.map(orderMoney);
-  return {x,n:cs.length,inv:sum(ms,m=>m.invoiced),rec:sum(ms,m=>m.received),bal:sum(ms,m=>m.bal),open:sum(ms,m=>m.open),over:sum(ms,m=>m.over)}});
+ const rows=ORD_ST.map(([x])=>{const os=db.orders.filter(o=>ordState(o)===x),ms=os.map(orderMoney);
+  return {x,n:os.length,val:sum(ms,m=>m.value),inv:sum(ms,m=>m.invoiced),rec:sum(ms,m=>m.received),bal:sum(ms,m=>m.bal),open:sum(ms,m=>m.open),over:sum(ms,m=>m.over)}});
  return `<div class="panel" style="margin-bottom:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h4 style="margin:0;flex:1">Order overview</h4><button class="b s" data-act="tab" data-t="orders">All orders</button></div>
- <div class="grid" style="margin-bottom:12px;grid-template-columns:repeat(3,1fr);gap:8px">${rows.map(r=>`<div class="kpi" style="cursor:pointer;padding:10px" data-act="ostGo" data-k="${r.x}"><small>${r.x} orders</small><b>${r.n}</b><div class="sub">${inr0(r.inv)} invoiced</div><div class="sub">${inr0(r.bal)} to collect${r.over?` · <span style="color:var(--bad)">${r.over} overdue</span>`:''}</div></div>`).join('')}</div>
- <div class="hide-m"><table class="sm"><tr><th>Orders</th><th class="n">Count</th><th class="n">Invoiced</th><th class="n">Received</th><th class="n">Balance</th><th class="n">Open invoices</th></tr>
- ${rows.map(r=>`<tr><td><span class="tag ${r.x==='Active'?'g':r.x==='Closed'?'r':'w'}">${r.x}</span></td><td class="n">${r.n}</td><td class="n">${inr0(r.inv)}</td><td class="n">${inr0(r.rec)}</td><td class="n"><b>${inr0(r.bal)}</b></td><td class="n">${r.open}</td></tr>`).join('')}
- <tr class="tot"><td>Total</td><td class="n">${sum(rows,r=>r.n)}</td><td class="n">${inr0(sum(rows,r=>r.inv))}</td><td class="n">${inr0(sum(rows,r=>r.rec))}</td><td class="n">${inr0(sum(rows,r=>r.bal))}</td><td class="n">${sum(rows,r=>r.open)}</td></tr></table></div></div>`}
+ <div class="grid" style="margin-bottom:12px">${rows.map(r=>`<div class="kpi" style="cursor:pointer" data-act="ostGo" data-k="${r.x}"><small>${r.x} orders</small><b>${r.n}</b><div class="sub">${r.x==='Open'?`${inr0(r.bal)} to collect${r.over?` · <span style="color:var(--bad)">${r.over} overdue</span>`:''}`:`${inr0(r.inv)} invoiced, all paid`}</div></div>`).join('')}</div>
+ <div class="hide-m"><table class="sm"><tr><th>Orders</th><th class="n">Count</th><th class="n">Order value</th><th class="n">Invoiced</th><th class="n">Received</th><th class="n">Balance</th><th class="n">Unpaid invoices</th></tr>
+ ${rows.map(r=>`<tr><td><span class="tag ${ordTag(r.x)}">${r.x}</span></td><td class="n">${r.n}</td><td class="n">${inr0(r.val)}</td><td class="n">${inr0(r.inv)}</td><td class="n">${inr0(r.rec)}</td><td class="n"><b>${inr0(r.bal)}</b></td><td class="n">${r.open}</td></tr>`).join('')}
+ <tr class="tot"><td>Total</td><td class="n">${sum(rows,r=>r.n)}</td><td class="n">${inr0(sum(rows,r=>r.val))}</td><td class="n">${inr0(sum(rows,r=>r.inv))}</td><td class="n">${inr0(sum(rows,r=>r.rec))}</td><td class="n">${inr0(sum(rows,r=>r.bal))}</td><td class="n">${sum(rows,r=>r.open)}</td></tr></table></div></div>`}
+
+/* ---- order form: service lines with unit, quantity, price and vendor ---- */
+function svcDefaults(l,v,c){l._pick=v;
+ if(v==='other'){l.service='';l.name='';return}
+ if(v.startsWith('cat:')){const x=(db.settings.catalog||[])[+v.slice(4)]||{};l.service='';l.name=x.name||'';l.uom=x.uom||'Day';l.rate=x.rate??'';l.vrate=x.vrate??'';return}
+ l.service=v;l.name=SVC[v]||v;l.uom=CARE.includes(v)?(c.shift==='12'?'12 hr shift':'24 hr shift'):(SVC_UOM[v]||'Item');
+ l.rate=(c.service===v&&c.rate_customer!=='')?c.rate_customer:custRate(v,'long');
+ if(!l.vendor_id&&c.service===v)l.vendor_id=c.vendor_id||'';
+ const vr=(c.service===v&&l.vendor_id===c.vendor_id&&c.rate_vendor!=='')?c.rate_vendor:vendorRate(vend(l.vendor_id),v);l.vrate=vr??''}
+function pickOf(l){if(l.service)return l.service;const i=(db.settings.catalog||[]).findIndex(x=>x.name.toLowerCase()===String(l.name).toLowerCase());return i>=0?'cat:'+i:'other'}
+function orderForm(cid,oid){
+ const E=oid?ord(oid):null;
+ const pool=db.customers.filter(c=>c.status!=='Closed'||c.id===cid||(E&&E.customer_id===c.id));
+ if(!pool.length){toast('Onboard a customer from Leads first');return}
+ const c0=cust(cid||(E&&E.customer_id))||pool[0];
+ const d=E||{id:uid(),number:nextOrderNo(),customer_id:c0.id,date:today(),start_date:c0.start_date&&c0.start_date>=today()?c0.start_date:today(),end_date:'',closed:'',notes:''};
+ let L=E?oLines(E.id).map(x=>({...x,_pick:pickOf(x)})):[];const orig=new Set(L.map(x=>x.id));
+ const C=()=>cust(($('#o2_c')||{}).value)||c0;
+ const newLine=()=>{const c=C(),l={id:uid(),order_id:d.id,name:'',service:'',uom:'Day',qty:'',rate:'',vendor_id:'',vrate:'',notes:''};svcDefaults(l,c.service||'GDA',c);l.qty=DAYU.has(l.uom)?(+c.first_days||15):1;return l};
+ if(!L.length)L.push(newLine());
+ const svcOpts=()=>[...Object.entries(SVC),...(db.settings.catalog||[]).map((x,i)=>['cat:'+i,x.name]),['other','Other – type it…']];
+ const vOpts=l=>'<option value="">– no vendor / ourselves –</option>'+(l.service?vendorOptions(l.service,l.vendor_id):db.vendors.filter(v=>v.active!=='No').map(v=>`<option value="${v.id}" ${v.id===l.vendor_id?'selected':''}>${esc(v.company||v.name)}</option>`).join(''));
+ const row=(l,i)=>`<tr data-i="${i}"><td><select data-f="_pick">${svcOpts().map(([v,t])=>`<option value="${esc(v)}" ${v===l._pick?'selected':''}>${esc(t)}</option>`).join('')}</select>${l._pick==='other'?`<input data-f="name" value="${esc(l.name)}" placeholder="Service name, e.g. Care Buddy" style="margin-top:6px"><label class="ck"><input type="checkbox" data-f="_save" ${l._save?'checked':''}> Save to my service list</label>`:''}</td>
+  <td><select data-f="uom">${allUoms().map(u=>`<option ${u===l.uom?'selected':''}>${esc(u)}</option>`).join('')}<option value="__new">+ New unit…</option></select></td>
+  <td><input data-f="qty" value="${esc(l.qty)}" inputmode="decimal"></td><td><input data-f="rate" value="${esc(l.rate)}" inputmode="decimal"></td><td class="n" data-amt><b>${inr0(lineAmt(l))}</b></td>
+  <td><select data-f="vendor_id">${vOpts(l)}</select></td><td><input data-f="vrate" value="${esc(l.vrate)}" inputmode="decimal" placeholder="–"></td><td class="n"><button type="button" class="b s d" data-rm="${i}" title="Remove">✕</button></td></tr>`;
+ modal(E?`Edit order ${esc(d.number)}`:'New order',`<form id="o2f"><div class="g">
+ ${F.s('Customer','customer_id',d.customer_id,pool.map(c=>[c.id,c.name]),{id:'o2_c',wide:1})}
+ ${F.t('Order date','date',d.date,{type:'date',req:1})}${F.t('Service starts','start_date',d.start_date,{type:'date',req:1})}
+ ${F.t('Service ends (blank = ongoing)','end_date',d.end_date,{type:'date'})}${F.t('Order no.','number',d.number,{req:1})}</div>
+ <h3>Services</h3><div class="tw"><table class="sm olt" id="olt"><thead><tr><th>Service</th><th>Unit</th><th>Qty</th><th>Price (₹)</th><th class="n">Amount</th><th>Vendor</th><th>Vendor price (₹)</th><th></th></tr></thead><tbody></tbody></table></div>
+ <div class="bar" style="margin-top:8px"><button type="button" class="b s" id="oadd">+ Add service</button><span class="sp"></span><span id="otot"></span></div>
+ <p class="hint">Not in the list? Pick <b>Other – type it…</b>, enter the name, unit, quantity and price. Tick <i>Save to my service list</i> to reuse it next time. Price is per unit; amount = quantity × price.</p>
+ <div class="g">${F.a('Notes','notes',d.notes)}</div>
+ <div class="act">${E?'<button type="button" class="b d" id="o2del">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">${E?'Save order':'Punch order'}</button></div></form>`,
+ {wide:1,mount:()=>{
+  const tb=$('#olt tbody');
+  const tot=()=>{const v=sum(L,lineAmt),k=sum(L,lineCost);$('#otot').innerHTML=`Order total <b>${inr0(v)}</b> · vendor cost ${inr0(k)} · margin <b>${inr0(v-k)}</b>`};
+  const draw=()=>{tb.innerHTML=L.map(row).join('');labelTables($('#o2f'));tot()};
+  tb.addEventListener('input',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(!tr||!t.dataset.f||t.tagName==='SELECT')return;const l=L[+tr.dataset.i];
+   l[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;tr.querySelector('[data-amt]').innerHTML=`<b>${inr0(lineAmt(l))}</b>`;tot()});
+  tb.addEventListener('change',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(!tr||t.tagName!=='SELECT')return;const l=L[+tr.dataset.i],f=t.dataset.f;
+   if(f==='_pick'){const keepV=l.vendor_id;svcDefaults(l,t.value,C());if(keepV&&l.service){l.vendor_id=keepV;const r=vendorRate(vend(keepV),l.service);if(r!==''&&r!=null)l.vrate=r}draw();return}
+   if(f==='uom'){if(t.value==='__new'){const u=(prompt('New unit of measure (e.g. Week, Night, Km)')||'').trim();if(u){if(!allUoms().includes(u)){db.settings.uoms=[...(db.settings.uoms||[]),u];saveSettings()}l.uom=u}draw();return}l.uom=t.value;return}
+   if(f==='vendor_id'){l.vendor_id=t.value;if(l.service){const r=vendorRate(vend(t.value),l.service);if(r!==''&&r!=null)l.vrate=r}draw()}});
+  tb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){L.splice(+b.dataset.rm,1);draw()}});
+  $('#oadd').onclick=()=>{L.push(newLine());draw()};
+  draw();
+  $('#o2f').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
+   if(!L.length){toast('Add at least one service');return}
+   if(L.some(l=>!String(l.name||'').trim())){toast('Type a name for each manual service');return}
+   if(f.end_date&&f.end_date<f.start_date){toast('Service end is before start');return}
+   save('orders',{...d,...f,id:d.id});
+   let cat=[...(db.settings.catalog||[])],ch=false;
+   L.forEach(l=>{const nm=String(l.name).trim();if(l._save&&!l.service&&!cat.some(x=>x.name.toLowerCase()===nm.toLowerCase())){cat.push({name:nm,uom:l.uom,rate:l.rate,vrate:l.vrate});ch=true}
+    const {_pick,_save,...r}=l;save('order_lines',{...r,name:nm,order_id:d.id})});
+   orig.forEach(id=>{if(!L.some(l=>l.id===id))remove('order_lines',id)});
+   if(ch){db.settings.catalog=cat;saveSettings()}
+   closeModal();render();viewOrder(d.id);toast(E?'Order saved':'Order punched')};
+  const dl=$('#o2del');if(dl)dl.onclick=()=>{if(db.invoices.some(i=>i.order_id===d.id)){toast('This order has invoices – close it instead');return}
+   confirmDo('Delete this order?',()=>{oLines(d.id).forEach(l=>remove('order_lines',l.id));remove('orders',d.id);closeModal();render()})}}})}
+// vendor payout split for one order: each invoice line carries its vendor and vendor price
+function orderVendors(o){const m={};const g=v=>m[v]||(m[v]={pay:0,paid:0});
+ db.invoices.filter(i=>i.order_id===o.id).forEach(i=>{const L=invLines(i);
+  if(L)L.forEach(l=>{if(l.vendor_id)g(l.vendor_id).pay+=lineCost(l)});else dlv(i.customer_id,i.period_from,i.period_to).forEach(d=>{const v=dVendor(d);if(v)g(v).pay+=dRate(d)});
+  db.payments.filter(p=>p.direction==='OUT'&&p.invoice_id===i.id&&p.vendor_id).forEach(p=>{g(p.vendor_id).paid+=Number(p.amount)||0})});
+ return m}
+function viewOrder(id){const o=ord(id);if(!o)return;const c=cust(o.customer_id)||{},m=orderMoney(o),k=ordState(o),L=oLines(id),vs=orderVendors(o);
+ const invs=[...m.invs].sort((a,b)=>a.date<b.date?1:-1),lastOpen=invs.find(i=>invStatus(i)[0]!=='Paid');
+ modal(`${esc(o.number)} · ${esc(c.name||'')}`,`<div class="chips2"><span><small>Status</small><b><span class="tag ${ordTag(k)}" style="margin:0">${k}</span></b></span><span><small>Service</small><b>${fmtD(o.start_date||o.date)} – ${o.end_date?fmtD(o.end_date):'ongoing'}</b></span><span><small>Duration</small><b>${ordDur(o)}</b></span><span><small>Balance due</small><b style="color:${m.bal>0?'var(--bad)':'inherit'}">${inr0(m.bal)}</b></span></div>
+ <div class="bar" style="margin:10px 0"><button class="b p s" data-act="newInv" data-o="${id}">+ Create invoice</button>${lastOpen?`<button class="b s" data-act="payIn" data-id="${lastOpen.id}" data-inv="1">+ Customer payment</button>`:''}<button class="b s" data-act="editOrder" data-id="${id}">Edit order</button><button class="b s" data-act="openCust" data-id="${c.id}">Customer</button>${o.closed==='Yes'?`<button class="b s" data-act="ordClose" data-id="${id}" data-v="">Reopen</button>`:`<button class="b s d" data-act="ordClose" data-id="${id}" data-v="Yes">Close order</button>`}</div>
+ <h3>Services</h3><div class="tw"><table class="sm"><tr><th>Service</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th><th>Vendor</th><th class="n">Vendor price</th><th class="n">Vendor cost</th></tr>
+ ${L.map(l=>{const v=vend(l.vendor_id);return `<tr><td>${esc(l.name)}</td><td class="n">${l.qty} ${esc(l.uom)}</td><td class="n">${inr(l.rate)}</td><td class="n"><b>${inr(lineAmt(l))}</b></td><td>${esc(v?(v.company||v.name):'–')}</td><td class="n">${l.vrate===''?'–':inr(l.vrate)}</td><td class="n">${inr(lineCost(l))}</td></tr>`}).join('')||'<tr><td colspan="7" class="m">No services.</td></tr>'}
+ <tr class="tot"><td colspan="3">Total</td><td class="n">${inr(m.value)}</td><td></td><td></td><td class="n">${inr(m.cost)}</td></tr></table></div>
+ <div class="grid" style="margin-top:12px"><div class="kpi"><small>Order value</small><b>${inr0(m.value)}</b></div><div class="kpi"><small>Invoiced</small><b>${inr0(m.invoiced)}</b></div><div class="kpi"><small>Received</small><b>${inr0(m.received)}</b></div><div class="kpi"><small>Planned margin</small><b>${inr0(m.value-m.cost)}</b></div></div>
+ <h3>Invoices</h3>${invs.length?`<div class="tw"><table class="sm"><tr><th>No.</th><th>Period</th><th class="n">Amount</th><th class="n">Paid</th><th>Status</th><th></th></tr>${invs.map(i=>{const [st,kk]=invStatus(i);return `<tr><td>${esc(i.number)}<div class="m">${fmtD(i.date)}</div></td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(invPaid(i.id))}</td><td><span class="tag ${kk}">${st}</span></td><td class="n"><button class="b s" data-act="viewInv" data-id="${i.id}">View</button></td></tr>`}).join('')}</table></div>`:'<p class="m">No invoice yet. Use + Create invoice when you are ready.</p>'}
+ <h3>Vendor payout split</h3>${Object.keys(vs).length?`<div class="tw"><table class="sm"><tr><th>Vendor</th><th class="n">Payable (invoiced work)</th><th class="n">Paid</th><th class="n">Balance</th><th></th></tr>${Object.entries(vs).map(([vid,x])=>{const v=vend(vid),inv1=invs.find(i=>(invLines(i)||[]).some(l=>l.vendor_id===vid))||invs[0];return `<tr><td>${esc(v?(v.company||v.name):vid)}</td><td class="n">${inr(x.pay)}</td><td class="n">${inr(x.paid)}</td><td class="n"><b>${inr(x.pay-x.paid)}</b></td><td class="n">${inv1&&x.pay-x.paid>0.005?`<button class="b s" data-act="payOutV" data-id="${inv1.id}" data-v="${vid}">Pay</button>`:''}</td></tr>`}).join('')}</table></div>`:'<p class="m">Vendor payable appears once an invoice is raised for this order.</p>'}
+ ${o.notes?`<p class="m">📝 ${esc(o.notes)}</p>`:''}`,{wide:1})}
 
 /* ============ CONTACTS ============ */
 const AVC=['#2563eb','#7c3aed','#db2777','#ea580c','#0d9488','#4f46e5','#0891b2','#65a30d'];
 const avatar=n=>{const s=String(n||'?').trim(),w=s.split(/\s+/),ini=((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase();let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;return `<span class="av" style="background:${AVC[h%AVC.length]}">${esc(ini)}</span>`};
 function rContacts(){
  const q=filters.cq.toLowerCase(),k=filters.ck;
- const cs=db.customers.map(c=>({kind:'Customer',id:c.id,name:c.name,sub:`${SVC[c.service]||''} · ${c.status}`,phone:c.phone,place:c.address,tagc:c.status==='Closed'?'r':c.status==='Active'?'g':'w',open:'openCust',closed:c.status==='Closed'}));
- const vs=db.vendors.map(v=>({kind:'Vendor',id:v.id,name:v.name,sub:v.company&&v.company!==v.name?v.company:v.category,phone:v.phone,place:[v.area,v.city].filter(Boolean).join(', '),tagc:'',open:'editVendor',closed:v.active==='No'}));
- const all=[...cs,...vs].filter(x=>(k==='All'||x.kind+'s'===k)&&(!q||[x.name,x.sub,x.phone,x.place].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.closed-b.closed)||a.name.localeCompare(b.name));
+ const cs=db.customers.map(c=>({kind:'Customer',id:c.id,name:c.name,sub:`${c.status}${nokOf(c).name?' · NOK '+nokOf(c).name:''}`,phone:c.phone,place:c.address,tagc:c.status==='Closed'?'r':c.status==='Active'?'g':'w',open:'openCust',closed:c.status==='Closed',ref:'cust'}));
+ const ls=db.leads.filter(l=>!db.customers.some(c=>c.lead_id===l.id)).map(l=>({kind:'Lead',id:l.id,name:l.name,sub:`${l.status}${src(l.source_id)?' · '+src(l.source_id).name:''}`,phone:l.phone||l.nok_phone,place:l.area||l.address,tagc:'w',open:'openLead',closed:l.status==='Lost',ref:'lead'}));
+ const ps=db.sources.filter(s=>s.phone||s.contact).map(s=>({kind:'Partner',id:s.id,name:s.contact||s.name,sub:[s.contact?s.name:'',s.channel].filter(Boolean).join(' · '),phone:s.phone,place:s.area,tagc:'src',open:'openSource',closed:s.active==='No',ref:'src'}));
+ const vs=db.vendors.map(v=>({kind:'Vendor',id:v.id,name:v.name,sub:v.company&&v.company!==v.name?v.company:v.category,phone:v.phone,place:[v.area,v.city].filter(Boolean).join(', '),tagc:'vd',open:'editVendor',closed:v.active==='No'}));
+ const ss=db.staff.map(x=>({kind:'Carer',id:x.id,name:x.name,sub:`${STYPE[x.type]||x.type}${vend(x.vendor_id)?' · '+(vend(x.vendor_id).company||vend(x.vendor_id).name):''}`,phone:x.phone,place:x.languages,tagc:'',open:'editStaff',closed:x.status==='Inactive'}));
+ const all=[...cs,...ls,...ps,...vs,...ss].filter(x=>(k==='All'||x.kind+'s'===k)&&(!q||[x.name,x.sub,x.phone,x.place].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.closed-b.closed)||String(a.name).localeCompare(String(b.name)));
  $('#view').innerHTML=`<h2>Contacts <span class="m">(${all.length})</span></h2>
- <div class="bar"><div class="chips">${['All','Customers','Vendors'].map(x=>`<button class="${k===x?'on':''}" data-act="ck" data-k="${x}">${x}</button>`).join('')}</div><span class="sp"></span><input id="cq" placeholder="Search name, phone, area…" value="${esc(filters.cq)}"></div>
+ <div class="bar"><div class="chips">${['All','Customers','Leads','Partners','Vendors','Carers'].map(x=>`<button class="${k===x?'on':''}" data-act="ck" data-k="${x}">${x}</button>`).join('')}</div><span class="sp"></span><input id="cq" placeholder="Search name, phone, area…" value="${esc(filters.cq)}"></div>
  <div class="cards">${all.map(x=>`<div class="card ccard"${x.closed?' style="opacity:.65"':''}><div class="hd">${avatar(x.name)}<div style="flex:1;min-width:0"><h4 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)}</h4><div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.sub)}</div></div><button class="b s" data-act="${x.open}" data-id="${x.id}">Open</button></div>
-  <div><span class="tag ${x.kind==='Customer'?x.tagc:''}" ${x.kind==='Vendor'?'style="background:#f3e8ff;color:#7c3aed"':''}>${x.kind}</span></div>
+  <div><span class="tag ${x.tagc}">${x.kind}</span></div>
   <div class="ln">📞 ${x.phone?esc(x.phone):'<span class="m">no phone</span>'}</div>${x.place?`<div class="ln">📍 ${esc(x.place)}</div>`:''}
-  <div class="two">${x.phone?callWa(x.phone,x.name,false):'<span class="m">Add a phone number to call or message.</span>'}</div></div>`).join('')||'<p class="m">No contacts match.</p>'}</div>`;
+  <div class="two">${x.phone?callWa(x.phone,x.name,false,x.ref,x.id):'<span class="m">Add a phone number to call or message.</span>'}</div></div>`).join('')||'<p class="m">No contacts match.</p>'}</div>`;
  $('#cq').oninput=e=>{filters.cq=e.target.value;const p=e.target.selectionStart;rContacts();const n=$('#cq');n.focus();n.setSelectionRange(p,p)}}
+
 
 /* ============ VENDORS ============ */
 function rVendors(){
@@ -532,36 +689,107 @@ function vendorForm(id){
   const d=$('#vdel');if(d)d.onclick=()=>confirmDo('Delete this vendor?',()=>{remove('vendors',v.id);closeModal();render()})}})}
 
 /* ============ LEADS ============ */
+const leadTag=s=>s==='Onboarded'?'g':s==='Lost'?'r':'w';
 function rLeads(){
- const list=db.leads.filter(l=>filters.lst==='All'||(filters.lst==='Open'?!['Onboarded','Lost'].includes(l.status):l.status===filters.lst)).sort((a,b)=>a.created<b.created?1:-1);
- $('#view').innerHTML=`<h2>Leads</h2><div class="bar"><select id="lst">${['Open','All',...LEAD_ST].map(c=>`<option ${filters.lst===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><button class="b" data-act="capIntake">+ From WhatsApp reply</button><button class="b p" data-act="addLead">+ New lead</button></div>
- <div class="cards">${list.map(l=>`<div class="card"><h4>${esc(l.name)} <span class="tag ${l.status==='Onboarded'?'g':l.status==='Lost'?'r':'w'}">${esc(l.status)}</span></h4>
- <div class="m">${esc(l.phone)} · ${esc(l.area||l.address)}</div>
- <div style="margin-top:6px"><span class="tag">${esc(SVC[l.service]||l.service)}</span><span class="tag">${esc(l.shift)} hr</span>${l.gender_pref&&l.gender_pref!=='No preference'?`<span class="tag">${esc(l.gender_pref)} carer</span>`:''}${l.language?`<span class="tag">${esc(l.language)}</span>`:''}${l.religion?`<span class="tag">${esc(l.religion)}</span>`:''}${l.food?`<span class="tag">${esc(l.food)}</span>`:''}</div>
- <div class="m">Next of kin: ${esc(l.nok_name||'–')}${l.nok_relation?` (${esc(l.nok_relation)})`:''} ${esc(l.nok_phone)}</div>
- ${l.expected_start?`<div class="m">Expected start: ${fmtD(l.expected_start)}</div>`:''}${l.notes?`<div class="m">📝 ${esc(l.notes)}</div>`:''}
- ${careSummary(l)?`<div class="m">🩺 ${careSummary(l)}</div>`:''}${l.assess_at?`<div class="m">Assessment: ${esc(l.assess_at)}</div>`:''}
- <div class="row">${callWa(l.phone||l.nok_phone,l.name)}<button class="b s" data-act="sendIntake" data-id="${l.id}">📋 ${l.intake_sent?'Resend':'Send'} intake form</button><button class="b s" data-act="capIntake" data-id="${l.id}">Paste reply</button></div><div class="row">${l.status!=='Onboarded'?`<button class="b s p" data-act="onboard" data-id="${l.id}">Confirm onboarding</button>`:''}<button class="b s" data-act="editLead" data-id="${l.id}">Edit</button></div></div>`).join('')||'<p class="m">No leads here.</p>'}</div>`;
- $('#lst').onchange=e=>{filters.lst=e.target.value;rLeads()}}
+ const fs=filters.lsrc;
+ const list=db.leads.filter(l=>(filters.lst==='All'||(filters.lst==='Open'?!['Onboarded','Lost'].includes(l.status):l.status===filters.lst))&&(!fs||(fs==='none'?!l.source_id:l.source_id===fs))).sort((a,b)=>a.created<b.created?1:a.created>b.created?-1:0);
+ const due=db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)&&nextFU('lead',l.id)&&nextFU('lead',l.id)<=today()).length;
+ $('#view').innerHTML=`<h2>Leads</h2><div class="bar"><select id="lst">${['Open','All',...LEAD_ST].map(c=>`<option ${filters.lst===c?'selected':''}>${c}</option>`).join('')}</select>
+ <select id="lsrc"><option value="">All sources</option>${db.sources.map(s=>`<option value="${s.id}" ${fs===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}<option value="none" ${fs==='none'?'selected':''}>No source</option></select>
+ <span class="sp"></span><button class="b" data-act="capIntake">+ From WhatsApp reply</button><button class="b p" data-act="addLead">+ New lead</button></div>
+ ${due?`<p class="hint w">${due} follow-up${due>1?'s':''} due today or earlier.</p>`:''}
+ <div class="cards">${list.map(l=>{const s=src(l.source_id),last=acts('lead',l.id)[0],nx=nextFU('lead',l.id),ph=l.phone||l.nok_phone,C=db.customers.find(c=>c.lead_id===l.id);
+ return `<div class="card"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><h4>${esc(l.name)}</h4><div class="m">${esc(ph)}${l.area||l.address?' · '+esc(l.area||l.address):''}</div></div><span class="tag ${leadTag(l.status)}">${esc(l.status)}</span></div>
+ <div style="margin-top:6px">${l.priority==='High'?'<span class="tag r">High priority</span>':''}${s?`<span class="tag src">${esc(s.name)}</span>`:''}${leadSvcs(l).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
+ <div class="m">${last?`Last contacted ${ago(last.date)} · ${esc(last.kind)}${last.text?': '+esc(last.text.length>70?last.text.slice(0,70)+'…':last.text):''}`:'Not contacted yet'}</div>
+ ${nx&&!['Onboarded','Lost'].includes(l.status)?`<div class="m" ${nx<=today()?'style="color:var(--bad)"':''}>Follow up ${fmtD(nx)}</div>`:''}
+ ${careSummary(l)?`<div class="m">🩺 ${careSummary(l)}</div>`:''}
+ <div class="row"><button class="b s p" data-act="openLead" data-id="${l.id}">Open</button>${callWa(ph,l.nok_name||l.name,true,'lead',l.id)}${C?`<button class="b s" data-act="openCust" data-id="${C.id}">Customer</button>`:l.status!=='Lost'?`<button class="b s" data-act="onboard" data-id="${l.id}">Mark onboarded</button>`:''}</div></div>`}).join('')||'<p class="m">No leads.</p>'}</div>`;
+ $('#lst').onchange=e=>{filters.lst=e.target.value;rLeads()};$('#lsrc').onchange=e=>{filters.lsrc=e.target.value;rLeads()}}
+function svcChecks(sel){const names=[...Object.values(SVC),...(db.settings.catalog||[]).map(x=>x.name)];const set=new Set(sel.map(x=>x.toLowerCase()));
+ const other=sel.filter(x=>!names.some(n=>n.toLowerCase()===x.toLowerCase()));
+ return `<div class="f wide"><span>Services needed (tick all that apply)</span><div class="chk">${names.map(n=>`<label><input type="checkbox" name="svc" value="${esc(n)}" ${set.has(n.toLowerCase())?'checked':''}> ${esc(n)}</label>`).join('')}</div>
+ <input name="svc_other" value="${esc(other.join(', '))}" placeholder="Others, comma separated (e.g. Care Buddy, Night companion)" style="margin-top:8px"></div>`}
+function readSvcs(form){const a=[...form.querySelectorAll('input[name=svc]:checked')].map(x=>x.value);String(form.svc_other.value||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!a.some(y=>y.toLowerCase()===x.toLowerCase()))a.push(x)});return a}
 function leadForm(id){
- const l=id?lead(id):{id:uid(),created:today(),name:'',phone:'',address:'',area:'',nok_name:'',nok_relation:'',nok_phone:'',service:'GDA',shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:'New'};
- modal(id?'Edit lead':'New lead',`<form id="lf"><h3 style="margin-top:0">Customer</h3><div class="g">
- ${F.t('Customer name','name',l.name,{req:1})}${F.t('Phone','phone',l.phone,{type:'tel'})}
- ${F.t('Area / locality','area',l.area)}${F.t('Full address','address',l.address)}</div>
- <h3>Next of kin</h3><div class="g">${F.t('Name','nok_name',l.nok_name)}${F.t('Relationship','nok_relation',l.nok_relation)}${F.t('Phone','nok_phone',l.nok_phone,{type:'tel'})}</div>
- <h3>Service required</h3><div class="g">
- ${F.s('Service type','service',l.service,Object.entries(SVC))}${F.s('Shift','shift',l.shift,[['12','12 hours'],['24','24 hours']])}
- ${F.s('Expected stay','expected_stay',l.expected_stay,[['long','15 days or more'],['short','Under 15 days']])}${F.t('Expected start date','expected_start',l.expected_start,{type:'date'})}</div>
- <h3>Carer preferences</h3><div class="g">
+ const l=id?lead(id):{id:uid(),created:today(),name:'',phone:'',address:'',area:'',nok_name:'',nok_relation:'',nok_phone:'',service:'GDA',shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:'New',services:'',source_id:'',priority:'Normal'};
+ modal(id?'Edit lead':'New lead',`<form id="lf"><div class="g">
+ ${F.t('Elder / customer name','name',l.name,{req:1})}${F.t('Phone','phone',l.phone,{type:'tel'})}
+ ${srcInput(src(l.source_id))}${F.s('Priority','priority',l.priority||'Normal',PRIO)}
+ ${svcChecks(id?leadSvcs(l):[])}
+ ${F.s('Stage','status',l.status,LEAD_ST)}${F.t('Expected start date','expected_start',l.expected_start,{type:'date'})}</div>
+ <details class="more" ${id?'open':''}><summary>More details: family, address, preferences, care profile</summary>
+ <h3>Next of kin</h3><div class="g">${F.t('Name','nok_name',l.nok_name)}${F.t('Relationship','nok_relation',l.nok_relation)}${F.t('Phone','nok_phone',l.nok_phone,{type:'tel'})}${F.t('Email ID','email',l.email||'',{type:'email'})}</div>
+ <h3>Address</h3><div class="g">${F.t('Area / locality','area',l.area)}${F.t('Full address','address',l.address)}</div>
+ <h3>Care needed</h3><div class="g">${F.s('Shift','shift',l.shift,[['12','12 hours'],['24','24 hours']])}${F.s('Expected stay','expected_stay',l.expected_stay,[['long','15 days or more'],['short','Under 15 days']])}
  ${F.t('Language preference','language',l.language,{ph:'e.g. Kannada, Hindi, Telugu'})}${F.t('Religion preference','religion',l.religion)}
  ${F.t('Food preference','food',l.food,{ph:'Veg / Non-veg / Jain…'})}${F.s('Gender preference','gender_pref',l.gender_pref,['No preference','Female','Male'])}
- ${F.a('Other preferences / notes','notes',l.notes)}${F.s('Status','status',l.status,LEAD_ST)}</div>
+ ${F.a('Other preferences / notes','notes',l.notes)}</div>
  <h3>Care profile</h3><div class="g">${F.t('Age','age',l.age||'',{inp:1})}${F.t('Height','height',l.height||'')}${F.t('Weight','weight',l.weight||'')}
  <label class="f"><span>Clinical status</span><input name="clinical" list="clinL2" value="${esc(l.clinical||'')}"><datalist id="clinL2">${CLIN.map(x=>`<option value="${x}">`).join('')}</datalist></label>
- ${F.t('Email ID','email',l.email||'',{type:'email'})}${F.t('Service requested (as written)','service_req',l.service_req||'')}${F.t('Assessment by nursing team','assess_at',l.assess_at||'',{wide:1})}</div>
+ ${F.t('Service requested (as written)','service_req',l.service_req||'')}${F.t('Assessment by nursing team','assess_at',l.assess_at||'')}</div></details>
  <div class="act">${id?'<button type="button" class="b d" id="ldel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
- {mount:()=>{$('#lf').onsubmit=e=>{e.preventDefault();save('leads',{...l,...fdata(e.target),id:l.id,created:l.created});closeModal();render();toast('Lead saved')};
-  const d=$('#ldel');if(d)d.onclick=()=>confirmDo('Delete this lead?',()=>{remove('leads',l.id);closeModal();render()})}})}
+ {mount:()=>{$('#lf').onsubmit=e=>{e.preventDefault();const form=e.target,f=fdata(form);const svcs=readSvcs(form);
+   const code=Object.keys(SVC).find(k=>svcs.some(x=>x.toLowerCase()===SVC[k].toLowerCase()));
+   const row={...l,...f,id:l.id,created:l.created,services:svcs.join(', '),service:code||l.service||'GDA',source_id:srcByName(f.src_name)};delete row.svc;delete row.svc_other;delete row.src_name;
+   save('leads',row);closeModal();render();if(!id)openLead(row.id);toast('Lead saved')};
+  const d=$('#ldel');if(d)d.onclick=()=>confirmDo('Delete this lead?',()=>{acts('lead',l.id).forEach(a=>remove('activities',a.id));remove('leads',l.id);closeModal();render()})}})}
+function openLead(id){const l=lead(id);if(!l)return;const s=src(l.source_id),C=db.customers.find(c=>c.lead_id===id),ph=l.phone||l.nok_phone;
+ const kv=(k,v)=>v?`<div class="r"><span class="m">${k}</span><span>${v}</span></div>`:'';
+ modal(esc(l.name),`<div class="chips2"><span><small>Stage</small><b><span class="tag ${leadTag(l.status)}" style="margin:0">${esc(l.status)}</span></b></span><span><small>Source</small><b>${s?esc(s.name):'–'}</b></span><span><small>Priority</small><b>${esc(l.priority||'Normal')}</b></span><span><small>Created</small><b>${fmtD(l.created)}</b></span><span><small>Last contacted</small><b>${acts('lead',id)[0]?ago(acts('lead',id)[0].date):'never'}</b></span></div>
+ <div style="margin:8px 0">${leadSvcs(l).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
+ <div class="bar" style="margin:6px 0 12px">${callWa(ph,l.nok_name||l.name,true,'lead',id)}<button class="b s" data-act="sendIntake" data-id="${id}">📋 ${l.intake_sent?'Resend':'Send'} intake form</button><button class="b s" data-act="capIntake" data-id="${id}">Paste reply</button><button class="b s" data-act="editLead" data-id="${id}">Edit</button>
+ ${C?`<button class="b s p" data-act="openCust" data-id="${C.id}">Open customer</button>`:l.status!=='Lost'?`<button class="b s p" data-act="onboard" data-id="${id}">Mark onboarded</button>`:''}
+ <select id="lstg" style="width:auto">${LEAD_ST.filter(x=>x!=='Onboarded'||l.status==='Onboarded').map(x=>`<option ${x===l.status?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div class="dash d2"><div class="panel"><h4>Captured details</h4><div class="slist">
+ ${kv('Phone',esc(l.phone))}${kv('Next of kin',esc([l.nok_name,l.nok_relation&&'('+l.nok_relation+')',l.nok_phone].filter(Boolean).join(' ')))}${kv('Email',esc(l.email))}${kv('Address',esc([l.address,l.area].filter(Boolean).join(', ')))}
+ ${kv('Shift',l.shift?esc(l.shift)+' hr':'')}${kv('Expected start',fmtD(l.expected_start))}${kv('Expected stay',l.expected_stay==='short'?'Under 15 days':'15 days or more')}
+ ${kv('Preferences',esc([l.gender_pref!=='No preference'&&l.gender_pref&&l.gender_pref+' carer',l.language,l.religion,l.food].filter(Boolean).join(' · ')))}${kv('Care profile',careSummary(l))}${kv('Asked for',esc(l.service_req))}${kv('Assessment',esc(l.assess_at))}${kv('Notes',esc(l.notes))}</div></div>
+ <div class="panel"><h4>Contact log</h4>${actLog('lead',id)}</div></div>`,
+ {wide:1,mount:m=>{bindActForms(m,()=>openLead(id));$('#lstg').onchange=e=>{save('leads',{...l,status:e.target.value});logAct('lead',id,'Note','Stage changed to '+e.target.value);render();openLead(id)}}})}
+function onboardLead(id){const l=lead(id);if(!l)return;const ex=db.customers.find(c=>c.lead_id===id);if(ex){openCust(ex.id);return}
+ if(!confirm(`Mark ${l.name} as onboarded? A customer is created with the same details.`))return;
+ const es=l.expected_start&&l.expected_start>=today()?l.expected_start:today(),ed=+db.settings.evalDays||0,svc=l.service||'GDA';
+ const c={id:uid(),lead_id:l.id,name:l.name,phone:l.phone||l.nok_phone,address:[l.address,l.area].filter(Boolean).join(', '),service:svc,shift:l.shift||'24',vendor_id:'',eval_start:es,eval_days:ed,start_date:addDays(es,ed),first_days:+db.settings.firstDays||15,
+  rate_customer:custRate(svc,l.expected_stay||'long'),rate_vendor:'',status:'Evaluation',end_date:'',notes:l.notes||'',nok_name:l.nok_name||'',nok_relation:l.nok_relation||'',nok_phone:l.nok_phone||'',email:l.email||'',source_id:l.source_id||'',pinned_note:''};
+ save('customers',c);save('leads',{...l,status:'Onboarded'});logAct('lead',l.id,'Note','Onboarded as customer');
+ tab='customers';custTab='orders';cal.cid='';shell();openCust(c.id,'orders');toast('Customer created. Next: + New order')}
+
+/* ============ SOURCES (where leads come from: channels and referral partners) ============ */
+function srcStats(sid){const ls=db.leads.filter(l=>sid==='none'?!l.source_id:l.source_id===sid),on=ls.filter(l=>l.status==='Onboarded').length;
+ const cs=db.customers.filter(c=>{const s=c.source_id||(lead(c.lead_id)||{}).source_id||'';return sid==='none'?!s:s===sid});
+ return {leads:ls.length,on,conv:ls.length?on/ls.length:0,rev:sum(cs,c=>sum(db.invoices.filter(i=>i.customer_id===c.id),i=>i.amount)),cs:cs.length}}
+function rSources(){
+ const q=filters.srq.toLowerCase(),ch=filters.srch;
+ const list=db.sources.filter(s=>(!ch||s.channel===ch)&&(!q||[s.name,s.org,s.contact,s.area,s.phone].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.active==='No')-(b.active==='No')||a.name.localeCompare(b.name));
+ const byCh={};db.sources.forEach(s=>{const k=s.channel||'Other',x=srcStats(s.id),r=byCh[k]||(byCh[k]={n:0,leads:0,on:0,rev:0});r.n++;r.leads+=x.leads;r.on+=x.on;r.rev+=x.rev});
+ const none=srcStats('none');if(none.leads)byCh['No source']={n:0,...none};
+ const chRows=Object.entries(byCh).sort((a,b)=>b[1].rev-a[1].rev||b[1].leads-a[1].leads);
+ $('#view').innerHTML=`<h2>Sources <span class="m">(${db.sources.length})</span></h2>
+ <p class="m" style="margin-top:-6px">Where your leads come from: channels (website, calls, walk-ins) and referral partners (hospitals, doctors, case managers). Tag each lead with its source to see which ones bring customers.</p>
+ <div class="panel" style="margin-bottom:14px"><h4>Source attribution</h4>${chRows.length?`<table class="sm"><tr><th>Channel</th><th class="n">Leads</th><th class="n">Onboarded</th><th class="n">Conversion</th><th class="n">Billed</th></tr>${chRows.map(([k,r])=>`<tr><td>${esc(k)}</td><td class="n">${r.leads}</td><td class="n">${r.on}</td><td class="n">${r.leads?Math.round(r.on/r.leads*100)+'%':'–'}</td><td class="n"><b>${inr0(r.rev)}</b></td></tr>`).join('')}</table>`:'<p class="m">Add a source, then pick it on each lead.</p>'}</div>
+ <div class="bar"><input id="srq" placeholder="Search name, organisation, area…" value="${esc(filters.srq)}"><select id="srch"><option value="">All channels</option>${CHANNELS.map(c=>`<option ${ch===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><button class="b p" data-act="addSource">+ Add source</button></div>
+ <div class="cards">${list.map(s=>{const x=srcStats(s.id),last=acts('src',s.id)[0],nx=nextFU('src',s.id);return `<div class="card"${s.active==='No'?' style="opacity:.65"':''}><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><h4>${esc(s.name)}</h4><div class="m">${esc([s.org,s.contact,s.area].filter(Boolean).join(' · ')||'–')}</div></div><span class="tag src">${esc(s.channel)}</span></div>
+ <div class="m">${x.leads} lead${x.leads===1?'':'s'} · ${x.on} onboarded${x.leads?` (${Math.round(x.conv*100)}%)`:''} · ${inr0(x.rev)} billed</div>
+ <div class="m">${last?`Last interaction ${ago(last.date)} · ${esc(last.kind)}`:'No interactions logged'}${nx?` · <span ${nx<=today()?'style="color:var(--bad)"':''}>follow up ${fmtD(nx)}</span>`:''}</div>
+ <div class="row"><button class="b s p" data-act="openSource" data-id="${s.id}">Open</button>${callWa(s.phone,s.contact||s.name,true,'src',s.id)}<button class="b s" data-act="editSource" data-id="${s.id}">Edit</button></div></div>`}).join('')||'<p class="m">No sources yet.</p>'}</div>`;
+ $('#srq').oninput=e=>{filters.srq=e.target.value;const p=e.target.selectionStart;rSources();const n=$('#srq');n.focus();n.setSelectionRange(p,p)};$('#srch').onchange=e=>{filters.srch=e.target.value;rSources()}}
+function sourceForm(id){const s=id?src(id):{id:uid(),created:today(),name:'',channel:'Referral partner',org:'',contact:'',phone:'',email:'',area:'',notes:'',active:'Yes'};
+ modal(id?'Edit source':'Add source',`<form id="srf"><div class="g">
+ ${F.t('Source name','name',s.name,{req:1,ph:'e.g. Apollo Hospital discharge desk, Website, Dr Rao'})}${F.s('Channel','channel',s.channel,CHANNELS)}
+ ${F.t('Organisation','org',s.org)}${F.t('Contact person','contact',s.contact,{ph:'Doctor, case manager, coordinator…'})}
+ ${F.t('Phone','phone',s.phone,{type:'tel'})}${F.t('Email','email',s.email,{type:'email'})}
+ ${F.t('Area / territory','area',s.area)}${F.s('Status','active',s.active,[['Yes','Active'],['No','Inactive']])}
+ ${F.a('Notes (referral terms, best time to call…)','notes',s.notes)}</div>
+ <div class="act">${id?'<button type="button" class="b d" id="srdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{$('#srf').onsubmit=e=>{e.preventDefault();save('sources',{...s,...fdata(e.target),id:s.id});closeModal();render();toast('Source saved')};
+  const d=$('#srdel');if(d)d.onclick=()=>{if(db.leads.some(l=>l.source_id===s.id)){toast('Leads use this source – mark it Inactive instead');return}confirmDo('Delete this source?',()=>{remove('sources',s.id);closeModal();render()})}}})}
+function openSource(id){const s=src(id);if(!s)return;const x=srcStats(id),ls=db.leads.filter(l=>l.source_id===id).sort((a,b)=>a.created<b.created?1:-1);
+ modal(esc(s.name),`<div class="chips2"><span><small>Channel</small><b>${esc(s.channel)}</b></span><span><small>Leads</small><b>${x.leads}</b></span><span><small>Onboarded</small><b>${x.on}${x.leads?` (${Math.round(x.conv*100)}%)`:''}</b></span><span><small>Billed</small><b>${inr0(x.rev)}</b></span></div>
+ <div class="m" style="margin-top:8px">${esc([s.org,s.contact,s.area,s.email].filter(Boolean).join(' · '))}</div>${s.notes?`<div class="m">📝 ${esc(s.notes)}</div>`:''}
+ <div class="bar" style="margin:8px 0 12px">${callWa(s.phone,s.contact||s.name,true,'src',id)}<button class="b s" data-act="editSource" data-id="${id}">Edit</button></div>
+ <div class="dash d2"><div class="panel"><h4>Leads from this source</h4>${ls.length?`<div class="slist">${ls.map(l=>`<div class="r" style="cursor:pointer" data-act="openLead" data-id="${l.id}"><span>${esc(l.name)} <span class="m">${fmtD(l.created)}</span></span><span class="tag ${leadTag(l.status)}">${esc(l.status)}</span></div>`).join('')}</div>`:'<p class="m">None yet.</p>'}</div>
+ <div class="panel"><h4>Interactions</h4>${actLog('src',id)}</div></div>`,{wide:1,mount:m=>bindActForms(m,()=>openSource(id))})}
 
 /* ============ ONBOARDING ============ */
 function vendorOptions(svc,sel){
@@ -573,7 +801,7 @@ function onboardForm(leadId,custId){
  const L=leadId?lead(leadId):null,E=custId?cust(custId):null;
  const d=E||{id:uid(),lead_id:L.id,name:L.name,phone:L.phone,address:[L.address,L.area].filter(Boolean).join(', '),service:L.service,shift:L.shift,vendor_id:'',eval_start:L.expected_start||today(),eval_days:db.settings.evalDays,first_days:db.settings.firstDays,rate_customer:'',rate_vendor:'',status:'Evaluation',end_date:'',notes:'',stay:L.expected_stay};
  const stay=E?(E.rate_customer==custRate(E.service,'short')&&E.rate_customer!==custRate(E.service,'long')?'short':'long'):(d.stay||'long');
- modal(E?'Edit customer / service':'Confirm onboarding',`<form id="of">
+ modal(E?'Edit care schedule':'Confirm onboarding',`<form id="of">
  <p class="hint"><b>${esc(d.name)}</b> – ${esc(SVC[d.service])}, ${d.shift} hr shift. Evaluation first, then the first invoice is raised upfront.</p><div class="g">
  ${F.s('Service','service',d.service,Object.entries(SVC),{id:'o_svc'})}${F.s('Shift','shift',d.shift,[['12','12 hours'],['24','24 hours']])}
  ${F.s('Vendor assigned','vendor_id','',[],{id:'o_v',wide:1})}
@@ -586,16 +814,16 @@ function onboardForm(leadId,custId){
  <div class="act">${E?'<button type="button" class="b d" id="odel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">${E?'Save':'Confirm onboarding'}</button></div></form>`,
  {mount:()=>{
   const form=$('#of'),vs=$('#o_v');
-  const fillV=()=>{vs.innerHTML=vendorOptions($('#o_svc').value,vs.dataset.sel||d.vendor_id);if(!vs.value&&vs.options.length)vs.selectedIndex=0;hint()};
+  const fillV=()=>{vs.innerHTML='<option value="">– not set yet –</option>'+vendorOptions($('#o_svc').value,vs.dataset.sel||d.vendor_id);hint()};
   const rates=(vendorChanged)=>{const svc=$('#o_svc').value;if(!E||vendorChanged!==undefined){ $('#o_rc').value=custRate(svc,$('#o_stay').value); $('#o_rv').value=vendorRate(vend(vs.value),svc)} };
   const hint=()=>{const v=vend(vs.value);$('#o_h').className='hint'+(v&&v.kyc!=='Done'?' w':'');$('#o_h').textContent=v?(v.kyc!=='Done'?'⚠ This vendor’s KYC is pending. ':'')+`${v.name} · ${v.phone}`:''};
   fillV();if(!E)rates(true);
   $('#o_svc').onchange=()=>{fillV();rates(true)};vs.onchange=()=>{hint();rates(true)};$('#o_stay').onchange=()=>rates(true);
   const sd=()=>{$('#o_sd').value=addDays($('#o_es').value,+$('#o_ed').value||0)};$('#o_es').onchange=sd;$('#o_ed').oninput=sd;
-  form.onsubmit=e=>{e.preventDefault();const f=fdata(form);if(!f.vendor_id){toast('Select a vendor');return}
+  form.onsubmit=e=>{e.preventDefault();const f=fdata(form);
    const row={...d,...f,id:d.id};delete row.stay;
    save('customers',row);if(L)save('leads',{...L,status:'Onboarded'});
-   closeModal();tab='customers';shell();toast(E?'Saved':'Onboarding confirmed – evaluation started');if(!E)openCust(row.id)};
+   closeModal();tab='customers';shell();toast(E?'Saved':'Onboarding confirmed – evaluation started');openCust(row.id)};
   const dl=$('#odel');if(dl)dl.onclick=()=>confirmDo('Delete this customer and ALL their deliveries, invoices and payments?',()=>{
    ['deliveries','assignments','feedback'].forEach(t=>db[t].filter(x=>x.customer_id===d.id).forEach(x=>remove(t,x.id)));db.invoices.filter(x=>x.customer_id===d.id).forEach(x=>remove('invoices',x.id));db.payments.filter(x=>x.customer_id===d.id).forEach(x=>remove('payments',x.id));remove('customers',d.id);closeModal();render()});
   vs.dataset.sel=d.vendor_id}})}
@@ -603,53 +831,79 @@ function onboardForm(leadId,custId){
 /* ============ CUSTOMERS ============ */
 function rCustomers(){
  const list=db.customers.filter(c=>filters.cst==='All'||(filters.cst==='Open'?c.status!=='Closed':c.status===filters.cst));
- $('#view').innerHTML=`<h2>Customers</h2><div class="bar"><select id="cst">${['Open','All',...CUST_ST].map(c=>`<option ${filters.cst===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><span class="m">Confirm onboarding from a lead</span><button class="b" data-act="tab" data-t="leads">Go to leads</button></div>
+ $('#view').innerHTML=`<h2>Customers</h2><div class="bar"><select id="cst">${['Open','All',...CUST_ST].map(c=>`<option ${filters.cst===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><span class="m">New customers come from Leads › Mark onboarded</span><button class="b" data-act="tab" data-t="leads">Go to leads</button></div>
  <div class="cards">${list.map(c=>{const s=stats(c),v=vend(c.vendor_id);return `<div class="card"><h4>${esc(c.name)} <span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span></h4>
- <div class="m">${esc(SVC[c.service])} · ${c.shift} hr · ${esc(v?(v.company||v.name):'No vendor')}</div>
- <div class="m">Billing from ${fmtD(c.start_date)} · Delivered ${s.days} ${unitOf(c.service)}</div>
+ <div class="m">${esc(db.orders.filter(o=>o.customer_id===c.id).flatMap(o=>oLines(o.id).map(l=>l.name)).filter((x,i,a)=>a.indexOf(x)===i).join(', ')||'No order yet')}</div>
+ <div class="m">${nokOf(c).name?'NOK '+esc(nokOf(c).name)+' · ':''}since ${fmtD(c.start_date)} · ${db.orders.filter(o=>o.customer_id===c.id).length} order(s)</div>
  <div class="m">Invoiced ${inr0(s.invoiced)} · Received ${inr0(s.received)} · Due ${inr0(s.recv)}</div>
- <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button><button class="b s" data-act="newInv" data-id="${c.id}">Invoice</button></div></div>`}).join('')||'<p class="m">No customers yet.</p>'}</div>`;
+ <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${callWa(c.phone,c.name,true,'cust',c.id)}<button class="b s" data-act="newOrder" data-id="${c.id}">+ Order</button></div></div>`}).join('')||'<p class="m">No customers yet.</p>'}</div>`;
  $('#cst').onchange=e=>{filters.cst=e.target.value;rCustomers()}}
 let cal={y:0,m:0,cid:'',asg:''},pendingAsg='';
 const asgLabel=a=>{const st=staff(a.staff_id);return `${st?st.name:'Staff'} · ${a.shift} · ${fmtD(a.start_date)}–${a.end_date?fmtD(a.end_date):'ongoing'}`};
-function openCust(id){
- const c=cust(id);if(!c)return;const s=stats(c),v=vend(c.vendor_id),L=lead(c.lead_id);
+let custTab='overview';
+const CTABS=[['overview','Overview'],['orders','Orders'],['care','Care & duty'],['money','Invoices & payments'],['notes','Notes'],['files','Files']];
+function openCust(id,tk){
+ const c=cust(id);if(!c)return;const s=stats(c),v=vend(c.vendor_id),L=lead(c.lead_id),S=srcOf(c),N=nokOf(c);
  const asgs=db.assignments.filter(a=>a.customer_id===id).sort((a,b)=>a.start_date<b.start_date?1:-1);
- if(cal.cid!==id){const b=parseD(today());const act=activeAsg(id)[0];cal={y:b.getFullYear(),m:b.getMonth(),cid:id,asg:act?act.id:''}}
+ if(cal.cid!==id){const b=parseD(today());const act=activeAsg(id)[0];cal={y:b.getFullYear(),m:b.getMonth(),cid:id,asg:act?act.id:''};custTab='overview'}
+ if(tk)custTab=tk;
  if(cal.asg&&!asgs.some(a=>a.id===cal.asg))cal.asg='';
- if(pendingAsg&&asgs.some(a=>a.id===pendingAsg)){cal.asg=pendingAsg;pendingAsg=''}
- const first=new Date(cal.y,cal.m,1),nd=new Date(cal.y,cal.m+1,0).getDate(),off=(first.getDay()+6)%7;
- const mine=new Set(db.deliveries.filter(d=>d.customer_id===id&&(d.assignment_id||'')===cal.asg).map(d=>d.date));
- const anyd=new Set(db.deliveries.filter(d=>d.customer_id===id).map(d=>d.date));
- const evEnd=addDays(c.start_date,-1);
- let cells=['M','T','W','T','F','S','S'].map(x=>`<div class="h">${x}</div>`).join('')+'<div class="e"></div>'.repeat(off);
- for(let d=1;d<=nd;d++){const ds=iso(new Date(cal.y,cal.m,d));cells+=`<div data-act="day" data-d="${ds}" class="${mine.has(ds)?'on':anyd.has(ds)?'any':''} ${ds>=c.eval_start&&ds<=evEnd?'ev':''}">${d}</div>`}
- const invs=db.invoices.filter(i=>i.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
- const fbs=db.feedback.filter(f=>f.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
+ if(pendingAsg&&asgs.some(a=>a.id===pendingAsg)){cal.asg=pendingAsg;pendingAsg='';custTab='care'}
+ const os=db.orders.filter(o=>o.customer_id===id).sort((a,b)=>(a.date||'')<(b.date||'')?1:-1);
  const cur=activeAsg(id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean);
- modal(esc(c.name),`
- <div class="m">📞 ${esc(c.phone)} · ${esc(c.address)}</div><div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${callWa(c.phone,c.name)}${L&&L.nok_phone?`<a class="b s call" href="${esc(telLink(L.nok_phone))}">📞 Next of kin</a>`:''}</div>
- ${L?`<div class="m">Next of kin: ${esc(L.nok_name||'–')} ${L.nok_relation?`(${esc(L.nok_relation)})`:''} ${esc(L.nok_phone)}</div>
- <div class="m">Prefs: ${[L.gender_pref!=='No preference'&&L.gender_pref,L.language,L.religion,L.food,L.notes].filter(Boolean).map(esc).join(' · ')||'none'}</div>`:''}
- <div class="card" style="margin:10px 0;padding:12px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1">Care profile</b><button class="b s" data-act="capIntakeC" data-id="${id}">${L&&careSummary(L)?'Edit / paste reply':'Paste WhatsApp reply'}</button></div>
- ${L&&(careSummary(L)||L.email||L.assess_at)?`<div class="m" style="margin-top:4px">${careSummary(L)||''}</div>${L.email?`<div class="m">✉ ${esc(L.email)}</div>`:''}${L.service_req?`<div class="m">Asked for: ${esc(L.service_req)}</div>`:''}${L.assess_at?`<div class="m">Assessment: ${esc(L.assess_at)}</div>`:''}`:'<div class="m">No age, height, weight or clinical status yet.</div>'}</div>
- <div style="margin:8px 0"><span class="tag">${esc(SVC[c.service])}</span><span class="tag">${c.shift} hr shift</span><span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span>
- <span class="tag">Customer ${c.rate_customer===''?'–':inr(c.rate_customer)}/day</span><span class="tag">Vendor ${c.rate_vendor===''?'–':inr(c.rate_vendor)}/day</span></div>
- <div class="m">Vendor: <b>${esc(v?(v.company||v.name):'–')}</b> ${v?`· ${esc(v.name)} · <a href="tel:${esc(v.phone.replace(/\s/g,''))}">${esc(v.phone)}</a>`:''}</div>
- <div class="m">On duty now: <b>${cur.length?esc(cur.join(', ')):'no staff assigned'}</b></div>
- <div class="m">Evaluation ${fmtD(c.eval_start)} – ${fmtD(evEnd)} (${c.eval_days} days) · billing starts ${fmtD(c.start_date)}</div>
- <div class="bar" style="margin-top:10px"><button class="b p s" data-act="newInv" data-id="${id}">+ Invoice</button><button class="b s" data-act="payIn" data-id="${id}">+ Customer payment</button><button class="b s" data-act="payOut" data-id="${id}">+ Vendor payment</button><button class="b s" data-act="assign" data-id="${id}">+ Assign staff</button><button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><button class="b s" data-act="editCust" data-id="${id}">Edit</button>${c.status==='Evaluation'?`<button class="b s" data-act="setStatus" data-id="${id}" data-s="Active">Mark Active</button>`:''}${c.status!=='Closed'?`<button class="b s d" data-act="setStatus" data-id="${id}" data-s="Closed">Close service</button>`:''}</div>
- <div class="grid"><div class="kpi"><small>Billed</small><b>${inr0(s.invoiced)}</b></div><div class="kpi"><small>Received from customer</small><b>${inr0(s.received)}</b></div><div class="kpi"><small>Balance from customer</small><b>${inr0(s.recv)}</b></div>
- <div class="kpi"><small>Vendor payable</small><b>${inr0(s.payable)}</b></div><div class="kpi"><small>Paid to vendor</small><b>${inr0(s.vpaid)}</b></div><div class="kpi"><small>Balance to vendor</small><b>${inr0(s.vdue)}</b></div>
- <div class="kpi"><small>Net margin (billed − vendor cost)</small><b>${inr0(s.margin)}</b></div><div class="kpi"><small>Days delivered</small><b>${s.days}</b>${s.ubDays?`<small>${s.ubDays} not yet billed</small>`:''}</div></div>
- <h3>Staff on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Staff</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td>${esc(st?st.name:'?')}<div class="m">${st?esc(STYPE[st.type]||''):''}</div></td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n"><button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
- <h3>Days delivered <span class="m">(tap a day; dashed = evaluation; light green = covered by another duty)</span></h3>
- <label class="f"><span>Marking days for</span><select id="calAsg"><option value="" ${cal.asg===''?'selected':''}>Customer level (no staff)</option>${asgs.map(a=>`<option value="${a.id}" ${cal.asg===a.id?'selected':''}>${esc(asgLabel(a))}</option>`).join('')}</select></label>
- <div class="bar" style="margin-top:8px"><button class="b s" data-act="calnav" data-n="-1">‹</button><b>${MON[cal.m]} ${cal.y}</b><button class="b s" data-act="calnav" data-n="1">›</button><span class="sp"></span><span class="m">Mark range:</span><input type="date" id="rg1" style="width:140px"><input type="date" id="rg2" style="width:140px"><button class="b s" data-act="range">Mark</button></div>
- <div class="cal">${cells}</div>
- <h3>Invoices</h3>${invs.length?`<div class="tw"><table class="sm"><tr><th>No.</th><th>Period</th><th class="n">Amount</th><th>Status</th><th></th></tr>${invs.map(i=>{const [st,k]=invStatus(i);return `<tr><td>${esc(i.number)}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td><span class="tag ${k}">${st}</span></td><td class="n"><button class="b s" data-act="viewInv" data-id="${i.id}">View / PDF</button></td></tr>`}).join('')}</table></div>`:'<p class="m">No invoices yet.</p>'}
- <h3>Feedback</h3>${fbs.length?fbs.map(f=>fbCard(f,true)).join(''):'<p class="m">No feedback captured yet.</p>'}`,
- {wide:1,mount:()=>{$('#calAsg').onchange=e=>{cal.asg=e.target.value;openCust(id)}}})}
+ const evEnd=addDays(c.start_date,-1);
+ const endD=c.status==='Closed'&&c.end_date?c.end_date:today(),inSvc=c.start_date&&c.start_date<=endD?diffDays(c.start_date,endD)+1:0;
+ const ordSt=os.map(ordState),act=ordSt.filter(x=>x!=='Closed').length;
+ const head=`<div class="chips2"><span><small>Status</small><b><span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}" style="margin:0">${esc(c.status)}</span></b></span><span><small>Source</small><b>${S?esc(S.name):'–'}</b></span><span><small>Carer on duty</small><b>${cur.length?esc(cur.join(', ')):'none'}</b></span><span><small>Service start</small><b>${fmtD(c.start_date)||'–'}</b></span><span><small>Days in service</small><b>${inSvc}</b></span><span><small>Orders</small><b>${act} open / ${os.length}</b></span><span><small>Balance due</small><b style="color:${s.recv>0?'var(--bad)':'inherit'}">${inr0(s.recv)}</b></span></div>
+ ${c.pinned_note?`<div class="pin"><div style="flex:1"><b>★ Important note</b><div>${esc(c.pinned_note)}</div></div><button class="b s" data-act="pinEdit" data-id="${id}" title="Edit">✎</button></div>`:`<div style="margin-top:8px"><button class="b s" data-act="pinEdit" data-id="${id}">☆ Add important note</button></div>`}
+ <div class="tabs">${CTABS.map(([k,l])=>`<button class="${custTab===k?'on':''}" data-act="ctab" data-k="${k}" data-id="${id}">${l}${k==='orders'?` (${os.length})`:''}</button>`).join('')}</div>`;
+ let body='';
+ if(custTab==='overview'){
+  const kv=(k,x)=>x?`<div class="r"><span class="m">${k}</span><span>${x}</span></div>`:'';
+  body=`<div class="dash d2"><div class="panel"><h4>Customer</h4><div class="slist">${kv('Phone',esc(c.phone))}${kv('Address',esc(c.address))}${kv('Email',esc(c.email||(L&&L.email)))}${kv('Notes',esc(c.notes))}</div><div class="row">${callWa(c.phone,c.name,true,'cust',id)}</div>
+  <h4 style="margin-top:14px">Next of kin</h4>${N.name||N.phone?`<div class="slist">${kv('Name',esc(N.name))}${kv('Relationship',esc(N.rel))}${kv('Phone',esc(N.phone))}</div><div class="row">${callWa(N.phone,N.name,true,'cust',id)}</div>`:'<p class="m">Not added.</p>'}
+  <div class="row" style="margin-top:10px"><button class="b s" data-act="custDetails" data-id="${id}">Edit details</button></div></div>
+  <div class="panel"><div style="display:flex;align-items:center;gap:8px"><h4 style="flex:1;margin:0">Care profile</h4><button class="b s" data-act="capIntakeC" data-id="${id}">${L&&careSummary(L)?'Edit / paste reply':'Paste WhatsApp reply'}</button></div>
+  ${L&&(careSummary(L)||L.assess_at||L.service_req)?`<div style="margin-top:6px">${careSummary(L)||''}</div>${L.service_req?`<div class="m">Asked for: ${esc(L.service_req)}</div>`:''}${L.assess_at?`<div class="m">Assessment: ${esc(L.assess_at)}</div>`:''}`:'<p class="m">No age, height, weight or clinical status yet.</p>'}
+  ${L?`<div class="m" style="margin-top:6px">Preferences: ${[L.gender_pref!=='No preference'&&L.gender_pref,L.language,L.religion,L.food].filter(Boolean).map(esc).join(' · ')||'none'}</div><div class="m">Services asked: ${leadSvcs(L).map(esc).join(', ')||'–'}</div>`:''}
+  <h4 style="margin-top:14px">Care schedule</h4><div class="m">${esc(SVC[c.service]||c.service)} · ${c.shift} hr shift · vendor ${esc(v?(v.company||v.name):'not set')}</div>
+  <div class="m">Evaluation ${fmtD(c.eval_start)} – ${fmtD(evEnd)} (${c.eval_days} days) · billing from ${fmtD(c.start_date)}${c.end_date?' · ended '+fmtD(c.end_date):''}</div>
+  <div class="row" style="margin-top:8px"><button class="b s" data-act="editCust" data-id="${id}">Edit schedule</button>${c.status==='Evaluation'?`<button class="b s" data-act="setStatus" data-id="${id}" data-s="Active">Mark Active</button>`:''}${c.status!=='Closed'?`<button class="b s d" data-act="setStatus" data-id="${id}" data-s="Closed">Close service</button>`:''}</div></div></div>
+  <div class="grid"><div class="kpi"><small>Billed</small><b>${inr0(s.invoiced)}</b></div><div class="kpi"><small>Received</small><b>${inr0(s.received)}</b></div><div class="kpi"><small>Balance from customer</small><b>${inr0(s.recv)}</b></div>
+  <div class="kpi"><small>Vendor payable</small><b>${inr0(s.payable)}</b></div><div class="kpi"><small>Paid to vendors</small><b>${inr0(s.vpaid)}</b></div><div class="kpi"><small>Net margin</small><b>${inr0(s.margin)}</b></div></div>`}
+ else if(custTab==='orders'){
+  body=`<div class="bar"><span class="m">Each order lists the services for this customer. Invoices are created from an order.</span><span class="sp"></span><button class="b p s" data-act="newOrder" data-id="${id}">+ New order</button></div>
+  <div class="cards">${os.map(o=>orderCard(o,false)).join('')||'<p class="m">No orders yet. Tap + New order and add the services.</p>'}</div>`}
+ else if(custTab==='care'){
+  const first=new Date(cal.y,cal.m,1),nd=new Date(cal.y,cal.m+1,0).getDate(),off=(first.getDay()+6)%7;
+  const mine=new Set(db.deliveries.filter(d=>d.customer_id===id&&(d.assignment_id||'')===cal.asg).map(d=>d.date));
+  const anyd=new Set(db.deliveries.filter(d=>d.customer_id===id).map(d=>d.date));
+  let cells=['M','T','W','T','F','S','S'].map(x=>`<div class="h">${x}</div>`).join('')+'<div class="e"></div>'.repeat(off);
+  for(let d=1;d<=nd;d++){const ds=iso(new Date(cal.y,cal.m,d));cells+=`<div data-act="day" data-d="${ds}" class="${mine.has(ds)?'on':anyd.has(ds)?'any':''} ${ds>=c.eval_start&&ds<=evEnd?'ev':''}">${d}</div>`}
+  const fbs=db.feedback.filter(f=>f.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
+  body=`<div class="bar"><button class="b s p" data-act="assign" data-id="${id}">+ Assign staff</button><button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><span class="sp"></span><span class="m">${s.days} days delivered${s.ubDays?` · ${s.ubDays} not yet billed`:''}</span></div>
+  <h3>Staff on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Staff</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td>${esc(st?st.name:'?')}<div class="m">${st?esc(STYPE[st.type]||''):''}</div></td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n"><button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
+  <h3>Days delivered <span class="m">(tap a day; dashed = evaluation; light green = covered by another duty)</span></h3>
+  <label class="f"><span>Marking days for</span><select id="calAsg"><option value="" ${cal.asg===''?'selected':''}>Customer level (no staff)</option>${asgs.map(a=>`<option value="${a.id}" ${cal.asg===a.id?'selected':''}>${esc(asgLabel(a))}</option>`).join('')}</select></label>
+  <div class="bar" style="margin-top:8px"><button class="b s" data-act="calnav" data-n="-1">‹</button><b>${MON[cal.m]} ${cal.y}</b><button class="b s" data-act="calnav" data-n="1">›</button><span class="sp"></span><span class="m">Mark range:</span><input type="date" id="rg1" style="width:140px"><input type="date" id="rg2" style="width:140px"><button class="b s" data-act="range">Mark</button></div>
+  <div class="cal">${cells}</div>
+  <h3>Feedback</h3>${fbs.length?fbs.map(f=>fbCard(f,true)).join(''):'<p class="m">No feedback captured yet.</p>'}`}
+ else if(custTab==='money'){
+  const invs=db.invoices.filter(i=>i.customer_id===id).sort((a,b)=>a.date<b.date?1:-1),pays=db.payments.filter(p=>p.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
+  body=`<div class="bar"><button class="b p s" data-act="newInv" data-id="${id}">+ Invoice</button><button class="b s" data-act="payIn" data-id="${id}">+ Customer payment</button><button class="b s" data-act="payOut" data-id="${id}">+ Vendor payment</button><button class="b s" data-act="ledgerDetail" data-id="${id}">Customer vs vendor</button></div>
+  <h3>Invoices</h3>${invs.length?`<div class="tw"><table class="sm"><tr><th>No.</th><th>Order</th><th>Period</th><th class="n">Amount</th><th class="n">Paid</th><th>Status</th><th></th></tr>${invs.map(i=>{const [st,k]=invStatus(i),o=ord(i.order_id);return `<tr><td>${esc(i.number)}<div class="m">${fmtD(i.date)}</div></td><td>${o?esc(o.number):'–'}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(invPaid(i.id))}</td><td><span class="tag ${k}">${st}</span></td><td class="n"><button class="b s" data-act="viewInv" data-id="${i.id}">View / PDF</button></td></tr>`}).join('')}</table></div>`:'<p class="m">No invoices yet.</p>'}
+  <h3>Payments</h3>${pays.length?`<div class="tw"><table class="sm"><tr><th>Date</th><th>Type</th><th>Invoice</th><th class="n">Amount</th><th>Reference</th></tr>${pays.map(p=>{const i=inv(p.invoice_id),vv=vend(p.vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To '+esc(vv?(vv.company||vv.name):'vendor')}</span></td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div></td></tr>`}).join('')}</table></div>`:'<p class="m">No payments yet.</p>'}`}
+ else if(custTab==='notes'){
+  const la=L?acts('lead',L.id):[];
+  body=`<div class="panel">${actLog('cust',id,la.length?`<h4 style="margin-top:14px">Before onboarding (lead)</h4>${la.map(a=>`<div class="ti2"><b>${esc(a.kind)}</b> <span class="m">${fmtD(a.date.slice(0,10))}</span>${a.text?`<div>${esc(a.text)}</div>`:''}</div>`).join('')}`:'')}</div>`}
+ else body=`<div class="panel"><h4>Files</h4><p class="m">Prescriptions, discharge summaries and other family documents will be stored here, in a private folder in your own Google Drive. This comes with the staff photo and ID upload in the next release.</p></div>`;
+ modal(esc(c.name),head+`<div style="margin-top:12px">${body}</div>`,{wide:1,mount:m=>{const ca=$('#calAsg');if(ca)ca.onchange=e=>{cal.asg=e.target.value;openCust(id)};bindActForms(m,()=>openCust(id))}})}
+function custDetails(id){const c=cust(id),N=nokOf(c),L=lead(c.lead_id);
+ modal('Edit customer details',`<form id="cdf"><div class="g">${F.t('Name','name',c.name,{req:1})}${F.t('Phone','phone',c.phone,{type:'tel'})}
+ ${F.t('Address','address',c.address,{wide:1})}${F.t('Email','email',c.email||(L&&L.email)||'',{type:'email'})}${srcInput(srcOf(c))}
+ ${F.t('Next of kin name','nok_name',N.name)}${F.t('Relationship','nok_relation',N.rel)}${F.t('Next of kin phone','nok_phone',N.phone,{type:'tel'})}
+ ${F.a('Notes','notes',c.notes)}</div><div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{$('#cdf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);const row={...c,...f,id:c.id,source_id:srcByName(f.src_name)};delete row.src_name;save('customers',row);closeModal();render();openCust(id);toast('Saved')}}})}
 function toggleDay(cid,ds){const ex=db.deliveries.find(d=>d.customer_id===cid&&d.date===ds&&(d.assignment_id||'')===cal.asg);if(ex)remove('deliveries',ex.id);else save('deliveries',{id:uid(),customer_id:cid,date:ds,shifts:1,assignment_id:cal.asg})}
 
 /* ---- staff assignment ---- */
@@ -780,46 +1034,65 @@ function rInvoices(){
  $('#view').innerHTML=`<h2>Invoices</h2><div class="bar"><span class="sp"></span><button class="b p" data-act="newInv">+ New invoice</button></div>
  <div class="tw"><table><tr><th>No.</th><th>Customer</th><th>Period</th><th class="n">Amount</th><th class="n">Paid</th><th>Status</th><th></th></tr>
  ${list.map(i=>{const c=cust(i.customer_id),[st,k]=invStatus(i);return `<tr><td>${esc(i.number)}<div class="m">${fmtD(i.date)}</div></td><td>${esc(c?c.name:'–')}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(invPaid(i.id))}</td><td><span class="tag ${k}">${st}</span></td><td class="n"><button class="b s" data-act="viewInv" data-id="${i.id}">View / PDF</button></td></tr>`}).join('')||'<tr><td colspan="7" class="m">No invoices yet.</td></tr>'}</table></div>`}
-function invoiceForm(cid,editId){
- const E=editId?inv(editId):null;
- const pool=db.customers.filter(c=>c.status!=='Closed'||(E&&E.customer_id===c.id)||c.id===cid);
- if(!pool.length){toast('Confirm a customer onboarding first');return}
- const c0=cust(cid||(E&&E.customer_id))||pool[0];
- const d0=E||{id:uid(),number:'',customer_id:c0.id,date:today(),due_date:'',type:'first',period_from:'',period_to:'',qty:'',rate:'',amount:0,description:'',notes:''};
+function invoiceForm(cid,editId,oid){
+ const E=editId?inv(editId):null,O0=ord(oid||(E&&E.order_id));
+ const pool=db.customers.filter(c=>c.status!=='Closed'||(E&&E.customer_id===c.id)||c.id===cid||(O0&&O0.customer_id===c.id));
+ if(!pool.length){toast('Onboard a customer from Leads first');return}
+ const c0=cust(cid||(E&&E.customer_id)||(O0&&O0.customer_id))||pool[0];
+ const d0=E||{id:uid(),number:'',customer_id:c0.id,order_id:O0?O0.id:'',date:today(),due_date:'',type:'first',period_from:'',period_to:'',qty:'',rate:'',amount:0,description:'',notes:'',lines:''};
+ // older one-line invoices become one editable line; its vendor price keeps the same vendor cost
+ let L=E?(invLines(E)||[{name:E.description||SVC[c0.service]||'Service',uom:CARE.includes(c0.service)?(c0.shift==='12'?'12 hr shift':'24 hr shift'):'Item',qty:E.qty,rate:E.rate,vendor_id:c0.vendor_id,vrate:E.qty?Math.round(invPayable(E)/E.qty*100)/100:c0.rate_vendor}]):[];
+ const ordersOf=id=>db.orders.filter(o=>o.customer_id===id&&(o.closed!=='Yes'||o.id===d0.order_id)).sort((a,b)=>(a.date||'')<(b.date||'')?1:-1);
+ const oOpts=id=>{const os=ordersOf(id);return os.length?os.map(o=>`<option value="${o.id}" ${o.id===d0.order_id?'selected':''}>${esc(o.number)} – ${esc(oLines(o.id).map(l=>l.name).join(', ')||'no services')}</option>`).join(''):'<option value="">– this customer has no open order –</option>'};
  modal(E?'Edit invoice':'New invoice',`<form id="if"><div class="g">
- ${F.s('Customer','customer_id',d0.customer_id,pool.map(c=>[c.id,`${c.name} – ${SVC[c.service]}`]),{id:'i_c',wide:1})}
- ${F.s('Invoice type','type',d0.type,[['first','First invoice – upfront (after evaluation)'],['monthly','Monthly – delivered days'],['custom','Custom']],{id:'i_t',wide:1})}
+ ${F.s('Customer','customer_id',d0.customer_id,pool.map(c=>[c.id,c.name]),{id:'i_c'})}
+ <label class="f"><span>Order</span><select name="order_id" id="i_o">${oOpts(d0.customer_id)}</select></label>
+ ${F.s('What to bill','type',d0.type,[['first','First invoice – days upfront'],['monthly','Monthly – days delivered'],['order','Whole order quantity'],['custom','Custom – I will type it']],{id:'i_t',wide:1})}
  ${F.t('Invoice number','number',d0.number,{id:'i_n',req:1})}${F.t('Invoice date','date',d0.date,{type:'date',id:'i_d',req:1})}
  ${F.t('Period from','period_from',d0.period_from,{type:'date',id:'i_f',req:1})}${F.t('Period to','period_to',d0.period_to,{type:'date',id:'i_to',req:1})}
- ${F.t('Quantity (days / shifts)','qty',d0.qty,{id:'i_q',inp:1,req:1})}${F.t('Rate per day / shift (₹)','rate',d0.rate,{id:'i_r',inp:1,req:1})}
- ${F.t('Due date','due_date',d0.due_date,{type:'date',id:'i_due'})}${F.t('Amount (₹)','amount',d0.amount,{id:'i_a'})}
- ${F.t('Line description','description',d0.description,{id:'i_desc',wide:1})}${F.a('Internal notes','notes',d0.notes)}</div>
- <div class="hint" id="i_h"></div>
+ ${F.t('Due date','due_date',d0.due_date,{type:'date',id:'i_due'})}</div>
+ <div id="i_noord" class="hint w" style="display:none">Create an order for this customer first. <button type="button" class="b s" id="i_mko">+ New order</button></div>
+ <h3>Lines</h3><div class="tw"><table class="sm olt" id="ilt"><thead><tr><th>Service</th><th>Unit</th><th>Qty</th><th>Price (₹)</th><th class="n">Amount</th><th></th></tr></thead><tbody></tbody></table></div>
+ <div class="bar" style="margin-top:8px"><button type="button" class="b s" id="iadd">+ Add line</button><span class="sp"></span><span>Total <b id="itot"></b></span></div>
+ <div class="hint" id="i_h"></div><div class="g">${F.a('Internal notes','notes',d0.notes)}</div>
  <div class="act">${E?'<button type="button" class="b d" id="idel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">${E?'Save':'Create invoice'}</button></div></form>`,
- {mount:()=>{
-  const g=id=>$('#'+id),C=()=>cust(g('i_c').value);
-  const money=()=>{g('i_a').value=((+g('i_q').value||0)*(+g('i_r').value||0)).toFixed(2)};
-  const desc=()=>{const c=C();g('i_desc').value=`${CARE.includes(c.service)?'Care/Nurse Buddy Services':SVC[c.service]} – ${SVC[c.service]}, ${c.shift} hr shift (${fmtD(g('i_f').value)} to ${fmtD(g('i_to').value)})`};
+ {wide:1,mount:()=>{
+  const g=id=>$('#'+id),C=()=>cust(g('i_c').value),O=()=>ord(g('i_o').value),tb=$('#ilt tbody');
+  const tot=()=>{g('itot').textContent=inr(sum(L,lineAmt))};
+  const row=(l,i)=>`<tr data-i="${i}"><td><input data-f="name" value="${esc(l.name)}"></td><td><select data-f="uom">${[...new Set([...allUoms(),l.uom])].map(u=>`<option ${u===l.uom?'selected':''}>${esc(u)}</option>`).join('')}</select></td><td><input data-f="qty" value="${esc(l.qty)}" inputmode="decimal"></td><td><input data-f="rate" value="${esc(l.rate)}" inputmode="decimal"></td><td class="n" data-amt><b>${inr(lineAmt(l))}</b></td><td class="n"><button type="button" class="b s d" data-rm="${i}">✕</button></td></tr>`;
+  const draw=()=>{tb.innerHTML=L.map(row).join('');labelTables($('#if'));tot()};
+  tb.addEventListener('input',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(!tr||!t.dataset.f)return;const l=L[+tr.dataset.i];l[t.dataset.f]=t.value;tr.querySelector('[data-amt]').innerHTML=`<b>${inr(lineAmt(l))}</b>`;tot()});
+  tb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){L.splice(+b.dataset.rm,1);draw()}});
+  g('iadd').onclick=()=>{L.push({name:'',uom:'Item',qty:1,rate:'',vendor_id:'',vrate:''});draw()};
   const due=()=>{g('i_due').value=addDays(g('i_d').value,+db.settings.dueDays||3)};
-  const hint=()=>{const c=C(),n=delivered(c.id,g('i_f').value,g('i_to').value);g('i_h').textContent=`Days marked delivered in this period: ${n}. `+(g('i_t').value==='first'?`First invoice is upfront for ${c.first_days} days.`:'');};
-  const fromType=(full)=>{const c=C(),t=g('i_t').value;
-   let t2=t;
-   if(full){g('i_r').value=c.rate_customer;
-    const prev=db.invoices.filter(i=>i.customer_id===c.id&&i.id!==d0.id).sort((a,b)=>a.period_to<b.period_to?-1:1).pop();
-    g('i_f').value=prev?addDays(prev.period_to,1):c.start_date;
-    if(!E){t2=prev?'monthly':'first';g('i_t').value=t2}}
+  const hint=()=>{const c=C();const n=delivered(c.id,g('i_f').value,g('i_to').value);g('i_h').textContent=`Days marked delivered for ${c.name} in this period: ${n}.`+(g('i_t').value==='first'?` First invoice is upfront for ${c.first_days} days.`:'')+' Vendor costs come from the order lines.'};
+  const fill=(full)=>{const c=C(),o=O();g('i_noord').style.display=o?'none':'';if(!o){L=[];draw();hint();return}
+   const others=db.invoices.filter(i=>i.order_id===o.id&&i.id!==d0.id),prev=[...others].sort((a,b)=>a.period_to<b.period_to?-1:1).pop();
+   let t=g('i_t').value;
+   if(full){g('i_f').value=prev?addDays(prev.period_to,1):(o.start_date||c.start_date||today());if(!E){t=prev?'monthly':'first';g('i_t').value=t}}
+   if(t==='custom'&&!full){hint();return}
    const f=g('i_f').value;
-   if(t2==='first'){g('i_to').value=addDays(f,(+c.first_days||15)-1);g('i_q').value=+c.first_days||15}
-   else if(t2==='monthly'){const to=endOfMonth(f);g('i_to').value=to;const n=delivered(c.id,f,to);g('i_q').value=n||diffDays(f,to)+1}
-   money();desc();hint()};
-  if(!E){g('i_n').value=nextInvoiceNo(g('i_d').value);due();fromType(true)}else hint();
-  g('i_c').onchange=()=>{if(!E)fromType(true)};g('i_t').onchange=()=>fromType(false);
-  g('i_f').onchange=()=>fromType(false);g('i_to').onchange=()=>{if(g('i_t').value!=='first'){const c=C();g('i_q').value=delivered(c.id,g('i_f').value,g('i_to').value)||diffDays(g('i_f').value,g('i_to').value)+1}money();desc();hint()};
-  g('i_q').oninput=money;g('i_r').oninput=money;
+   if(t==='first')g('i_to').value=addDays(f,(+c.first_days||15)-1);else if(t==='monthly')g('i_to').value=endOfMonth(f);else if(t==='order'&&o.end_date)g('i_to').value=o.end_date;
+   if(!g('i_to').value||g('i_to').value<f)g('i_to').value=endOfMonth(f);
+   const to=g('i_to').value,billed=nm=>sum(others.flatMap(i=>invLines(i)||[]).filter(x=>x.name===nm),x=>x.qty);
+   L=oLines(o.id).map(l=>{let q=Number(l.qty)||0;
+    if(t!=='order'){if(DAYU.has(l.uom))q=t==='first'?(+c.first_days||15):t==='monthly'?(delivered(c.id,f,to)||diffDays(f,to)+1):q;
+     else if(l.uom==='Month')q=t==='monthly'?1:q;else q=Math.max(0,q-billed(l.name))}
+    return {name:l.name,uom:l.uom,qty:q,rate:l.rate,vendor_id:l.vendor_id,vrate:l.vrate}});
+   draw();hint()};
+  if(!E){g('i_n').value=nextInvoiceNo(g('i_d').value);due();fill(true)}else{draw();hint();g('i_noord').style.display=O()?'none':''}
+  g('i_c').onchange=()=>{d0.order_id='';g('i_o').innerHTML=oOpts(g('i_c').value);fill(true)};g('i_o').onchange=()=>fill(true);
+  g('i_t').onchange=()=>fill(false);g('i_f').onchange=()=>fill(false);g('i_to').onchange=()=>{if(['monthly','first'].includes(g('i_t').value)){g('i_t').value='custom'}hint()};
   g('i_d').onchange=()=>{due();if(!E)g('i_n').value=nextInvoiceNo(g('i_d').value)};
+  g('i_mko').onclick=()=>{const c=C();closeModal();orderForm(c.id)};
   $('#if').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
+   if(!f.order_id){toast('Pick an order (create one first)');return}
    if(f.period_to<f.period_from){toast('Period end is before start');return}
-   const row={...d0,...f,id:d0.id};save('invoices',row);closeModal();render();viewInvoice(row.id)};
+   const ls=L.filter(l=>String(l.name).trim()&&lineAmt(l)!==0).map(l=>({...l,name:String(l.name).trim(),qty:Number(l.qty)||0,rate:Number(l.rate)||0,vrate:l.vrate===''||l.vrate==null?'':Number(l.vrate)}));
+   if(!ls.length){toast('Add at least one line with a quantity and price');return}
+   const amt=Math.round(sum(ls,lineAmt)*100)/100;
+   const row={...d0,...f,id:d0.id,lines:JSON.stringify(ls),amount:amt,qty:ls.length===1?ls[0].qty:'',rate:ls.length===1?ls[0].rate:'',description:ls.map(l=>l.name).join(', ')};
+   save('invoices',row);closeModal();render();viewInvoice(row.id)};
   const dl=$('#idel');if(dl)dl.onclick=()=>confirmDo('Delete this invoice? Payments linked to it stay but become unlinked.',()=>{db.payments.filter(p=>p.invoice_id===d0.id).forEach(p=>save('payments',{...p,invoice_id:''}));remove('invoices',d0.id);closeModal();render()})}})}
 
 function invoiceHTML(i){
@@ -832,9 +1105,9 @@ function invoiceHTML(i){
  <div class="ti"><h1>INVOICE</h1><div>Invoice No. <b>${esc(i.number)}</b></div></div></div>
  <table class="mt"><tr><td class="l">Invoice Date</td><td><b>: ${fmtD(i.date)}</b></td><td class="l bl">Service Period</td><td><b>: ${fmtD(i.period_from)} – ${fmtD(i.period_to)}</b></td></tr>
  <tr><td class="l">Payment Due Date</td><td><b>: ${fmtD(i.due_date)}</b></td><td class="l bl">Service Start Date</td><td><b>: ${fmtD(c.start_date)}</b></td></tr></table>
- <div class="cu">Order For : <b>${esc(c.name)}</b> &nbsp;·&nbsp; Phone : ${esc(c.phone)}${c.address?`<br>Address : ${esc(c.address)}`:''}</div>
+ <div class="cu">${ord(i.order_id)?`Order No. : <b>${esc(ord(i.order_id).number)}</b> &nbsp;·&nbsp; `:''}Order For : <b>${esc(c.name)}</b> &nbsp;·&nbsp; Phone : ${esc(c.phone)}${c.address?`<br>Address : ${esc(c.address)}`:''}</div>
  <table class="it"><tr><th style="width:42px">S.No.</th><th>Item &amp; Description</th><th class="n" style="width:105px">Qty</th><th class="n" style="width:95px">Rate</th><th class="n" style="width:105px">Amount</th></tr>
- <tr><td>1</td><td>${esc(i.description)}</td><td class="n">${i.qty} ${unitOf(c.service||'GDA')}<br><span style="color:#555">${c.shift?c.shift+' hr shift':''}</span></td><td class="n">${inr(i.rate)}</td><td class="n">${inr(i.amount)}</td></tr></table>
+ ${invLines(i)?invLines(i).map((l,k)=>`<tr><td>${k+1}</td><td>${esc(l.name)}<br><span style="color:#555">${fmtD(i.period_from)} to ${fmtD(i.period_to)}</span></td><td class="n">${l.qty} × ${esc(l.uom)}</td><td class="n">${inr(l.rate)}</td><td class="n">${inr(lineAmt(l))}</td></tr>`).join(''):`<tr><td>1</td><td>${esc(i.description)}</td><td class="n">${i.qty} ${unitOf(c.service||'GDA')}<br><span style="color:#555">${c.shift?c.shift+' hr shift':''}</span></td><td class="n">${inr(i.rate)}</td><td class="n">${inr(i.amount)}</td></tr>`}</table>
  <div class="ft"><div class="lf"><div style="color:#555">Total In Words</div><b><i>${wd}</i></b>
   <div class="bk"><div><div style="margin-bottom:3px"><b>Pay by bank transfer</b></div><table>${row('Account Name',B.name)}${row('Bank Name',B.bank)}${row('Branch',B.branch)}${row('Account No.',B.account)}${row('IFSC',B.ifsc)}${row('SWIFT Code',B.swift)}</table>${A.qr?'<div style="margin-top:6px;color:#555">or scan the QR to pay by UPI</div>':''}</div>${A.qr?`<div class="qr"><img src="${A.qr}" alt="Scan and pay"></div>`:''}</div></div>
  <div class="rt"><table class="tt"><tr><td>Sub Total</td><td class="n">${inr(i.amount)}</td></tr><tr><td><b>Total</b></td><td class="n"><b>${inr(i.amount)}</b></td></tr>${paid>0?`<tr><td>Payment received</td><td class="n">(−) ${inr(paid)}</td></tr>`:''}<tr><td style="font-size:15px"><b>Balance Due</b></td><td class="n" style="font-size:15px"><b>${inr(bal)}</b></td></tr></table>
@@ -842,7 +1115,7 @@ function invoiceHTML(i){
  <div class="note">This is a computer generated invoice and does not require a signature</div></div>`}
 function viewInvoice(id){
  const i=inv(id);if(!i)return;
- modal(esc(i.number),`<div class="bar"><button class="b p" data-act="pdf" data-id="${id}">⬇ Download PDF</button><button class="b wa" data-act="sendInv" data-id="${id}" style="color:#128c4a;border-color:#bbf7d0;background:#f0fdf4">💬 Send to customer</button><button class="b" data-act="payIn" data-id="${id}" data-inv="1">+ Record payment</button><button class="b" data-act="editInv" data-id="${id}">Edit</button></div>
+ modal(esc(i.number),`<div class="bar"><button class="b p" data-act="pdf" data-id="${id}">⬇ Download PDF</button><button class="b wa" data-act="sendInv" data-id="${id}" style="color:#128c4a;border-color:#bbf7d0;background:#f0fdf4">💬 Send to ${nokOf(cust(i.customer_id)||{}).phone?'NOK':'customer'}</button><button class="b" data-act="payIn" data-id="${id}" data-inv="1">+ Record payment</button><button class="b" data-act="editInv" data-id="${id}">Edit</button></div>
  <div id="prev" style="overflow:auto"><div id="prevIn" style="transform-origin:0 0">${invoiceHTML(i)}</div></div>`,
  {wide:1,mount:()=>{const w=Math.min(1,($('#prev').clientWidth-2)/794);if(w<1){$('#prevIn').style.transform=`scale(${w})`;$('#prev').style.height=($('#prevIn').firstElementChild.offsetHeight*w+4)+'px'}}})}
 async function makePdf(i){
@@ -891,7 +1164,7 @@ function intakeFields(d){return `<div class="g">
  ${F.t('Language preference','language',d.language)}${F.t('Assessment by nursing team (date & time)','assess_at',d.assess_at,{ph:'e.g. 12 Dec, 11 am'})}</div>`}
 const careSummary=l=>l?[l.age&&`${esc(l.age)} yrs`,l.height&&esc(l.height),l.weight&&esc(l.weight),l.clinical&&esc(l.clinical)].filter(Boolean).join(' · '):'';
 function sendIntake(id){const l=lead(id);const ph=l.phone||l.nok_phone;if(!intlNum(ph)){toast('Add a phone number to this lead first');return}
- window.open(waLink(ph,'',intakeMessage(l)),'_blank');save('leads',{...l,intake_sent:today()});render();toast('Intake form opened in WhatsApp')}
+ window.open(waLink(ph,'',intakeMessage(l)),'_blank');save('leads',{...l,intake_sent:today()});logAct('lead',l.id,'WhatsApp','Intake form sent');render();toast('Intake form opened in WhatsApp')}
 // Paste a reply and save it to a lead (new or existing). For a customer, it updates (or creates) the customer's lead.
 function captureIntake(leadId,custId){
  const C=custId?cust(custId):null;let L=leadId?lead(leadId):(C&&C.lead_id?lead(C.lead_id):null);
@@ -909,41 +1182,46 @@ function captureIntake(leadId,custId){
    closeModal();render();if(C)openCust(C.id);toast('Care details saved')}}})}
 
 /* ============ invoice to customer ============ */
-function invoiceMessage(i){const c=cust(i.customer_id)||{},amt=Number(i.amount)||0;
- return (db.settings.invMsg||DEFAULT_SETTINGS.invMsg).replace(/\{name\}/g,c.name||'').replace(/\{start\}/g,fmtD(i.period_from)).replace(/\{end\}/g,fmtD(i.period_to)).replace(/\{total\}/g,amt%1?inr(amt):inr0(amt))}
-async function sendInvoice(id){const i=inv(id),c=cust(i.customer_id)||{},msg=invoiceMessage(i);
+function invoiceMessage(i,name){const c=cust(i.customer_id)||{},amt=Number(i.amount)||0;
+ return (db.settings.invMsg||DEFAULT_SETTINGS.invMsg).replace(/\{name\}/g,name||c.name||'').replace(/\{start\}/g,fmtD(i.period_from)).replace(/\{end\}/g,fmtD(i.period_to)).replace(/\{total\}/g,amt%1?inr(amt):inr0(amt))}
+// goes straight to the next of kin (the family decision maker); falls back to the customer's own number
+async function sendInvoice(id){const i=inv(id),c=cust(i.customer_id)||{},N=nokOf(c),to=N.phone?{phone:N.phone,name:N.name||c.name,who:'NOK'}:{phone:c.phone,name:c.name,who:'customer'},msg=invoiceMessage(i,to.name);
  if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}
  toast('Preparing PDF…');
  try{const {w}=await makePdf(i);const blob=await w.outputPdf('blob');const name=i.number.replace(/\//g,'-')+'.pdf';const file=new File([blob],name,{type:'application/pdf'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});return} // phone: pick WhatsApp Business in the share sheet
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});logAct('cust',c.id,'WhatsApp',`Invoice ${i.number} shared with ${to.who}`);return} // phone: pick WhatsApp Business in the share sheet
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
-  if(intlNum(c.phone)){window.open(waLink(c.phone,c.name,msg),'_blank');toast('PDF downloaded – attach it in the WhatsApp chat')}else toast('PDF downloaded – customer has no phone number')}
+  if(intlNum(to.phone)){window.open(waLink(to.phone,to.name,msg),'_blank');logAct('cust',c.id,'WhatsApp',`Invoice ${i.number} sent to ${to.who}`);toast(`PDF downloaded – attach it in the WhatsApp chat with ${to.name}`)}else toast('PDF downloaded – no phone number for the customer or NOK')}
  catch(e){if(e.name!=='AbortError')toast('Could not send: '+e.message)}}
 
 /* ============ PAYMENTS ============ */
-function paymentForm(dir,cid,invId){
+function paymentForm(dir,cid,invId,vId){
  const I=invId?inv(invId):null,c0=cust(cid||(I&&I.customer_id))||db.customers[0];
  if(!c0){toast('No customers yet');return}
  const modes=['UPI','Bank transfer','Cash','Cheque','Other'];
+ const v0=vId||(I&&((invLines(I)||[]).find(l=>l.vendor_id)||{}).vendor_id)||c0.vendor_id||'';
  modal(dir==='IN'?'Customer payment received':'Payment to vendor',`<form id="pf"><div class="g">
  ${F.s('Customer','customer_id',c0.id,db.customers.map(c=>[c.id,c.name]),{id:'p_c',wide:1})}
- ${dir==='OUT'?F.s('Vendor paid','vendor_id',c0.vendor_id,db.vendors.map(v=>[v.id,v.company||v.name]),{id:'p_v',wide:1}):''}
- ${F.s(dir==='IN'?'Against invoice':'Pay for invoice period (maps payable)','invoice_id',I?I.id:'',[],{id:'p_i',wide:1})}
+ ${dir==='OUT'?F.s('Vendor paid','vendor_id',v0,db.vendors.map(v=>[v.id,v.company||v.name]),{id:'p_v',wide:1}):''}
+ ${F.s(dir==='IN'?'Against invoice':'For invoice (vendor share of it)','invoice_id',I?I.id:'',[],{id:'p_i',wide:1})}
  ${F.t('Amount (₹)','amount','',{id:'p_a',inp:1,req:1})}${F.t('Date','date',today(),{type:'date',req:1})}
  ${F.s('Mode','mode','UPI',modes)}${F.t('Payment reference (UTR / txn ID)','ref','',{ph:'e.g. UTR / UPI ref'})}
  ${F.a('Notes','notes','')}</div><div class="hint" id="p_h"></div>
  <div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save payment</button></div></form>`,
  {mount:()=>{
-  const sel=$('#p_i'),cs=$('#p_c');
+  const sel=$('#p_i'),cs=$('#p_c'),pv=$('#p_v');
   const fill=()=>{const list=db.invoices.filter(i=>i.customer_id===cs.value).sort((a,b)=>a.date<b.date?-1:1);
    sel.innerHTML=`<option value="">${dir==='IN'?'– Advance / not linked –':'– Not linked to an invoice –'}</option>`+list.map(i=>`<option value="${i.id}" ${I&&I.id===i.id?'selected':''}>${esc(i.number)} · ${fmtD(i.period_from)}–${fmtD(i.period_to)} · ${inr0(i.amount)}</option>`).join('');amt()};
   const amt=()=>{const i=inv(sel.value),c=cust(cs.value);let h='';
    if(i){if(dir==='IN'){const b=i.amount-invPaid(i.id);$('#p_a').value=b>0?b:'';h=`Invoice balance: ${inr(b)}`}
-    else{const due=invPayable(i)-invVendorPaid(i);$('#p_a').value=due>0?due:'';h=`Vendor cost for this invoice period: ${inr(invPayable(i))} (${delivered(c.id,i.period_from,i.period_to)} days delivered), already paid ${inr(invVendorPaid(i))}`}}
+    else{const L=invLines(i),vv=pv.value,vn=(vend(vv)||{}).company||(vend(vv)||{}).name||'this vendor';
+     if(L){const pay=sum(L.filter(l=>l.vendor_id===vv),lineCost),pd=invVendorPaid(i,vv);$('#p_a').value=pay-pd>0?Math.round((pay-pd)*100)/100:'';h=`${vn}'s share of this invoice: ${inr(pay)} (${L.filter(l=>l.vendor_id===vv).map(l=>`${l.qty} ${l.uom} ${l.name}`).join(', ')||'no lines for this vendor'}), already paid ${inr(pd)}`}
+     else{const due=invPayable(i)-invVendorPaid(i);$('#p_a').value=due>0?due:'';h=`Vendor cost for this invoice period: ${inr(invPayable(i))} (${delivered(c.id,i.period_from,i.period_to)} days delivered), already paid ${inr(invVendorPaid(i))}`}}}
    else if(dir==='OUT'){const s=stats(c);h=`This customer – vendor payable ${inr(s.payable)}, paid ${inr(s.vpaid)}, balance ${inr(s.vdue)}`}
    $('#p_h').textContent=h};
-  cs.onchange=()=>{if(dir==='OUT')$('#p_v').value=cust(cs.value).vendor_id;fill()};sel.onchange=amt;fill();
-  $('#pf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);save('payments',{id:uid(),direction:dir,...f});closeModal();render();toast('Payment recorded');if(I)viewInvoice(I.id);else if(tab==='customers'||tab==='home')openCust(f.customer_id)}}})}
+  cs.onchange=()=>{if(pv)pv.value=cust(cs.value).vendor_id||pv.value;fill()};sel.onchange=()=>{const i=inv(sel.value),L=invLines(i);if(pv&&L&&!L.some(l=>l.vendor_id===pv.value)){const f=L.find(l=>l.vendor_id);if(f)pv.value=f.vendor_id}amt()};if(pv)pv.onchange=amt;fill();
+  $('#pf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);save('payments',{id:uid(),direction:dir,...f});closeModal();render();toast('Payment recorded');if(I)viewInvoice(I.id);else if(['customers','home','orders'].includes(tab))openCust(f.customer_id,'money')}}})}
+
 
 /* ============ LEDGER ============ */
 function rLedger(){
@@ -961,15 +1239,15 @@ function rLedger(){
 function ledgerDetail(id){
  const c=cust(id),s=stats(c),invs=db.invoices.filter(i=>i.customer_id===id).sort((a,b)=>a.period_from<b.period_from?-1:1);
  const linked=sum(invs,invVendorPaid),unl=s.vpaid-linked;
- const rowsI=invs.map(i=>{const pay=invPayable(i),vp=invVendorPaid(i),rec=invPaid(i);return `<tr><td>${esc(i.number)}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${i.qty} × ${inr(i.rate)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(rec)}</td><td class="n">${inr(i.amount-rec)}</td><td class="n">${delivered(id,i.period_from,i.period_to)}</td><td class="n">${inr(pay)}</td><td class="n">${inr(vp)}</td><td class="n">${inr(pay-vp)}</td><td class="n"><b>${inr(i.amount-pay)}</b></td></tr>`}).join('');
+ const rowsI=invs.map(i=>{const pay=invPayable(i),vp=invVendorPaid(i),rec=invPaid(i);return `<tr><td>${esc(i.number)}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${invLines(i)?invLines(i).length+' line'+(invLines(i).length>1?'s':''):i.qty+' × '+inr(i.rate)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(rec)}</td><td class="n">${inr(i.amount-rec)}</td><td class="n">${delivered(id,i.period_from,i.period_to)}</td><td class="n">${inr(pay)}</td><td class="n">${inr(vp)}</td><td class="n">${inr(pay-vp)}</td><td class="n"><b>${inr(i.amount-pay)}</b></td></tr>`}).join('');
  const byA={};dlv(id).forEach(d=>{const k=d.assignment_id||'';(byA[k]=byA[k]||{n:0,cost:0}).n++;byA[k].cost+=dRate(d)});
  modal(`${esc(c.name)} – customer vs vendor`,`<p class="m">Primary vendor: <b>${esc((vend(c.vendor_id)||{}).company||'–')}</b></p>
- <div class="tw"><table class="sm"><tr><th>Invoice</th><th>Period</th><th class="n">Days × rate</th><th class="n">Billed</th><th class="n">Received</th><th class="n">Balance from customer</th><th class="n">Days delivered</th><th class="n">Vendor payable</th><th class="n">Paid to vendor</th><th class="n">Balance to vendor</th><th class="n">Net margin</th></tr>
+ <div class="tw"><table class="sm"><tr><th>Invoice</th><th>Period</th><th class="n">Qty × rate</th><th class="n">Billed</th><th class="n">Received</th><th class="n">Balance from customer</th><th class="n">Days delivered</th><th class="n">Vendor payable</th><th class="n">Paid to vendor</th><th class="n">Balance to vendor</th><th class="n">Net margin</th></tr>
  ${rowsI||'<tr><td colspan="11" class="m">No invoices.</td></tr>'}
  ${s.ubDays?`<tr><td colspan="6">Delivered, not yet invoiced</td><td class="n">${s.ubDays}</td><td class="n">${inr(s.ubCost)}</td><td class="n">0.00</td><td class="n">${inr(s.ubCost)}</td><td class="n">–</td></tr>`:''}
  ${unl?`<tr><td colspan="8">Paid to vendor, not linked to an invoice</td><td class="n">${inr(unl)}</td><td class="n">${inr(-unl)}</td><td></td></tr>`:''}
  <tr class="tot"><td colspan="3">Total</td><td class="n">${inr(s.invoiced)}</td><td class="n">${inr(s.received)}</td><td class="n">${inr(s.recv)}</td><td class="n">${s.days}</td><td class="n">${inr(s.payable)}</td><td class="n">${inr(s.vpaid)}</td><td class="n">${inr(s.vdue)}</td><td class="n">${inr(s.margin)}</td></tr></table></div>
- ${invs.map(i=>{const pay=invPayable(i);return `<div class="hint"><b>${esc(i.number)}</b>: ${i.qty} days × ${inr(i.rate)} = <b>${inr0(i.amount)}</b> from customer · vendor cost <b>${inr0(pay)}</b> · net margin <b>${inr0(i.amount-pay)}</b></div>`}).join('')}
+ ${invs.map(i=>{const pay=invPayable(i);return `<div class="hint"><b>${esc(i.number)}</b>: ${invLines(i)?invLines(i).map(l=>`${l.qty} ${esc(l.uom)} ${esc(l.name)}`).join(' + '):i.qty+' days × '+inr(i.rate)} = <b>${inr0(i.amount)}</b> from customer · vendor cost <b>${inr0(pay)}</b> · net margin <b>${inr0(i.amount-pay)}</b></div>`}).join('')}
  <h3>Vendor cost by staff</h3><div class="tw"><table class="sm"><tr><th>Staff</th><th class="n">Days</th><th class="n">Cost</th></tr>${Object.entries(byA).map(([k,x])=>{const a=k?asg(k):null;return `<tr><td>${a?esc(asgLabel(a)):'Customer level (no staff)'}</td><td class="n">${x.n}</td><td class="n">${inr(x.cost)}</td></tr>`}).join('')||'<tr><td colspan="3" class="m">No days marked.</td></tr>'}</table></div>
  <div class="bar" style="margin-top:12px"><button class="b" data-act="payIn" data-id="${id}">+ Customer payment</button><button class="b" data-act="payOut" data-id="${id}">+ Vendor payment</button><button class="b" data-act="openCust" data-id="${id}">Open customer</button></div>`,{wide:1})}
 
@@ -999,6 +1277,11 @@ function rSettings(){
  <h3>Logo and payment QR</h3><div class="cards"><div class="card"><b>Logo</b> <span class="m">(top-left of invoice)</span><div style="margin:8px 0">${db.assets.logo?`<img src="${db.assets.logo}" style="height:60px">`:'<span class="m">Not set</span>'}</div><div class="row"><button class="b s" data-act="upLogo">Upload logo</button>${db.assets.logo?'<button class="b s d" data-act="rmLogo">Remove</button>':''}</div></div>
  <div class="card"><b>Payment QR</b> <span class="m">(beside bank details)</span><div style="margin:8px 0">${db.assets.qr?`<img src="${db.assets.qr}" style="width:147px;image-rendering:pixelated">`:'<span class="m">Not set</span>'}</div><div class="row"><button class="b s" data-act="upQr">Upload QR</button>${db.assets.qr?'<button class="b s d" data-act="rmQr">Remove</button>':''}</div></div></div>
  <p class="m">Images are stored and printed exactly as uploaded – no resizing, cropping or recolouring. Use the highest-resolution QR you have; a larger original scans more reliably when printed.</p>
+ <h3>Services and units</h3><div class="card"><p class="m" style="margin-top:0">Your own services (added from an order with <i>Save to my service list</i>) appear in every order's service list, with their unit and prices. The built-in services use the rate card above.</p>
+ ${(db.settings.catalog||[]).length?`<table class="sm"><tr><th>Service</th><th>Unit</th><th class="n">Price</th><th class="n">Vendor price</th><th></th></tr>${db.settings.catalog.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${esc(x.uom)}</td><td class="n">${x.rate===''?'–':inr(x.rate)}</td><td class="n">${x.vrate===''||x.vrate==null?'–':inr(x.vrate)}</td><td class="n"><button class="b s d" data-act="catDel" data-i="${i}">✕</button></td></tr>`).join('')}</table>`:'<p class="m">No own services yet.</p>'}
+ <form id="catf" class="g" style="margin-top:10px">${F.t('New service','name','',{req:1,ph:'e.g. Care Buddy'})}<label class="f"><span>Unit</span><select name="uom">${allUoms().map(u=>`<option>${esc(u)}</option>`).join('')}</select></label>${F.t('Price (₹)','rate','',{inp:1})}${F.t('Vendor price (₹)','vrate','',{inp:1})}<div class="act wide"><button class="b s">Add service</button></div></form>
+ <h4>Units of measure</h4><div>${UOMS.map(u=>`<span class="tag">${esc(u)}</span>`).join('')}${(db.settings.uoms||[]).map(u=>`<span class="tag w">${esc(u)} <a href="#" data-act="uomDel" data-u="${esc(u)}" title="Remove">✕</a></span>`).join('')}</div>
+ <form id="uomf" class="bar" style="margin-top:8px"><input name="u" placeholder="New unit, e.g. Week" required style="max-width:220px"><button class="b s">Add unit</button></form></div>
  <h3>Data</h3><div class="bar"><button class="b" data-act="backup">⬇ Download backup (JSON)</button>${store.mode==='local'?'<button class="b" data-act="restore">⬆ Restore backup</button>':''}<button class="b d" data-act="signout">Disconnect this device</button></div>
  <p class="m">Mode: ${store.mode==='local'?'data stored only in this browser':'synced to your Google Sheet'}. Vendor phone numbers and customer details are never stored in the website code itself.</p>`;
  $('#sf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
@@ -1006,6 +1289,9 @@ function rSettings(){
    bank:{name:f.b_name,bank:f.b_bank,branch:f.b_branch,account:f.b_account,ifsc:f.b_ifsc,swift:f.b_swift},rates:{}};
   Object.keys(SVC).forEach(k=>{n.rates[k]={};['vendor','short','long'].forEach(x=>{const v=f[`r_${k}_${x}`];n.rates[k][x]=v===''?'':Number(v)})});
   db.settings=n;saveSettings();toast('Settings saved')};
+ $('#catf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);const nm=f.name.trim();if((db.settings.catalog||[]).some(x=>x.name.toLowerCase()===nm.toLowerCase())){toast('Already in the list');return}
+  db.settings.catalog=[...(db.settings.catalog||[]),{name:nm,uom:f.uom,rate:f.rate===''?'':Number(f.rate),vrate:f.vrate===''?'':Number(f.vrate)}];saveSettings();render();toast('Service added')};
+ $('#uomf').onsubmit=e=>{e.preventDefault();const u=e.target.u.value.trim();if(u&&!allUoms().includes(u)){db.settings.uoms=[...(db.settings.uoms||[]),u];saveSettings()}render()};
  const lm=$('#lkmin');if(lm)lm.onchange=()=>{const c=lockCfg();c.mins=+lm.value;localStorage.setItem('ssc_lock',JSON.stringify(c));toast('Saved')}}
 
 /* ============ actions ============ */
@@ -1020,9 +1306,17 @@ const A={
  lockReset:()=>{if(confirm('Disconnect this device? You will need the Apps Script URL and passcode to connect again. Data in the Google Sheet is not touched.')){localStorage.removeItem('ssc_lock');localStorage.removeItem('ssc_cfg');location.reload()}},
  addVendor:()=>vendorForm(),editVendor:d=>vendorForm(d.id),
  addLead:()=>leadForm(),editLead:d=>leadForm(d.id),
- onboard:d=>onboardForm(d.id),editCust:d=>onboardForm(null,d.id),
+ onboard:d=>onboardLead(d.id),editCust:d=>onboardForm(null,d.id),openLead:d=>openLead(d.id),
+ addSource:()=>sourceForm(),editSource:d=>sourceForm(d.id),openSource:d=>openSource(d.id),
+ newOrder:d=>orderForm(d.id||null),editOrder:d=>orderForm(null,d.id),viewOrder:d=>viewOrder(d.id),
+ ordClose:d=>{const o=ord(d.id);if(d.v==='Yes'&&!confirm('Close this order? It moves to Closed once all its invoices are paid.'))return;save('orders',{...o,closed:d.v,end_date:d.v==='Yes'?(o.end_date&&o.end_date<=today()?o.end_date:today()):o.end_date});render();viewOrder(o.id)},
+ ctab:d=>openCust(d.id,d.k),custDetails:d=>custDetails(d.id),
+ pinEdit:d=>{const c=cust(d.id);const t=prompt('Important note (shown at the top of this customer). Leave empty to remove.',c.pinned_note||'');if(t===null)return;save('customers',{...c,pinned_note:t.trim()});openCust(c.id)},
+ payOutV:d=>paymentForm('OUT',null,d.id,d.v),
+ catDel:d=>{const c=[...(db.settings.catalog||[])];c.splice(+d.i,1);db.settings.catalog=c;saveSettings();render()},
+ uomDel:d=>{db.settings.uoms=(db.settings.uoms||[]).filter(u=>u!==d.u);saveSettings();render()},
  openCust:d=>openCust(d.id),
- newInv:d=>invoiceForm(d.id),editInv:d=>invoiceForm(null,d.id),viewInv:d=>viewInvoice(d.id),
+ newInv:d=>invoiceForm(d.id||null,null,d.o||null),editInv:d=>invoiceForm(null,d.id),viewInv:d=>viewInvoice(d.id),
  pdf:d=>downloadPdf(d.id),sharePdf:d=>sharePdf(d.id),sendInv:d=>sendInvoice(d.id),
  sendIntake:d=>sendIntake(d.id),capIntake:d=>captureIntake(d.id||null),capIntakeC:d=>captureIntake(null,d.id),
  payIn:d=>d.inv?paymentForm('IN',null,d.id):paymentForm('IN',d.id),payOut:d=>paymentForm('OUT',d.id),
