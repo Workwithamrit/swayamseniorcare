@@ -17,10 +17,10 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 4;
+var API_VERSION = 5;
 
 var SCHEMA = {
-  vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
+  vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
   leads: ['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender'],
   customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender'],
   deliveries: ['id','customer_id','date','shifts','assignment_id'],
@@ -34,6 +34,7 @@ var SCHEMA = {
   orders: ['id','number','customer_id','date','start_date','end_date','closed','notes'],
   order_lines: ['id','order_id','name','service','uom','qty','rate','vendor_id','vrate','notes'],
   care_logs: ['id','customer_id','assignment_id','staff_id','kind','chart','created','edited','temp','temp_unit','pulse','rr','bp','spo2','o2','cbg','insulin','iv','po','drain','urine','notes','task','bowel','mood','appetite','sleep','mobility','signed'],
+  vendor_offerings: ['id','vendor_id','service','name','uom','price','notes'],
   settings: ['id','json']
 };
 

@@ -146,6 +146,7 @@ body.carer #app.in{margin-left:0}body.carer .topbar,body.carer #bnav,body.carer 
 .cpt{width:100%;border-collapse:collapse}.cpt th{background:#eff6ff;border:1px solid #94a3b8;padding:5px 4px;font-size:11px;text-align:left}.cpt td{border:1px solid #cbd5e1;padding:4px;font-size:11.5px;vertical-align:top}.cpt .nt{min-width:180px}.cpt td:first-child{white-space:nowrap}.cpt .ts{font-size:10px;color:#475569;white-space:nowrap}
 .cpf{margin-top:10px;font-size:10px;color:#64748b}
 .pdfhost .grid{grid-template-columns:repeat(5,1fr)!important}.pdfhost .dash.d2{grid-template-columns:1fr 1fr!important;margin-bottom:8px}.pdfhost .panel,.pdfhost .kpi{padding:8px 10px;box-shadow:none}.pdfhost .banner{margin:6px 0;padding:8px 12px}.pdfhost h4{margin:0 0 4px}
+.otags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.otags .tag{margin:0}.tag .x{border:0;background:none;cursor:pointer;padding:0 0 0 4px;color:inherit;font-size:11px}
 .olt input,.olt select{min-width:70px}.olt td{vertical-align:top}.olt td:first-child{min-width:170px}.olt td:nth-child(2) select{min-width:110px}
 .x{border:0;background:#f3f4f6;width:34px;height:34px;border-radius:10px;font-size:16px;cursor:pointer}
 form .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -252,7 +253,8 @@ const DAYU=new Set(['Day','12 hr shift','24 hr shift']);
 const SVC_UOM={PHYSIO:'Session',THERAPY:'Session',EQUIP:'Month',DIAG:'Item'};
 const CUST_ST=['Evaluation','Active','Closed'];
 const SCHEMA={
- vendors:['id','desk','name','company','category','services','city','area','phone','kyc','active','notes',...Object.keys(SVC).map(k=>'r_'+k)],
+ vendors:['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas',...Object.keys(SVC).map(k=>'r_'+k)],
+ vendor_offerings:['id','vendor_id','service','name','uom','price','notes'],
  leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender'],
  customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender'],
  deliveries:['id','customer_id','date','shifts','assignment_id'],
@@ -267,8 +269,8 @@ const SCHEMA={
  order_lines:['id','order_id','name','service','uom','qty','rate','vendor_id','vrate','notes'],
  care_logs:['id','customer_id','assignment_id','staff_id','kind','chart','created','edited','temp','temp_unit','pulse','rr','bp','spo2','o2','cbg','insulin','iv','po','drain','urine','notes','task','bowel','mood','appetite','sleep','mobility','signed'],
 };
-const NUMF={vendors:Object.keys(SVC).map(k=>'r_'+k),customers:['eval_days','first_days','rate_customer','rate_vendor'],deliveries:['shifts'],invoices:['qty','rate','amount'],order_lines:['qty','rate','vrate'],payments:['amount'],staff:['exp_years'],assignments:['rate_vendor'],feedback:['r1','r2','r3','r4','r5','overall']};
-const BLANK_OK=new Set(['vrate','rate_customer','rate_vendor','exp_years','r1','r2','r3','r4','r5','overall',...Object.keys(SVC).map(k=>'r_'+k)]);
+const NUMF={vendors:Object.keys(SVC).map(k=>'r_'+k),customers:['eval_days','first_days','rate_customer','rate_vendor'],deliveries:['shifts'],invoices:['qty','rate','amount'],order_lines:['qty','rate','vrate'],vendor_offerings:['price'],payments:['amount'],staff:['exp_years'],assignments:['rate_vendor'],feedback:['r1','r2','r3','r4','r5','overall']};
+const BLANK_OK=new Set(['vrate','price','rate_customer','rate_vendor','exp_years','r1','r2','r3','r4','r5','overall',...Object.keys(SVC).map(k=>'r_'+k)]);
 const STYPE={GDA:'GDA (Attendant)',GNM:'GNM Nurse',SEMI:'Semi Nurse',BASIC:'Basic Nurse',ICU:'ICU Nurse',PHYSIO:'Physiotherapist',THERAPIST:'Therapist',OTHER:'Other'};
 const SHIFTS=['24 hr','12 hr day','12 hr night'];
 const SRC=[['Customer','Customer feedback (about staff / vendor)'],['Vendor','Vendor feedback (about customer)'],['Internal','Internal review (about staff)']];
@@ -287,11 +289,11 @@ Object.assign(DEFAULT_SETTINGS,{waMsg:'Hello {name}, this is Swayam Senior Care.
 
 /* ============ data layer (local device or Google Sheet via Apps Script) ============ */
 const store={mode:'',url:'',token:''};
-let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
+let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],vendor_offerings:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
 let queue=Promise.resolve();
 const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.textContent=t;e.style.background=c||''}})};
 let failed=[],scriptOld=false;
-function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML='<b>Update the Google script.</b> Care charts, carer links, orders, sources and new lead / customer details will not be saved until you paste the new Code.gs and deploy a New version. See README > Updating the backend.';b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
+function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML='<b>Update the Google script.</b> Vendor offerings, care charts, carer links, orders, sources and new lead / customer details will not be saved until you paste the new Code.gs and deploy a New version. See README > Updating the backend.';b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
 function normalise(t,r){(NUMF[t]||[]).forEach(f=>{r[f]=(r[f]===''||r[f]==null)?(BLANK_OK.has(f)?'':0):Number(r[f])});SCHEMA[t].forEach(f=>{if(r[f]==null)r[f]=''; if(typeof r[f]!=='number')r[f]=String(r[f])});return r}
 const mergeDeep=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))a[k]=mergeDeep(a[k]||{},b[k]);else a[k]=b[k]}return a};
 async function remote(action,payload={}){
@@ -307,7 +309,7 @@ async function retrySync(){const list=failed;failed=[];showFail();setSync('Savin
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
  if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}postLoad();setSync('This device only');return}
- setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=4);
+ setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=5);
  Object.keys(SCHEMA).forEach(t=>db[t]=(j.data[t]||[]).filter(r=>r.id).map(r=>normalise(t,r)));
  const s=(j.data.settings||[]).find(r=>r.id==='main');db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),s&&s.json?JSON.parse(s.json):{});
  const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
@@ -315,7 +317,11 @@ async function loadAll(){
  postLoad();setSync('Synced ✓')}
 // old stage name; and once: each existing customer becomes one order with one service line, its invoices linked to it
 function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});
- if(db.settings.ordersMigrated||(store.mode==='sheet'&&scriptOld))return;
+ if(store.mode==='sheet'&&scriptOld)return;
+ // once: each vendor's old per-service rate becomes an offering row
+ if(!db.settings.offersMigrated){db.vendors.forEach(v=>Object.keys(SVC).forEach(k=>{const r=v['r_'+k];if(r===''||r==null||db.vendor_offerings.some(o=>o.vendor_id===v.id&&o.service===k))return;
+  save('vendor_offerings',{id:uid(),vendor_id:v.id,service:k,name:SVC[k],uom:CARE.includes(k)?'24 hr shift':(SVC_UOM[k]||'Day'),price:r,notes:''})}));db.settings.offersMigrated=true;saveSettings()}
+ if(db.settings.ordersMigrated)return;
  const t0=nextOrderNo();let n=parseInt(t0.replace(/\D/g,''),10);
  [...db.customers].sort((a,b)=>(a.eval_start||'')<(b.eval_start||'')?-1:1).forEach(c=>{if(db.orders.some(o=>o.customer_id===c.id))return;
   const o={id:uid(),number:'ORD-'+String(n++).padStart(4,'0'),customer_id:c.id,date:c.eval_start||today(),start_date:c.start_date||c.eval_start||today(),end_date:c.end_date||'',closed:c.status==='Closed'?'Yes':'',notes:''};
@@ -344,7 +350,11 @@ const inv=id=>db.invoices.find(i=>i.id===id);
 const staff=id=>db.staff.find(s=>s.id===id);
 const asg=id=>db.assignments.find(a=>a.id===id);
 const unitOf=svc=>CARE.includes(svc)?'days':'units';
-const vendorRate=(v,svc)=>{const x=v&&v['r_'+svc];return (x===''||x==null)?(db.settings.rates[svc]?.vendor??''):x};
+// vendor price: that vendor's offering for the service (same unit first), then the old rate column, then the default rate card
+const offersOf=vid=>db.vendor_offerings.filter(o=>o.vendor_id===vid);
+const vendorRate=(v,svc,uom,name)=>{if(v){const os=offersOf(v.id).filter(o=>svc?o.service===svc:name&&String(o.name).toLowerCase()===String(name).toLowerCase()),o=os.find(x=>x.uom===uom)||os[0];if(o&&o.price!=='')return o.price}
+ if(!svc)return '';const x=v&&v['r_'+svc];return (x===''||x==null)?(db.settings.rates[svc]?.vendor??''):x};
+const areasOf=v=>String(v.areas||'').split(',').map(x=>x.trim()).filter(Boolean);
 const custRate=(svc,stay)=>db.settings.rates[svc]?.[stay]??'';
 const dlv=(cid,from,to)=>db.deliveries.filter(d=>d.customer_id===cid&&(!from||d.date>=from)&&(!to||d.date<=to));
 const dRate=d=>{const a=d.assignment_id&&asg(d.assignment_id);if(a&&a.rate_vendor!=='')return Number(a.rate_vendor)||0;const c=cust(d.customer_id);return c?(Number(c.rate_vendor)||0):0};
@@ -418,7 +428,7 @@ const closeModal=()=>{$('#modal').classList.remove('on');$('#modal').innerHTML='
 const confirmDo=(msg,fn)=>{if(confirm(msg))fn()};
 
 /* ============ app shell ============ */
-let tab='home',filters={vq:'',vcat:'',vact:'Active',lst:'All',cst:'All',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All',ost:'Open',lsrc:'',srq:'',srch:''},period='month';
+let tab='home',filters={vq:'',vcat:'',vsvc:'',varea:'',vact:'Active',lst:'All',cst:'All',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All',ost:'Open',lsrc:'',srq:'',srch:''},period='month';
 const IC={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',leads:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c1.8.8 3 2.6 3.5 5.4"/>',
  sources:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
  orders:'<path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 11h6M9 15h6"/>',
@@ -578,7 +588,7 @@ function svcDefaults(l,v,c){l._pick=v;
  l.service=v;l.name=SVC[v]||v;l.uom=CARE.includes(v)?(c.shift==='12'?'12 hr shift':'24 hr shift'):(SVC_UOM[v]||'Item');
  l.rate=(c.service===v&&c.rate_customer!=='')?c.rate_customer:custRate(v,'long');
  if(!l.vendor_id&&c.service===v)l.vendor_id=c.vendor_id||'';
- const vr=(c.service===v&&l.vendor_id===c.vendor_id&&c.rate_vendor!=='')?c.rate_vendor:vendorRate(vend(l.vendor_id),v);l.vrate=vr??''}
+ const vr=(c.service===v&&l.vendor_id===c.vendor_id&&c.rate_vendor!=='')?c.rate_vendor:vendorRate(vend(l.vendor_id),v,l.uom);l.vrate=vr??''}
 function pickOf(l){if(l.service)return l.service;const i=(db.settings.catalog||[]).findIndex(x=>x.name.toLowerCase()===String(l.name).toLowerCase());return i>=0?'cat:'+i:'other'}
 function orderForm(cid,oid){
  const E=oid?ord(oid):null;
@@ -612,9 +622,9 @@ function orderForm(cid,oid){
   tb.addEventListener('input',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(!tr||!t.dataset.f||t.tagName==='SELECT')return;const l=L[+tr.dataset.i];
    l[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;tr.querySelector('[data-amt]').innerHTML=`<b>${inr0(lineAmt(l))}</b>`;tot()});
   tb.addEventListener('change',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(!tr||t.tagName!=='SELECT')return;const l=L[+tr.dataset.i],f=t.dataset.f;
-   if(f==='_pick'){const keepV=l.vendor_id;svcDefaults(l,t.value,C());if(keepV&&l.service){l.vendor_id=keepV;const r=vendorRate(vend(keepV),l.service);if(r!==''&&r!=null)l.vrate=r}draw();return}
+   if(f==='_pick'){const keepV=l.vendor_id;svcDefaults(l,t.value,C());if(keepV&&(l.service||l.name)){l.vendor_id=keepV;const r=vendorRate(vend(keepV),l.service,l.uom,l.name);if(r!==''&&r!=null)l.vrate=r}draw();return}
    if(f==='uom'){if(t.value==='__new'){const u=(prompt('New unit of measure (e.g. Week, Night, Km)')||'').trim();if(u){if(!allUoms().includes(u)){db.settings.uoms=[...(db.settings.uoms||[]),u];saveSettings()}l.uom=u}draw();return}l.uom=t.value;return}
-   if(f==='vendor_id'){l.vendor_id=t.value;if(l.service){const r=vendorRate(vend(t.value),l.service);if(r!==''&&r!=null)l.vrate=r}draw()}});
+   if(f==='vendor_id'){l.vendor_id=t.value;{const r=vendorRate(vend(t.value),l.service,l.uom,l.name);if(r!==''&&r!=null)l.vrate=r}draw()}});
   tb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){L.splice(+b.dataset.rm,1);draw()}});
   $('#oadd').onclick=()=>{L.push(newLine());draw()};
   draw();
@@ -670,38 +680,83 @@ function rContacts(){
 
 
 /* ============ VENDORS ============ */
+const offerLbl=o=>`${o.name||SVC[o.service]||o.service}${o.price!==''?` ${inr0(o.price)}`:''}${o.uom?` / ${o.uom}`:''}`;
+const allAreas=()=>[...new Set(db.vendors.flatMap(areasOf))].sort((a,b)=>a.localeCompare(b));
+const offerSvcs=()=>[...new Set(db.vendor_offerings.map(o=>o.name||SVC[o.service]||o.service).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
 function rVendors(){
- const q=filters.vq.toLowerCase();
- const list=db.vendors.filter(v=>(!q||[v.name,v.company,v.area,v.services,v.phone].join(' ').toLowerCase().includes(q))&&(!filters.vcat||v.category===filters.vcat)&&(filters.vact==='All'||(filters.vact==='Active')===(v.active!=='No')));
+ const q=filters.vq.toLowerCase(),fs=filters.vsvc,fa=filters.varea;
+ const list=db.vendors.filter(v=>{const os=offersOf(v.id);
+  return (!q||[v.name,v.company,v.area,v.areas,v.services,v.phone,...os.map(o=>o.name)].join(' ').toLowerCase().includes(q))&&(!filters.vcat||v.category===filters.vcat)&&(filters.vact==='All'||(filters.vact==='Active')===(v.active!=='No'))
+   &&(!fs||os.some(o=>(o.name||SVC[o.service])===fs))&&(!fa||areasOf(v).includes(fa))});
  $('#view').innerHTML=`<h2>Vendor pool <span class="m">(${list.length} of ${db.vendors.length})</span></h2>
- <div class="bar"><input id="vq" placeholder="Search name, company, area…" value="${esc(filters.vq)}">
+ <div class="bar"><input id="vq" placeholder="Search name, company, area, service…" value="${esc(filters.vq)}">
+ <select id="vsvc"><option value="">All services</option>${offerSvcs().map(c=>`<option ${fs===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+ <select id="varea"><option value="">All areas</option>${allAreas().map(c=>`<option ${fa===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
  <select id="vcat"><option value="">All categories</option>${VCATS.map(c=>`<option ${filters.vcat===c?'selected':''}>${c}</option>`).join('')}</select>
  <select id="vact">${['Active','Inactive','All'].map(c=>`<option ${filters.vact===c?'selected':''}>${c}</option>`).join('')}</select>
  <span class="sp"></span><button class="b p" data-act="addVendor">+ Add vendor</button></div>
- <div class="cards">${list.map(v=>{const staffN=db.staff.filter(x=>x.vendor_id===v.id).length,vr=ratingOf(f=>f.vendor_id===v.id&&f.source!=='Vendor');const rs=Object.keys(SVC).filter(k=>v['r_'+k]!=='').map(k=>`${SVC[k].split(' ')[0]} ${inr0(v['r_'+k])}`);
- return `<div class="card"><h4>${esc(v.company||v.name)}</h4><div class="m">${esc(v.name)} · ${esc(v.area)}, ${esc(v.city)}</div>
- <div style="margin-top:6px"><span class="tag">${esc(v.category)}</span><span class="tag">${esc(v.services)}</span><span class="tag ${v.kyc==='Done'?'g':'w'}">KYC ${esc(v.kyc)}</span>${v.active==='No'?'<span class="tag r">Inactive</span>':''}</div>
- ${rs.length?`<div class="m">Rates/day: ${esc(rs.join(' · '))}</div>`:'<div class="m">Rates: not captured yet</div>'}
+ <div class="cards">${list.map(v=>{const staffN=db.staff.filter(x=>x.vendor_id===v.id).length,vr=ratingOf(f=>f.vendor_id===v.id&&f.source!=='Vendor'),os=offersOf(v.id),ar=areasOf(v);
+ return `<div class="card"><h4>${esc(v.company||v.name)}</h4><div class="m">${esc(v.name)}${v.area||v.city?' · '+esc([v.area,v.city].filter(Boolean).join(', ')):''}</div>
+ <div style="margin-top:6px"><span class="tag">${esc(v.category)}</span><span class="tag ${v.kyc==='Done'?'g':'w'}">KYC ${esc(v.kyc)}</span>${v.active==='No'?'<span class="tag r">Inactive</span>':''}</div>
+ <div class="m" style="margin-top:6px">Offers</div>${os.length?`<div class="otags">${os.map(o=>`<span class="tag vd">${esc(offerLbl(o))}</span>`).join('')}</div>`:'<div class="m">No offerings yet – Edit to add</div>'}
+ ${ar.length?`<div class="m" style="margin-top:4px">Areas</div><div class="otags">${ar.map(a=>`<span class="tag">📍 ${esc(a)}</span>`).join('')}</div>`:''}
  ${v.notes?`<div class="m">📝 ${esc(v.notes)}</div>`:''}
  <div class="m">${staffN} staff${vr?` · ${vr} feedback`:''}</div>
  <div class="m">📞 ${esc(v.phone)}</div><div class="row">${callWa(v.phone,v.name)}<button class="b s" data-act="vendorStaff" data-id="${v.id}">Staff (${staffN})</button><button class="b s" data-act="editVendor" data-id="${v.id}">Edit</button></div></div>`}).join('')||'<p class="m">No vendors match.</p>'}</div>`;
  $('#vq').oninput=e=>{filters.vq=e.target.value;const p=e.target.selectionStart;rVendors();const n=$('#vq');n.focus();n.setSelectionRange(p,p)};
+ $('#vsvc').onchange=e=>{filters.vsvc=e.target.value;rVendors()};$('#varea').onchange=e=>{filters.varea=e.target.value;rVendors()};
  $('#vcat').onchange=e=>{filters.vcat=e.target.value;rVendors()};$('#vact').onchange=e=>{filters.vact=e.target.value;rVendors()}}
+// vendor onboarding: basic details, areas served as tags, then offerings added one row at a time
 function vendorForm(id){
- const v=id?vend(id):{id:uid(),desk:'Home Care',name:'',company:'',category:'Home Care',services:'GDA / Nursing',city:'Bengaluru',area:'',phone:'',kyc:'Pending',active:'Yes',notes:''};
- Object.keys(SVC).forEach(k=>{if(v['r_'+k]==null)v['r_'+k]=''});
+ const v=id?vend(id):{id:uid(),desk:'Home Care',name:'',company:'',category:'Home Care',services:'',city:'Bengaluru',area:'',areas:'',phone:'',kyc:'Pending',active:'Yes',notes:''};
+ let O=offersOf(v.id).map(o=>({...o})),A=areasOf(v);const gone=new Set();
+ const svcList=[...Object.keys(SVC).map(k=>[k,SVC[k]]),...(db.settings.catalog||[]).map(x=>['cat:'+x.name,x.name])];
  modal(id?'Edit vendor':'Add vendor',`<form id="vf"><div class="g">
  ${F.t('Contact person','name',v.name,{req:1})}${F.t('Company / business name','company',v.company)}
- ${F.s('Category','category',v.category,VCATS)}${F.t('Services offered','services',v.services,{ph:'e.g. GDA / Nursing, Equipment'})}
- ${F.t('Phone','phone',v.phone,{req:1,type:'tel'})}${F.t('Desk','desk',v.desk)}
- ${F.t('Area / address','area',v.area)}${F.t('City','city',v.city)}
+ ${F.t('Phone','phone',v.phone,{req:1,type:'tel'})}${F.s('Category','category',v.category,VCATS)}
+ ${F.t('Office address','area',v.area)}${F.t('City','city',v.city)}
+ <label class="f wide"><span>Areas served <span class="m">– type an area and press Enter or Add</span></span><div class="row"><input id="v_ar" list="v_arl" placeholder="e.g. Koramangala" style="flex:1"><button type="button" class="b s" id="v_arb">Add</button></div><datalist id="v_arl">${allAreas().map(a=>`<option value="${esc(a)}">`).join('')}</datalist><div class="otags" id="v_ars"></div></label>
  ${F.s('KYC','kyc',v.kyc,['Done','Pending'])}${F.s('Status','active',v.active,['Yes','No'].map(x=>[x,x==='Yes'?'Active':'Inactive']))}
- </div><h3>Vendor rate per day / shift (₹) <span class="m">– leave blank if not agreed yet</span></h3><div class="g">
- ${Object.keys(SVC).map(k=>F.t(SVC[k],'r_'+k,v['r_'+k],{inp:1})).join('')}</div>
+ </div><h3>Offerings <span class="m">– one row per service, with the vendor's price to you</span></h3>
+ <div class="tw"><table class="sm olt" id="vot"><thead><tr><th>Service</th><th>Unit</th><th>Vendor price (₹)</th><th>Note</th><th></th></tr></thead><tbody></tbody></table></div>
+ <div id="vo_new" class="g" style="margin-top:8px">
+  <label class="f"><span>Service</span><select id="vo_s"><option value="">– pick –</option>${svcList.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join('')}<option value="other">Other (type below)</option></select></label>
+  <label class="f" id="vo_nl" style="display:none"><span>Service name</span><input id="vo_n" placeholder="e.g. Care Buddy"></label>
+  <label class="f"><span>Unit</span><select id="vo_u">${allUoms().map(u=>`<option>${esc(u)}</option>`).join('')}</select></label>
+  <label class="f"><span>Vendor price (₹)</span><input id="vo_p" inputmode="decimal"></label>
+  <label class="f"><span>Note</span><input id="vo_t" placeholder="optional"></label>
+  <div class="f" style="align-self:end"><button type="button" class="b" id="vo_add">+ Add offering</button></div></div>
  <div class="g">${F.a('Notes','notes',v.notes)}</div>
  <div class="act">${id?'<button type="button" class="b d" id="vdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
- {mount:()=>{ $('#vf').onsubmit=e=>{e.preventDefault();save('vendors',{...v,...fdata(e.target),id:v.id});closeModal();render();toast('Vendor saved')};
-  const d=$('#vdel');if(d)d.onclick=()=>confirmDo('Delete this vendor?',()=>{remove('vendors',v.id);closeModal();render()})}})}
+ {wide:1,mount:()=>{
+  const g=x=>$('#'+x),tb=$('#vot tbody');
+  const drawA=()=>{g('v_ars').innerHTML=A.map((a,i)=>`<span class="tag">📍 ${esc(a)} <button type="button" class="x" data-ar="${i}" title="Remove">✕</button></span>`).join('')||'<span class="m">No areas yet</span>'};
+  const addA=()=>{const x=g('v_ar').value.split(',').map(t=>t.trim()).filter(Boolean);x.forEach(t=>{if(!A.some(a=>a.toLowerCase()===t.toLowerCase()))A.push(t)});g('v_ar').value='';drawA()};
+  g('v_ar').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addA()}};g('v_arb').onclick=addA;
+  g('v_ars').onclick=e=>{const b=e.target.closest('[data-ar]');if(b){A.splice(+b.dataset.ar,1);drawA()}};
+  const row=(o,i)=>`<tr data-i="${i}"><td><b>${esc(o.name||SVC[o.service]||o.service)}</b></td><td><select data-f="uom">${[...new Set([...allUoms(),o.uom])].map(u=>`<option ${u===o.uom?'selected':''}>${esc(u)}</option>`).join('')}</select></td><td><input data-f="price" value="${esc(o.price)}" inputmode="decimal"></td><td><input data-f="notes" value="${esc(o.notes||'')}"></td><td class="n"><button type="button" class="b s d" data-rm="${i}">✕</button></td></tr>`;
+  const drawO=()=>{tb.innerHTML=O.map(row).join('')||'<tr><td colspan="5" class="m">No offerings yet – add one below.</td></tr>';labelTables($('#vf'))};
+  tb.addEventListener('input',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(tr&&t.dataset.f)O[+tr.dataset.i][t.dataset.f]=t.value});
+  tb.addEventListener('change',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(tr&&t.dataset.f)O[+tr.dataset.i][t.dataset.f]=t.value});
+  tb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){const o=O.splice(+b.dataset.rm,1)[0];if(o&&db.vendor_offerings.some(x=>x.id===o.id))gone.add(o.id);drawO()}});
+  g('vo_s').onchange=()=>{const k=g('vo_s').value;g('vo_nl').style.display=k==='other'?'':'none';
+   if(SVC[k]){g('vo_u').value=CARE.includes(k)?'24 hr shift':(SVC_UOM[k]||'Day');const r=db.settings.rates[k]?.vendor;if(r!=null&&g('vo_p').value==='')g('vo_p').value=r}
+   else if(k.startsWith('cat:')){const x=(db.settings.catalog||[]).find(c=>c.name===k.slice(4))||{};if(x.uom)g('vo_u').value=x.uom;if(x.vrate!==''&&x.vrate!=null&&g('vo_p').value==='')g('vo_p').value=x.vrate}};
+  g('vo_add').onclick=()=>{const k=g('vo_s').value;if(!k){toast('Pick a service');return}
+   const svc=SVC[k]?k:'',name=k==='other'?g('vo_n').value.trim():SVC[k]?SVC[k]:k.slice(4);if(!name){toast('Type the service name');return}
+   const p=g('vo_p').value.trim();if(p!==''&&isNaN(Number(p))){toast('Price must be a number');return}
+   if(O.some(o=>String(o.name).toLowerCase()===name.toLowerCase()&&o.uom===g('vo_u').value)){toast('This service and unit is already listed – edit its row');return}
+   O.push({id:uid(),vendor_id:v.id,service:svc,name,uom:g('vo_u').value,price:p,notes:g('vo_t').value.trim()});
+   if(k==='other'&&!(db.settings.catalog||[]).some(c=>c.name.toLowerCase()===name.toLowerCase())){db.settings.catalog=[...(db.settings.catalog||[]),{name,uom:g('vo_u').value,rate:'',vrate:p===''?'':Number(p)}];saveSettings()}
+   ['vo_s','vo_n','vo_p','vo_t'].forEach(x=>g(x).value='');g('vo_nl').style.display='none';drawO()};
+  drawA();drawO();
+  $('#vf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(g('v_ar').value.trim())addA();
+   const bad=O.find(o=>o.price!==''&&isNaN(Number(o.price)));if(bad){toast(`Price for ${bad.name} must be a number`);return}
+   const services=[...new Set(O.map(o=>o.name))].join(', ')||v.services||'';
+   save('vendors',{...v,...f,id:v.id,areas:A.join(', '),services});
+   gone.forEach(x=>remove('vendor_offerings',x));O.forEach(o=>save('vendor_offerings',{...o,vendor_id:v.id,price:o.price===''?'':Number(o.price)}));
+   closeModal();render();toast('Vendor saved')};
+  const d=$('#vdel');if(d)d.onclick=()=>confirmDo('Delete this vendor and its offerings?',()=>{offersOf(v.id).forEach(o=>remove('vendor_offerings',o.id));remove('vendors',v.id);closeModal();render()})}})}
 
 /* ============ LEADS ============ */
 const leadTag=s=>s==='Onboarded'?'g':s==='Lost'?'r':'w';
@@ -808,7 +863,7 @@ function openSource(id){const s=src(id);if(!s)return;const x=srcStats(id),ls=db.
 
 /* ============ ONBOARDING ============ */
 function vendorOptions(svc,sel){
- const cat=SVC_CAT[svc];const match=db.vendors.filter(v=>v.active!=='No'&&(v.category===cat||v.category==='Multi-service'||v.services.toLowerCase().includes((SVC[svc]||'').split(' ')[0].toLowerCase())));
+ const cat=SVC_CAT[svc];const match=db.vendors.filter(v=>v.active!=='No'&&(offersOf(v.id).some(o=>o.service===svc)||v.category===cat||v.category==='Multi-service'||v.services.toLowerCase().includes((SVC[svc]||'').split(' ')[0].toLowerCase())));
  const rest=db.vendors.filter(v=>v.active!=='No'&&!match.includes(v));
  const o=v=>`<option value="${v.id}" ${v.id===sel?'selected':''}>${esc(v.company||v.name)} – ${esc(v.area)}${v.kyc!=='Done'?' (KYC pending)':''}</option>`;
  return `<optgroup label="Suggested for ${esc(SVC[svc]||svc)}">${match.map(o).join('')}</optgroup><optgroup label="Other vendors">${rest.map(o).join('')}</optgroup>${freeOpts(sel)}`}
