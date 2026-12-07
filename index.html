@@ -206,7 +206,7 @@ const addDays=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return iso(d)};
 const diffDays=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
 const endOfMonth=s=>{const d=parseD(s);return iso(new Date(d.getFullYear(),d.getMonth()+1,0))};
 const fmtD=s=>s?String(s).split('-').reverse().join('/'):'';
-const inr=n=>Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const inr=n=>{n=Number(n||0);return (n<0?'-':'')+'₹'+Math.abs(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const inr0=n=>{n=Number(n||0);return (n<0?'-':'')+'₹'+Math.abs(n).toLocaleString('en-IN',{maximumFractionDigits:0})};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const sum=(a,f)=>a.reduce((s,x)=>s+(Number(f(x))||0),0);
@@ -226,7 +226,7 @@ const LEAD_ST=['New','Contacted','Vendor shortlisted','Onboarded','Lost'];
 const CUST_ST=['Evaluation','Active','Closed'];
 const SCHEMA={
  vendors:['id','desk','name','company','category','services','city','area','phone','kyc','active','notes',...Object.keys(SVC).map(k=>'r_'+k)],
- leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status'],
+ leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw'],
  customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes'],
  deliveries:['id','customer_id','date','shifts','assignment_id'],
  invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes'],
@@ -248,15 +248,17 @@ const DEFAULT_SETTINGS={company:'Swayam Senior Care',address:'',contact:'',prefi
  bank:{name:'',bank:'',branch:'',account:'',ifsc:'',swift:''},
  rates:Object.fromEntries(Object.keys(SVC).map(k=>[k,{vendor:'',short:'',long:''}]))};
 DEFAULT_SETTINGS.rates.GDA={vendor:900,short:1400,long:1350};
-Object.assign(DEFAULT_SETTINGS,{waMsg:'Hello {name}, this is Swayam Senior Care. ',waBiz:true,fyStart:4});
+Object.assign(DEFAULT_SETTINGS,{waMsg:'Hello {name}, this is Swayam Senior Care. ',waBiz:true,fyStart:4,
+ invMsg:'Hi {name}, Please find the Invoice for service {start} to {end} for {total}. Please share a screenshot of payment once completed.\n\nThanks for choosing Team Swayam for Care',
+ intakeMsg:'Hello{name}, greetings from Team Swayam. To plan the right care, please reply to this message with these details:\n\n{form}\n\nThank you.'});
 
 /* ============ data layer (local device or Google Sheet via Apps Script) ============ */
 const store={mode:'',url:'',token:''};
 let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
 let queue=Promise.resolve();
 const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.textContent=t;e.style.background=c||''}})};
-let failed=[];
-function showFail(){const b=$('#sbanner');if(!failed.length){b.classList.remove('on');return}$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
+let failed=[],scriptOld=false;
+function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML='<b>Update the Google script.</b> New lead details (age, height, clinical status, email, assessment date…) will not be saved until you paste the new Code.gs and deploy a New version. See README > Updating the backend.';b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
 function normalise(t,r){(NUMF[t]||[]).forEach(f=>{r[f]=(r[f]===''||r[f]==null)?(BLANK_OK.has(f)?'':0):Number(r[f])});SCHEMA[t].forEach(f=>{if(r[f]==null)r[f]=''; if(typeof r[f]!=='number')r[f]=String(r[f])});return r}
 const mergeDeep=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))a[k]=mergeDeep(a[k]||{},b[k]);else a[k]=b[k]}return a};
 async function remote(action,payload={}){
@@ -272,7 +274,7 @@ async function retrySync(){const list=failed;failed=[];showFail();setSync('Savin
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
  if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}setSync('This device only');return}
- setSync('Loading…');const j=await remote('all');
+ setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=2);
  Object.keys(SCHEMA).forEach(t=>db[t]=(j.data[t]||[]).filter(r=>r.id).map(r=>normalise(t,r)));
  const s=(j.data.settings||[]).find(r=>r.id==='main');db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),s&&s.json?JSON.parse(s.json):{});
  const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
@@ -340,7 +342,7 @@ const closeModal=()=>{$('#modal').classList.remove('on');$('#modal').innerHTML='
 const confirmDo=(msg,fn)=>{if(confirm(msg))fn()};
 
 /* ============ app shell ============ */
-let tab='home',filters={vq:'',vcat:'',vact:'Active',lst:'Open',cst:'Open',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All'},period='month';
+let tab='home',filters={vq:'',vcat:'',vact:'Active',lst:'All',cst:'All',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All'},period='month';
 const IC={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',leads:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c1.8.8 3 2.6 3.5 5.4"/>',
  contacts:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3"/>',staff:'<circle cx="12" cy="7" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
  invoices:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',ledger:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',feedback:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -350,7 +352,7 @@ const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
 const TABS=[['home','Dashboard'],['leads','Leads'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Staff'],['feedback','Feedback'],['settings','Settings']];
 const NAVG=[['Work',['home','leads','customers','contacts']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
 const TL=Object.fromEntries(TABS);
-function shell(){document.body.classList.add('in');$('#app').classList.add('in');$('#menuBtn').style.visibility='visible';
+function shell(){document.body.classList.add('in');showFail();$('#app').classList.add('in');$('#menuBtn').style.visibility='visible';
  $('#brand').innerHTML='<img src="icons/icon-192.png" alt="" onerror="this.remove()"><span>Swayam Senior Care</span>';
  $('#nav').innerHTML=NAVG.map(([g,ks])=>(g?`<div class="grp">${g}</div>`:'<div style="height:10px"></div>')+ks.map(k=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${TL[k]}</span></button>`).join('')).join('');
  $('#bnav').innerHTML=[['home','Home'],['leads','Leads'],['customers','Customers'],['contacts','Contacts']].map(([k,l])=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${l}</span></button>`).join('')+`<button data-act="drawer">${svg('menu')}<span>More</span></button>`;
@@ -369,7 +371,7 @@ function labelTables(root){root.querySelectorAll('table').forEach(t=>{if(t.close
 function intlNum(p){let s=String(p||'').trim();if(!s)return '';const plus=s.startsWith('+');let d=s.replace(/\D/g,'');
  if(plus)return d;if(d.startsWith('00'))return d.slice(2);if(d.length===11&&d[0]==='0')return '91'+d.slice(1);if(d.length===10)return '91'+d;return d}
 const isAndroid=/Android/i.test(navigator.userAgent);
-function waLink(phone,name){const n=intlNum(phone);if(!n)return '';const msg=(db.settings.waMsg||'').replace(/\{name\}/g,name||'').trim();const q=msg?'&text='+encodeURIComponent(msg):'';
+function waLink(phone,name,custom){const n=intlNum(phone);if(!n)return '';const msg=(custom!=null?custom:(db.settings.waMsg||'').replace(/\{name\}/g,name||'')).trim();const q=msg?'&text='+encodeURIComponent(msg):'';
  if(isAndroid&&db.settings.waBiz!==false){const fb=encodeURIComponent(`https://wa.me/${n}${msg?'?text='+encodeURIComponent(msg):''}`);return `intent://send/?phone=${n}${q}#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=${fb};end`}
  return `https://wa.me/${n}${msg?'?text='+encodeURIComponent(msg):''}`}
 const telLink=p=>{const n=intlNum(p);return n?'tel:+'+n:''};
@@ -402,7 +404,7 @@ const inP=(d,r)=>d&&d>=r.from&&d<=r.to;
 function barChart(months){
  const W=640,H=230,P={l:46,r:8,t:10,b:28},n=months.length,max=Math.max(1,...months.flatMap(x=>[x.inv,x.col]));
  const step=Math.pow(10,Math.floor(Math.log10(max))),top=Math.ceil(max/step)*step,gw=(W-P.l-P.r)/n,bw=Math.min(22,gw/3.2);
- const Y=v=>P.t+(H-P.t-P.b)*(1-v/top),k=v=>v>=1e5?(v/1e5).toFixed(v%1e5?1:0)+'L':v>=1e3?Math.round(v/1e3)+'k':String(v);
+ const Y=v=>P.t+(H-P.t-P.b)*(1-v/top),k=v=>'₹'+(v>=1e5?(v/1e5).toFixed(v%1e5?1:0)+'L':v>=1e3?Math.round(v/1e3)+'k':String(v));
  let g='';for(let i=0;i<=4;i++){const v=top*i/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef1f6"/><text x="${P.l-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#9ca3af">${k(v)}</text>`}
  const bars=months.map((x,i)=>{const cx=P.l+gw*i+gw/2;return `<rect x="${cx-bw-2}" y="${Y(x.inv)}" width="${bw}" height="${Y(0)-Y(x.inv)}" rx="5" fill="#2563eb"><title>Invoiced ${inr0(x.inv)}</title></rect><rect x="${cx+2}" y="${Y(x.col)}" width="${bw}" height="${Y(0)-Y(x.col)}" rx="5" fill="#93c5fd"><title>Collected ${inr0(x.col)}</title></rect><text x="${cx}" y="${H-8}" text-anchor="middle" font-size="11.5" fill="#6b7280">${x.l}</text>`}).join('');
  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g}${bars}</svg>`}
@@ -499,13 +501,14 @@ function vendorForm(id){
 /* ============ LEADS ============ */
 function rLeads(){
  const list=db.leads.filter(l=>filters.lst==='All'||(filters.lst==='Open'?!['Onboarded','Lost'].includes(l.status):l.status===filters.lst)).sort((a,b)=>a.created<b.created?1:-1);
- $('#view').innerHTML=`<h2>Leads</h2><div class="bar"><select id="lst">${['Open','All',...LEAD_ST].map(c=>`<option ${filters.lst===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><button class="b p" data-act="addLead">+ New lead</button></div>
+ $('#view').innerHTML=`<h2>Leads</h2><div class="bar"><select id="lst">${['Open','All',...LEAD_ST].map(c=>`<option ${filters.lst===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><button class="b" data-act="capIntake">+ From WhatsApp reply</button><button class="b p" data-act="addLead">+ New lead</button></div>
  <div class="cards">${list.map(l=>`<div class="card"><h4>${esc(l.name)} <span class="tag ${l.status==='Onboarded'?'g':l.status==='Lost'?'r':'w'}">${esc(l.status)}</span></h4>
  <div class="m">${esc(l.phone)} · ${esc(l.area||l.address)}</div>
  <div style="margin-top:6px"><span class="tag">${esc(SVC[l.service]||l.service)}</span><span class="tag">${esc(l.shift)} hr</span>${l.gender_pref&&l.gender_pref!=='No preference'?`<span class="tag">${esc(l.gender_pref)} carer</span>`:''}${l.language?`<span class="tag">${esc(l.language)}</span>`:''}${l.religion?`<span class="tag">${esc(l.religion)}</span>`:''}${l.food?`<span class="tag">${esc(l.food)}</span>`:''}</div>
  <div class="m">Next of kin: ${esc(l.nok_name||'–')}${l.nok_relation?` (${esc(l.nok_relation)})`:''} ${esc(l.nok_phone)}</div>
  ${l.expected_start?`<div class="m">Expected start: ${fmtD(l.expected_start)}</div>`:''}${l.notes?`<div class="m">📝 ${esc(l.notes)}</div>`:''}
- <div class="row">${callWa(l.phone,l.name)}${l.status!=='Onboarded'?`<button class="b s p" data-act="onboard" data-id="${l.id}">Confirm onboarding</button>`:''}<button class="b s" data-act="editLead" data-id="${l.id}">Edit</button></div></div>`).join('')||'<p class="m">No leads here.</p>'}</div>`;
+ ${careSummary(l)?`<div class="m">🩺 ${careSummary(l)}</div>`:''}${l.assess_at?`<div class="m">Assessment: ${esc(l.assess_at)}</div>`:''}
+ <div class="row">${callWa(l.phone||l.nok_phone,l.name)}<button class="b s" data-act="sendIntake" data-id="${l.id}">📋 ${l.intake_sent?'Resend':'Send'} intake form</button><button class="b s" data-act="capIntake" data-id="${l.id}">Paste reply</button></div><div class="row">${l.status!=='Onboarded'?`<button class="b s p" data-act="onboard" data-id="${l.id}">Confirm onboarding</button>`:''}<button class="b s" data-act="editLead" data-id="${l.id}">Edit</button></div></div>`).join('')||'<p class="m">No leads here.</p>'}</div>`;
  $('#lst').onchange=e=>{filters.lst=e.target.value;rLeads()}}
 function leadForm(id){
  const l=id?lead(id):{id:uid(),created:today(),name:'',phone:'',address:'',area:'',nok_name:'',nok_relation:'',nok_phone:'',service:'GDA',shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:'New'};
@@ -520,6 +523,9 @@ function leadForm(id){
  ${F.t('Language preference','language',l.language,{ph:'e.g. Kannada, Hindi, Telugu'})}${F.t('Religion preference','religion',l.religion)}
  ${F.t('Food preference','food',l.food,{ph:'Veg / Non-veg / Jain…'})}${F.s('Gender preference','gender_pref',l.gender_pref,['No preference','Female','Male'])}
  ${F.a('Other preferences / notes','notes',l.notes)}${F.s('Status','status',l.status,LEAD_ST)}</div>
+ <h3>Care profile</h3><div class="g">${F.t('Age','age',l.age||'',{inp:1})}${F.t('Height','height',l.height||'')}${F.t('Weight','weight',l.weight||'')}
+ <label class="f"><span>Clinical status</span><input name="clinical" list="clinL2" value="${esc(l.clinical||'')}"><datalist id="clinL2">${CLIN.map(x=>`<option value="${x}">`).join('')}</datalist></label>
+ ${F.t('Email ID','email',l.email||'',{type:'email'})}${F.t('Service requested (as written)','service_req',l.service_req||'')}${F.t('Assessment by nursing team','assess_at',l.assess_at||'',{wide:1})}</div>
  <div class="act">${id?'<button type="button" class="b d" id="ldel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
  {mount:()=>{$('#lf').onsubmit=e=>{e.preventDefault();save('leads',{...l,...fdata(e.target),id:l.id,created:l.created});closeModal();render();toast('Lead saved')};
   const d=$('#ldel');if(d)d.onclick=()=>confirmDo('Delete this lead?',()=>{remove('leads',l.id);closeModal();render()})}})}
@@ -592,8 +598,10 @@ function openCust(id){
  <div class="m">📞 ${esc(c.phone)} · ${esc(c.address)}</div><div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${callWa(c.phone,c.name)}${L&&L.nok_phone?`<a class="b s call" href="${esc(telLink(L.nok_phone))}">📞 Next of kin</a>`:''}</div>
  ${L?`<div class="m">Next of kin: ${esc(L.nok_name||'–')} ${L.nok_relation?`(${esc(L.nok_relation)})`:''} ${esc(L.nok_phone)}</div>
  <div class="m">Prefs: ${[L.gender_pref!=='No preference'&&L.gender_pref,L.language,L.religion,L.food,L.notes].filter(Boolean).map(esc).join(' · ')||'none'}</div>`:''}
+ <div class="card" style="margin:10px 0;padding:12px"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1">Care profile</b><button class="b s" data-act="capIntakeC" data-id="${id}">${L&&careSummary(L)?'Edit / paste reply':'Paste WhatsApp reply'}</button></div>
+ ${L&&(careSummary(L)||L.email||L.assess_at)?`<div class="m" style="margin-top:4px">${careSummary(L)||''}</div>${L.email?`<div class="m">✉ ${esc(L.email)}</div>`:''}${L.service_req?`<div class="m">Asked for: ${esc(L.service_req)}</div>`:''}${L.assess_at?`<div class="m">Assessment: ${esc(L.assess_at)}</div>`:''}`:'<div class="m">No age, height, weight or clinical status yet.</div>'}</div>
  <div style="margin:8px 0"><span class="tag">${esc(SVC[c.service])}</span><span class="tag">${c.shift} hr shift</span><span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span>
- <span class="tag">Customer ₹${c.rate_customer===''?'–':inr(c.rate_customer)}/day</span><span class="tag">Vendor ₹${c.rate_vendor===''?'–':inr(c.rate_vendor)}/day</span></div>
+ <span class="tag">Customer ${c.rate_customer===''?'–':inr(c.rate_customer)}/day</span><span class="tag">Vendor ${c.rate_vendor===''?'–':inr(c.rate_vendor)}/day</span></div>
  <div class="m">Vendor: <b>${esc(v?(v.company||v.name):'–')}</b> ${v?`· ${esc(v.name)} · <a href="tel:${esc(v.phone.replace(/\s/g,''))}">${esc(v.phone)}</a>`:''}</div>
  <div class="m">On duty now: <b>${cur.length?esc(cur.join(', ')):'no staff assigned'}</b></div>
  <div class="m">Evaluation ${fmtD(c.eval_start)} – ${fmtD(evEnd)} (${c.eval_days} days) · billing starts ${fmtD(c.start_date)}</div>
@@ -796,12 +804,12 @@ function invoiceHTML(i){
  <tr><td>1</td><td>${esc(i.description)}</td><td class="n">${i.qty} ${unitOf(c.service||'GDA')}<br><span style="color:#555">${c.shift?c.shift+' hr shift':''}</span></td><td class="n">${inr(i.rate)}</td><td class="n">${inr(i.amount)}</td></tr></table>
  <div class="ft"><div class="lf"><div style="color:#555">Total In Words</div><b><i>${wd}</i></b>
   <div class="bk"><div><div style="margin-bottom:3px"><b>Pay by bank transfer</b></div><table>${row('Account Name',B.name)}${row('Bank Name',B.bank)}${row('Branch',B.branch)}${row('Account No.',B.account)}${row('IFSC',B.ifsc)}${row('SWIFT Code',B.swift)}</table>${A.qr?'<div style="margin-top:6px;color:#555">or scan the QR to pay by UPI</div>':''}</div>${A.qr?`<div class="qr"><img src="${A.qr}" alt="Scan and pay"></div>`:''}</div></div>
- <div class="rt"><table class="tt"><tr><td>Sub Total</td><td class="n">${inr(i.amount)}</td></tr><tr><td><b>Total</b></td><td class="n"><b>₹${inr(i.amount)}</b></td></tr>${paid>0?`<tr><td>Payment received</td><td class="n">(−) ${inr(paid)}</td></tr>`:''}<tr><td style="font-size:15px"><b>Balance Due</b></td><td class="n" style="font-size:15px"><b>₹${inr(bal)}</b></td></tr></table>
+ <div class="rt"><table class="tt"><tr><td>Sub Total</td><td class="n">${inr(i.amount)}</td></tr><tr><td><b>Total</b></td><td class="n"><b>${inr(i.amount)}</b></td></tr>${paid>0?`<tr><td>Payment received</td><td class="n">(−) ${inr(paid)}</td></tr>`:''}<tr><td style="font-size:15px"><b>Balance Due</b></td><td class="n" style="font-size:15px"><b>${inr(bal)}</b></td></tr></table>
   <div style="text-align:right;margin-top:16px"><b>${esc(S.company.toUpperCase())}</b><br><br><br>${esc(S.signatory)}<br><span style="color:#555">Authorized Signature</span></div></div></div>
  <div class="note">This is a computer generated invoice and does not require a signature</div></div>`}
 function viewInvoice(id){
  const i=inv(id);if(!i)return;
- modal(esc(i.number),`<div class="bar"><button class="b p" data-act="pdf" data-id="${id}">⬇ Download PDF</button>${navigator.canShare?`<button class="b" data-act="sharePdf" data-id="${id}">Share</button>`:''}<button class="b" data-act="payIn" data-id="${id}" data-inv="1">+ Record payment</button><button class="b" data-act="editInv" data-id="${id}">Edit</button></div>
+ modal(esc(i.number),`<div class="bar"><button class="b p" data-act="pdf" data-id="${id}">⬇ Download PDF</button><button class="b wa" data-act="sendInv" data-id="${id}" style="color:#128c4a;border-color:#bbf7d0;background:#f0fdf4">💬 Send to customer</button><button class="b" data-act="payIn" data-id="${id}" data-inv="1">+ Record payment</button><button class="b" data-act="editInv" data-id="${id}">Edit</button></div>
  <div id="prev" style="overflow:auto"><div id="prevIn" style="transform-origin:0 0">${invoiceHTML(i)}</div></div>`,
  {wide:1,mount:()=>{const w=Math.min(1,($('#prev').clientWidth-2)/794);if(w<1){$('#prevIn').style.transform=`scale(${w})`;$('#prev').style.height=($('#prevIn').firstElementChild.offsetHeight*w+4)+'px'}}})}
 async function makePdf(i){
@@ -810,6 +818,74 @@ async function makePdf(i){
   return {w}}finally{setTimeout(()=>host.remove(),20000)}}
 async function downloadPdf(id){const i=inv(id);if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}toast('Preparing PDF…');try{const {w}=await makePdf(i);await w.save();toast('PDF downloaded')}catch(e){toast('PDF failed: '+e.message)}}
 async function sharePdf(id){const i=inv(id);try{const {w}=await makePdf(i);const blob=await w.outputPdf('blob');const f=new File([blob],i.number.replace(/\//g,'-')+'.pdf',{type:'application/pdf'});if(navigator.canShare({files:[f]}))await navigator.share({files:[f],title:i.number});else toast('Sharing not supported – use Download')}catch(e){if(e.name!=='AbortError')toast('Share failed: '+e.message)}}
+
+/* ============ lead intake over WhatsApp ============ */
+// [lead field, label sent in the WhatsApp form, pattern that recognises the label in a reply]
+const INTAKE=[
+ ['name','Uncle and Aunty Name',/uncle|aunty|aunt|elder'?s? name|patient/],
+ ['age','Age',/^age\b/],
+ ['height','Height',/height/],
+ ['weight','Weight',/weight/],
+ ['clinical','Clinical Status',/clinical|condition/],
+ ['nok_name','NOK Name',/nok\s*name|kin\s*name|your name/],
+ ['nok_relation','Relationship with elder',/relation/],
+ ['nok_phone','NOK Contact Number',/contact|phone|mobile|number/],
+ ['address','Address',/address/],
+ ['email','Email ID',/e-?mail/],
+ ['service_req','Service Requested',/service/],
+ ['language','Language pref',/language/],
+ ['assess_at','Tentative Date & Time for Assessment by Nursing Team',/tentative|assessment|nursing/]];
+const CLIN=['Independent','Requires companion'];
+const intakeForm=()=>INTAKE.map(([k,l])=>`* ${l}- ${k==='clinical'?'(Independent / Requires companion)':''}`).join('\n');
+function intakeMessage(l){return (db.settings.intakeMsg||DEFAULT_SETTINGS.intakeMsg).replace(/\{name\}/g,l&&l.nok_name?' '+l.nok_name:'').replace(/\{form\}/g,intakeForm())}
+// Reads a pasted WhatsApp reply ("* Age- 78", "Age: 78", bold *labels*, values over several lines)
+function parseIntake(txt){const out={};let last=null;
+ String(txt||'').split(/\r?\n/).forEach(raw=>{const line=raw.replace(/^[\s*•·\-–—>]+/,'').trim();if(!line)return;
+  const m=line.match(/^([^:\-–—=]{2,80}?)\s*[:\-–—=]+\s*(.*)$/);
+  const lab=m?m[1].replace(/[*_~]/g,'').trim().toLowerCase():'';const f=m&&INTAKE.find(x=>x[2].test(lab));
+  if(f){let v=m[2].replace(/^[*_~\s]+|[*_~\s]+$/g,'');if(f[0]==='clinical'&&/^\(?independent \/ requires companion\)?$/i.test(v))v='';out[f[0]]=v;last=f[0]}
+  else if(last){out[last]=(out[last]?out[last]+', ':'')+line.replace(/[*_~]/g,'')}});
+ if(out.service_req){const t=out.service_req.toLowerCase();const hit=[['ICU',/icu/],['GNM',/gnm|staff nurse|registered nurse/],['SEMI',/semi/],['BASIC',/basic nurse/],['PHYSIO',/physio/],['EQUIP',/equipment|bed|oxygen|wheel/],['DIAG',/lab|diagnos|test/],['THERAPY',/therap|speech|swallow|occupational/],['GDA',/gda|attendant|caretaker|care taker|companion|aya|buddy/]].find(([,r])=>r.test(t));if(hit)out.service=hit[0]}
+ return out}
+function intakeFields(d){return `<div class="g">
+ ${F.t('Uncle / Aunty name','name',d.name,{req:1})}${F.t('Age','age',d.age,{inp:1})}
+ ${F.t('Height','height',d.height,{ph:'e.g. 5 ft 4 in'})}${F.t('Weight','weight',d.weight,{ph:'e.g. 62 kg'})}
+ <label class="f wide"><span>Clinical status</span><input name="clinical" list="clinL" value="${esc(d.clinical)}" placeholder="Independent / Requires companion"><datalist id="clinL">${CLIN.map(x=>`<option value="${x}">`).join('')}</datalist></label>
+ ${F.t('NOK name','nok_name',d.nok_name)}${F.t('Relationship with elder','nok_relation',d.nok_relation)}
+ ${F.t('NOK contact number','nok_phone',d.nok_phone,{type:'tel'})}${F.t('Email ID','email',d.email,{type:'email'})}
+ ${F.t('Address','address',d.address,{wide:1})}
+ ${F.t('Service requested (as written)','service_req',d.service_req)}${F.s('Service type','service',d.service||'GDA',Object.entries(SVC))}
+ ${F.t('Language preference','language',d.language)}${F.t('Assessment by nursing team (date & time)','assess_at',d.assess_at,{ph:'e.g. 12 Dec, 11 am'})}</div>`}
+const careSummary=l=>l?[l.age&&`${esc(l.age)} yrs`,l.height&&esc(l.height),l.weight&&esc(l.weight),l.clinical&&esc(l.clinical)].filter(Boolean).join(' · '):'';
+function sendIntake(id){const l=lead(id);const ph=l.phone||l.nok_phone;if(!intlNum(ph)){toast('Add a phone number to this lead first');return}
+ window.open(waLink(ph,'',intakeMessage(l)),'_blank');save('leads',{...l,intake_sent:today()});render();toast('Intake form opened in WhatsApp')}
+// Paste a reply and save it to a lead (new or existing). For a customer, it updates (or creates) the customer's lead.
+function captureIntake(leadId,custId){
+ const C=custId?cust(custId):null;let L=leadId?lead(leadId):(C&&C.lead_id?lead(C.lead_id):null);
+ const base=L||{id:uid(),created:today(),name:C?C.name:'',phone:C?C.phone:'',address:C?C.address:'',area:'',nok_name:'',nok_relation:'',nok_phone:'',service:C?C.service:'GDA',shift:C?C.shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:C?'Onboarded':'New',age:'',height:'',weight:'',clinical:'',email:'',service_req:'',assess_at:'',intake_sent:'',intake_raw:''};
+ modal(L?`Care details – ${esc(L.name)}`:C?`Care details – ${esc(C.name)}`:'New lead from WhatsApp reply',`
+ <label class="f"><span>Paste the WhatsApp reply here</span><textarea id="ir" rows="6" placeholder="* Uncle and Aunty Name- …&#10;* Age- …">${esc(base.intake_raw)}</textarea></label>
+ <div class="bar" style="margin-top:8px"><button class="b p s" type="button" id="irr">Read reply</button><span class="hint" id="irh">Fields below fill in from the reply. Check them, then save.</span></div>
+ <form id="itf">${intakeFields(base)}<div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save details</button></div></form>`,
+ {mount:()=>{
+  $('#irr').onclick=()=>{const got=parseIntake($('#ir').value),f=$('#itf');let n=0;Object.entries(got).forEach(([k,v])=>{if(f[k]&&v!==''){f[k].value=v;n++}});
+   $('#irh').textContent=n?`${n} field${n>1?'s':''} read from the reply. Check them, then save.`:'Could not read any fields. Each line should look like "Age- 78".'};
+  $('#itf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);const row={...base,...f,id:base.id,intake_raw:$('#ir').value};
+   if(!row.phone&&row.nok_phone)row.phone=row.nok_phone;save('leads',row);
+   if(C){const upd={...C,lead_id:row.id};if(!C.address&&row.address)upd.address=row.address;save('customers',upd)}
+   closeModal();render();if(C)openCust(C.id);toast('Care details saved')}}})}
+
+/* ============ invoice to customer ============ */
+function invoiceMessage(i){const c=cust(i.customer_id)||{},amt=Number(i.amount)||0;
+ return (db.settings.invMsg||DEFAULT_SETTINGS.invMsg).replace(/\{name\}/g,c.name||'').replace(/\{start\}/g,fmtD(i.period_from)).replace(/\{end\}/g,fmtD(i.period_to)).replace(/\{total\}/g,amt%1?inr(amt):inr0(amt))}
+async function sendInvoice(id){const i=inv(id),c=cust(i.customer_id)||{},msg=invoiceMessage(i);
+ if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}
+ toast('Preparing PDF…');
+ try{const {w}=await makePdf(i);const blob=await w.outputPdf('blob');const name=i.number.replace(/\//g,'-')+'.pdf';const file=new File([blob],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});return} // phone: pick WhatsApp Business in the share sheet
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  if(intlNum(c.phone)){window.open(waLink(c.phone,c.name,msg),'_blank');toast('PDF downloaded – attach it in the WhatsApp chat')}else toast('PDF downloaded – customer has no phone number')}
+ catch(e){if(e.name!=='AbortError')toast('Could not send: '+e.message)}}
 
 /* ============ PAYMENTS ============ */
 function paymentForm(dir,cid,invId){
@@ -860,7 +936,7 @@ function ledgerDetail(id){
  ${s.ubDays?`<tr><td colspan="6">Delivered, not yet invoiced</td><td class="n">${s.ubDays}</td><td class="n">${inr(s.ubCost)}</td><td class="n">0.00</td><td class="n">${inr(s.ubCost)}</td><td class="n">–</td></tr>`:''}
  ${unl?`<tr><td colspan="8">Paid to vendor, not linked to an invoice</td><td class="n">${inr(unl)}</td><td class="n">${inr(-unl)}</td><td></td></tr>`:''}
  <tr class="tot"><td colspan="3">Total</td><td class="n">${inr(s.invoiced)}</td><td class="n">${inr(s.received)}</td><td class="n">${inr(s.recv)}</td><td class="n">${s.days}</td><td class="n">${inr(s.payable)}</td><td class="n">${inr(s.vpaid)}</td><td class="n">${inr(s.vdue)}</td><td class="n">${inr(s.margin)}</td></tr></table></div>
- ${invs.map(i=>{const pay=invPayable(i);return `<div class="hint"><b>${esc(i.number)}</b>: ${i.qty} days × ₹${inr(i.rate)} = <b>${inr0(i.amount)}</b> from customer · vendor cost <b>${inr0(pay)}</b> · net margin <b>${inr0(i.amount-pay)}</b></div>`}).join('')}
+ ${invs.map(i=>{const pay=invPayable(i);return `<div class="hint"><b>${esc(i.number)}</b>: ${i.qty} days × ${inr(i.rate)} = <b>${inr0(i.amount)}</b> from customer · vendor cost <b>${inr0(pay)}</b> · net margin <b>${inr0(i.amount-pay)}</b></div>`}).join('')}
  <h3>Vendor cost by staff</h3><div class="tw"><table class="sm"><tr><th>Staff</th><th class="n">Days</th><th class="n">Cost</th></tr>${Object.entries(byA).map(([k,x])=>{const a=k?asg(k):null;return `<tr><td>${a?esc(asgLabel(a)):'Customer level (no staff)'}</td><td class="n">${x.n}</td><td class="n">${inr(x.cost)}</td></tr>`}).join('')||'<tr><td colspan="3" class="m">No days marked.</td></tr>'}</table></div>
  <div class="bar" style="margin-top:12px"><button class="b" data-act="payIn" data-id="${id}">+ Customer payment</button><button class="b" data-act="payOut" data-id="${id}">+ Vendor payment</button><button class="b" data-act="openCust" data-id="${id}">Open customer</button></div>`,{wide:1})}
 
@@ -878,6 +954,8 @@ function rSettings(){
  <div class="tw"><table><tr><th>Service</th><th>Vendor</th><th>Customer &lt;15 days</th><th>Customer 15+ days</th></tr>${Object.keys(SVC).map(k=>`<tr><td>${SVC[k]}</td>${['vendor','short','long'].map(f=>`<td><input name="r_${k}_${f}" value="${esc(S.rates[k][f])}" inputmode="decimal"></td>`).join('')}</tr>`).join('')}</table></div>
  <h3>WhatsApp and reports</h3><div class="g">
  ${F.t('WhatsApp opening message ({name} = contact name)','waMsg',S.waMsg,{wide:1})}
+ <label class="f wide"><span>Invoice message ({name}, {start}, {end}, {total})</span><textarea name="invMsg" rows="4">${esc(S.invMsg)}</textarea></label>
+ <label class="f wide"><span>Lead intake message ({form} = the list of questions, {name} = NOK name)</span><textarea name="intakeMsg" rows="4">${esc(S.intakeMsg)}</textarea></label>
  ${F.s('On Android phones open','waBiz',S.waBiz===false?'no':'yes',[['yes','WhatsApp Business'],['no','Normal WhatsApp']])}
  ${F.s('Year starts in (dashboard quarter / year)','fyStart',S.fyStart||4,MON.map((x,i)=>[i+1,x+(i===3?' (Indian financial year)':'')]))}</div>
  <p class="m">10-digit numbers are dialled as India (+91). Type a number with + and the country code (e.g. +1 650…) to use another country.</p>
@@ -891,7 +969,7 @@ function rSettings(){
  <h3>Data</h3><div class="bar"><button class="b" data-act="backup">⬇ Download backup (JSON)</button>${store.mode==='local'?'<button class="b" data-act="restore">⬆ Restore backup</button>':''}<button class="b d" data-act="signout">Disconnect this device</button></div>
  <p class="m">Mode: ${store.mode==='local'?'data stored only in this browser':'synced to your Google Sheet'}. Vendor phone numbers and customer details are never stored in the website code itself.</p>`;
  $('#sf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
-  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,
+  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,invMsg:f.invMsg,intakeMsg:f.intakeMsg,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,
    bank:{name:f.b_name,bank:f.b_bank,branch:f.b_branch,account:f.b_account,ifsc:f.b_ifsc,swift:f.b_swift},rates:{}};
   Object.keys(SVC).forEach(k=>{n.rates[k]={};['vendor','short','long'].forEach(x=>{const v=f[`r_${k}_${x}`];n.rates[k][x]=v===''?'':Number(v)})});
   db.settings=n;saveSettings();toast('Settings saved')};
@@ -912,7 +990,8 @@ const A={
  onboard:d=>onboardForm(d.id),editCust:d=>onboardForm(null,d.id),
  openCust:d=>openCust(d.id),
  newInv:d=>invoiceForm(d.id),editInv:d=>invoiceForm(null,d.id),viewInv:d=>viewInvoice(d.id),
- pdf:d=>downloadPdf(d.id),sharePdf:d=>sharePdf(d.id),
+ pdf:d=>downloadPdf(d.id),sharePdf:d=>sharePdf(d.id),sendInv:d=>sendInvoice(d.id),
+ sendIntake:d=>sendIntake(d.id),capIntake:d=>captureIntake(d.id||null),capIntakeC:d=>captureIntake(null,d.id),
  payIn:d=>d.inv?paymentForm('IN',null,d.id):paymentForm('IN',d.id),payOut:d=>paymentForm('OUT',d.id),
  delPay:d=>confirmDo('Delete this payment record?',()=>{remove('payments',d.id);render()}),
  ledgerDetail:d=>ledgerDetail(d.id),

@@ -21,6 +21,8 @@ The app can run in two modes:
 - **Phone and laptop layouts**: left sidebar on laptops, bottom bar and menu on phones; tables turn into cards on phones so nothing scrolls sideways. Forms open in a side panel.
 - **App lock**: Settings > App lock turns on Windows Hello (PIN / fingerprint / face) or phone fingerprint / face unlock for that device. The app locks on open and after a few minutes in the background.
 - **Install as an app**: on Android Chrome use menu > *Install app*; on iPhone Safari use Share > *Add to Home Screen*; on a laptop use the install icon in the address bar.
+- **Lead intake over WhatsApp**: on a lead, *Send intake form* opens WhatsApp with the question list (age, height, weight, clinical status, NOK, address, email, service, language, assessment time). When the family replies, use *Paste reply*: the app reads the answers into the lead, and the customer's *Care profile* shows them. *+ From WhatsApp reply* on Leads creates a new lead straight from a reply.
+- **Send invoice to customer**: in an invoice, *Send to customer*. On a phone it opens the share sheet with the PDF and the message (pick WhatsApp Business); on a laptop it downloads the PDF and opens the WhatsApp chat with the message, ready for you to attach the PDF. Message templates are in Settings.
 - **Save errors are visible**: if a change does not reach the Google Sheet, a red banner says why, with a *Retry now* button.
 
 ## Quickest setup: upload the ready-made sheet

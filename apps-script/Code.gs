@@ -16,9 +16,12 @@
  * Every request must carry the TOKEN passcode, otherwise it is rejected.
  */
 
+// Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
+var API_VERSION = 2;
+
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
-  leads: ['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status'],
+  leads: ['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw'],
   customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes'],
   deliveries: ['id','customer_id','date','shifts','assignment_id'],
   invoices: ['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes'],
@@ -61,7 +64,7 @@ function ss_() {
 
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-function doGet() { return out_({ ok: true, service: 'Swayam Senior Care API' }); }
+function doGet() { return out_({ ok: true, service: 'Swayam Senior Care API', version: API_VERSION }); }
 
 function sheet_(name) {
   var ss = ss_();
@@ -118,7 +121,7 @@ function doPost(e) {
       if (req.action === 'all') {
         var data = {};
         Object.keys(SCHEMA).forEach(function (t) { data[t] = readAll_(t); });
-        return out_({ ok: true, data: data });
+        return out_({ ok: true, version: API_VERSION, data: data });
       }
       if (!SCHEMA[req.table]) return out_({ ok: false, error: 'Unknown table' });
       if (req.action === 'upsert') { upsert_(req.table, req.row); return out_({ ok: true }); }
