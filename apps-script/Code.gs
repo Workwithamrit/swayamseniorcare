@@ -17,12 +17,12 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 5;
+var API_VERSION = 6;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
   leads: ['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender'],
-  customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender'],
+  customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on'],
   deliveries: ['id','customer_id','date','shifts','assignment_id'],
   invoices: ['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
   payments: ['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
@@ -33,7 +33,7 @@ var SCHEMA = {
   activities: ['id','date','ref','ref_id','kind','text','next_date'],
   orders: ['id','number','customer_id','date','start_date','end_date','closed','notes'],
   order_lines: ['id','order_id','name','service','uom','qty','rate','vendor_id','vrate','notes'],
-  care_logs: ['id','customer_id','assignment_id','staff_id','kind','chart','created','edited','temp','temp_unit','pulse','rr','bp','spo2','o2','cbg','insulin','iv','po','drain','urine','notes','task','bowel','mood','appetite','sleep','mobility','signed'],
+  care_logs: ['id','customer_id','assignment_id','staff_id','kind','chart','created','edited','temp','temp_unit','pulse','rr','bp','spo2','o2','cbg','insulin','iv','po','drain','urine','notes','task','bowel','mood','appetite','sleep','mobility','signed','ettt','cline','foley','rt','stool','pos','tags','carer','intv'],
   vendor_offerings: ['id','vendor_id','service','name','uom','price','notes'],
   settings: ['id','json']
 };
@@ -92,15 +92,16 @@ function sheet_(name) {
   return sh;
 }
 
-function readAll_(name) {
-  var sh = sheet_(name), cols = SCHEMA[name], n = sh.getLastRow() - 1;
+function readAll_(name) { return readSh_(sheet_(name), SCHEMA[name]); }
+function readSh_(sh, cols) {
+  var n = sh.getLastRow() - 1;
   if (n < 1) return [];
   var vals = sh.getRange(2, 1, n, cols.length).getValues();
   return vals.map(function (r) { var o = {}; cols.forEach(function (c, i) { o[c] = r[i] === null ? '' : String(r[i]); }); return o; });
 }
 
-function upsert_(name, row) {
-  var sh = sheet_(name), cols = SCHEMA[name];
+function upsert_(name, row) { upsertSh_(sheet_(name), SCHEMA[name], row); }
+function upsertSh_(sh, cols, row) {
   var ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
   var vals = cols.map(function (c) { return row[c] === undefined || row[c] === null ? '' : String(row[c]); });
   var i = ids.indexOf(String(row.id));
@@ -108,18 +109,20 @@ function upsert_(name, row) {
   sh.getRange(rowNo, 1, 1, cols.length).setNumberFormat('@').setValues([vals]);
 }
 
-function delete_(name, id) {
-  var sh = sheet_(name);
+function delete_(name, id) { return deleteSh_(sheet_(name), id); }
+function deleteSh_(sh, id) {
   if (sh.getLastRow() < 2) return;
   var ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); });
   var i = ids.indexOf(String(id));
-  if (i >= 0) sh.deleteRow(i + 2);
+  if (i >= 0) { sh.deleteRow(i + 2); return true; }
+  return false;
 }
 
 function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents);
     if (req.action && String(req.action).indexOf('carer') === 0) return out_(carer_(req));
+    if (req.action === 'family') return out_(family_(req));
     var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
     if (!token || req.token !== token) return out_({ ok: false, error: 'Wrong passcode' });
     var lock = LockService.getScriptLock();
@@ -127,10 +130,15 @@ function doPost(e) {
     try {
       if (req.action === 'all') {
         var data = {};
-        Object.keys(SCHEMA).forEach(function (t) { data[t] = readAll_(t); });
+        moveLogs_();
+        Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : readAll_(t); });
         return out_({ ok: true, version: API_VERSION, data: data });
       }
       if (!SCHEMA[req.table]) return out_({ ok: false, error: 'Unknown table' });
+      if (req.table === 'care_logs') {
+        if (req.action === 'upsert') { logSave_(req.row); return out_({ ok: true }); }
+        if (req.action === 'delete') { logDelete_(req.id, req.cid); return out_({ ok: true }); }
+      }
       if (req.action === 'upsert') { upsert_(req.table, req.row); return out_({ ok: true }); }
       if (req.action === 'delete') { delete_(req.table, req.id); return out_({ ok: true }); }
       return out_({ ok: false, error: 'Unknown action' });
@@ -158,33 +166,137 @@ function carer_(req) {
     var now = new Date().toISOString();
     if (req.action === 'carer') {
       var since = new Date(Date.now() - 62 * 864e5).toISOString();
-      var logs = readAll_('care_logs').filter(function (x) { return x.customer_id === a.customer_id && x.created >= since; });
-      var set = readAll_('settings'), main = set.filter(function (r) { return r.id === 'main'; })[0];
-      var cfg = main && main.json ? JSON.parse(main.json) : {};
-      var logo = set.filter(function (r) { return String(r.id).indexOf('asset:logo:') === 0; })
-        .sort(function (x, y) { return +x.id.split(':')[2] - +y.id.split(':')[2]; }).map(function (r) { return r.json; }).join('');
-      return { ok: true, version: API_VERSION, now: now,
+      var logs = logsOf_(c).filter(function (x) { return x.created >= since; });
+      var cfg = cfg_(), logo = logo_();
+      return { ok: true, version: API_VERSION, now: now, ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
         patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', clinical: l.clinical || '' },
         carer: { name: st.name || '', type: st.type || '' },
         duty: { id: a.id, shift: a.shift, interval: a.interval || '2', chart: a.chart || 'daily', start_date: a.start_date, end_date: a.end_date },
         company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo, logs: logs };
     }
     if (req.action === 'carerSave') {
-      var row = req.row || {}, cur = row.id ? readAll_('care_logs').filter(function (x) { return x.id === row.id; })[0] : null;
+      var row = req.row || {}, cur = row.id ? logsOf_(c).filter(function (x) { return x.id === row.id; })[0] : null;
       if (cur && cur.assignment_id !== a.id) return { ok: false, error: 'You can only edit your own entries' };
-      row.customer_id = a.customer_id; row.assignment_id = a.id; row.staff_id = a.staff_id;
+      row.customer_id = a.customer_id; row.assignment_id = a.id; row.staff_id = a.staff_id; row.carer = st.name || '';
       if (cur) { row.created = cur.created; row.edited = now; } else { row.id = row.id || Utilities.getUuid(); row.created = now; row.edited = ''; }
-      upsert_('care_logs', row);
+      logSave_(row, c);
       return { ok: true, row: row };
     }
     if (req.action === 'carerDelete') {
-      var d = readAll_('care_logs').filter(function (x) { return x.id === req.id; })[0];
-      if (!d || d.assignment_id !== a.id || d.kind !== 'task') return { ok: false, error: 'Only your own checklist ticks can be removed' };
-      delete_('care_logs', d.id);
+      var d = logsOf_(c).filter(function (x) { return x.id === req.id; })[0];
+      if (!d || d.assignment_id !== a.id || (d.kind !== 'task' && d.kind !== 'turn')) return { ok: false, error: 'Only your own checklist ticks and turns can be removed' };
+      logDelete_(d.id, c.id);
       return { ok: true };
     }
     return { ok: false, error: 'Unknown action' };
   } finally { lock.releaseLock(); }
+}
+
+
+/* ---------- family view link ----------
+ * One read-only link per customer for the next of kin (and the elder). It returns the same
+ * patient details and care logs as the carer link, and can change nothing.
+ */
+function family_(req) {
+  var link = String(req.link || '');
+  if (link.length < 20) return { ok: false, error: 'This link is not valid' };
+  var c = readAll_('customers').filter(function (x) { return x.fam_link === link; })[0];
+  if (!c || c.fam_on !== 'Yes') return { ok: false, error: 'This family link has been switched off. Please contact Swayam Senior Care.' };
+  var l = readAll_('leads').filter(function (x) { return x.id === c.lead_id; })[0] || {};
+  var as = readAll_('assignments').filter(function (x) { return x.customer_id === c.id; })
+    .sort(function (x, y) { return (x.end_date ? 1 : 0) - (y.end_date ? 1 : 0) || (x.start_date < y.start_date ? 1 : -1); });
+  var a = as[0] || {}, st = readAll_('staff').filter(function (x) { return x.id === a.staff_id; })[0] || {};
+  var cfg = cfg_(), since = new Date(Date.now() - 62 * 864e5).toISOString();
+  return { ok: true, version: API_VERSION, now: new Date().toISOString(), ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
+    patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '' },
+    carer: { name: st.name || '' }, duty: { id: a.id || '', interval: a.interval || '2', chart: a.chart || 'daily' },
+    company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo_(),
+    logs: logsOf_(c).filter(function (x) { return x.created >= since; }) };
+}
+
+function cfg_() {
+  var main = readAll_('settings').filter(function (r) { return r.id === 'main'; })[0];
+  return main && main.json ? JSON.parse(main.json) : {};
+}
+function logo_() {
+  return readAll_('settings').filter(function (r) { return String(r.id).indexOf('asset:logo:') === 0; })
+    .sort(function (x, y) { return +x.id.split(':')[2] - +y.id.split(':')[2]; }).map(function (r) { return r.json; }).join('');
+}
+
+/* ---------- care logs in their own Google Sheet ----------
+ * Settings > Care logs Sheet (or a customer's own "Care log Sheet") names the spreadsheet.
+ * Each customer gets one tab there, named after them; the _index tab maps customer id to tab,
+ * so a renamed customer keeps their tab. Without a logs Sheet, logs stay in the care_logs tab here.
+ */
+function sheetId_(s) { var m = String(s || '').match(/\/d\/([a-zA-Z0-9_-]{20,})/); return m ? m[1] : String(s || '').trim(); }
+var BOOKS_ = {};
+function book_(id) { if (!BOOKS_[id]) BOOKS_[id] = SpreadsheetApp.openById(id); return BOOKS_[id]; }
+function logsBookId_(c, cfg) { return sheetId_(c.logs_sheet || (cfg || cfg_()).logsSheet || ''); }
+function tabCols_(sh, cols) {
+  var have = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].filter(String).length : 0;
+  if (have < cols.length) {
+    sh.getRange(1, have + 1, 1, cols.length - have).setValues([cols.slice(have)]).setFontWeight('bold');
+    sh.getRange(1, have + 1, sh.getMaxRows(), cols.length - have).setNumberFormat('@');
+  }
+  return sh;
+}
+function indexOf_(bk) {
+  var sh = bk.getSheetByName('_index');
+  if (!sh) { sh = bk.insertSheet('_index'); sh.setFrozenRows(1); }
+  return tabCols_(sh, ['id', 'tab', 'name']);
+}
+// the customer's tab in a logs book (created on first use when make is true)
+function logTab_(bk, c, make) {
+  var ix = indexOf_(bk), rows = readSh_(ix, ['id', 'tab', 'name']), r = rows.filter(function (x) { return x.id === c.id; })[0];
+  if (r && bk.getSheetByName(r.tab)) return bk.getSheetByName(r.tab);
+  if (!make) return null;
+  var base = String(c.name || 'Customer').replace(/[\[\]\*\/\\?:]/g, ' ').trim().slice(0, 90) || 'Customer', name = base, k = 2;
+  while (bk.getSheetByName(name)) name = base + ' (' + (k++) + ')';
+  var sh = bk.insertSheet(name); sh.setFrozenRows(1);
+  sh.getRange(1, 1, sh.getMaxRows(), SCHEMA.care_logs.length).setNumberFormat('@');
+  tabCols_(sh, SCHEMA.care_logs);
+  upsertSh_(ix, ['id', 'tab', 'name'], { id: c.id, tab: name, name: c.name || '' });
+  return sh;
+}
+function custOf_(id) { return readAll_('customers').filter(function (x) { return x.id === id; })[0] || { id: id }; }
+function logsOf_(c, cfg) {
+  var id = logsBookId_(c, cfg), here = readAll_('care_logs').filter(function (x) { return x.customer_id === c.id; });
+  if (!id) return here;
+  var sh = logTab_(book_(id), c, false);
+  return here.concat(sh ? readSh_(tabCols_(sh, SCHEMA.care_logs), SCHEMA.care_logs) : []);
+}
+function logsAll_() {
+  var cfg = cfg_(), out = readAll_('care_logs');
+  readAll_('customers').forEach(function (c) {
+    var id = logsBookId_(c, cfg); if (!id) return;
+    var sh = logTab_(book_(id), c, false);
+    if (sh) out = out.concat(readSh_(tabCols_(sh, SCHEMA.care_logs), SCHEMA.care_logs));
+  });
+  return out;
+}
+function logSave_(row, c) {
+  c = c || custOf_(row.customer_id);
+  var id = logsBookId_(c);
+  if (!id) return upsert_('care_logs', row);
+  upsertSh_(tabCols_(logTab_(book_(id), c, true), SCHEMA.care_logs), SCHEMA.care_logs, row);
+  delete_('care_logs', row.id); // an entry first saved here moves to the logs Sheet when edited
+}
+function logDelete_(rid, cid) {
+  if (delete_('care_logs', rid)) return;
+  var cfg = cfg_(), cs = readAll_('customers').filter(function (x) { return !cid || x.id === cid; });
+  for (var i = 0; i < cs.length; i++) {
+    var id = logsBookId_(cs[i], cfg); if (!id) continue;
+    var sh = logTab_(book_(id), cs[i], false);
+    if (sh && deleteSh_(sh, rid)) return;
+  }
+}
+// once a logs Sheet is set, entries still in the care_logs tab here move to their customer's tab
+function moveLogs_() {
+  var rows = readAll_('care_logs'); if (!rows.length) return;
+  var cfg = cfg_(), cs = {}; readAll_('customers').forEach(function (c) { cs[c.id] = c; });
+  var moved = rows.filter(function (r) { return cs[r.customer_id] && logsBookId_(cs[r.customer_id], cfg); });
+  moved.forEach(function (r) { var c = cs[r.customer_id]; upsertSh_(tabCols_(logTab_(book_(logsBookId_(c, cfg)), c, true), SCHEMA.care_logs), SCHEMA.care_logs, r); });
+  moved.forEach(function (r) { delete_('care_logs', r.id); });
 }
 
 /**
