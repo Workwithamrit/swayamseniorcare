@@ -43,6 +43,7 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 90px}
 body.drawer #scrim{display:block}
 @media(min-width:900px){#side{display:flex}#app.in{margin-left:var(--side)}.topbar{display:none}main{padding:24px 28px 40px}}
 @media(max-width:899px){body.in #bnav{display:flex}body.drawer #side{display:flex;box-shadow:0 10px 30px rgba(0,0,0,.2)}}
+@media(max-width:719px){.hide-m{display:none}}
 #sbanner{display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:10px 12px;margin-bottom:14px;align-items:center;gap:10px;flex-wrap:wrap}
 #sbanner.on{display:flex}#sbanner span{flex:1;min-width:200px}
 h2{margin:4px 0 14px;font-size:22px;letter-spacing:-.01em}
@@ -342,25 +343,26 @@ const closeModal=()=>{$('#modal').classList.remove('on');$('#modal').innerHTML='
 const confirmDo=(msg,fn)=>{if(confirm(msg))fn()};
 
 /* ============ app shell ============ */
-let tab='home',filters={vq:'',vcat:'',vact:'Active',lst:'All',cst:'All',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All'},period='month';
+let tab='home',filters={vq:'',vcat:'',vact:'Active',lst:'All',cst:'All',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All',ost:'Active'},period='month';
 const IC={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',leads:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c1.8.8 3 2.6 3.5 5.4"/>',
+ orders:'<path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 11h6M9 15h6"/>',
  contacts:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3"/>',staff:'<circle cx="12" cy="7" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
  invoices:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',ledger:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',feedback:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
  vendors:'<path d="M3 9l2-5h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
-const TABS=[['home','Dashboard'],['leads','Leads'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Staff'],['feedback','Feedback'],['settings','Settings']];
-const NAVG=[['Work',['home','leads','customers','contacts']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
+const TABS=[['home','Dashboard'],['leads','Leads'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Staff'],['feedback','Feedback'],['settings','Settings']];
+const NAVG=[['Work',['home','leads','orders','customers','contacts']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
 const TL=Object.fromEntries(TABS);
 function shell(){document.body.classList.add('in');showFail();$('#app').classList.add('in');$('#menuBtn').style.visibility='visible';
  $('#brand').innerHTML='<img src="icons/icon-192.png" alt="" onerror="this.remove()"><span>Swayam Senior Care</span>';
  $('#nav').innerHTML=NAVG.map(([g,ks])=>(g?`<div class="grp">${g}</div>`:'<div style="height:10px"></div>')+ks.map(k=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${TL[k]}</span></button>`).join('')).join('');
- $('#bnav').innerHTML=[['home','Home'],['leads','Leads'],['customers','Customers'],['contacts','Contacts']].map(([k,l])=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${l}</span></button>`).join('')+`<button data-act="drawer">${svg('menu')}<span>More</span></button>`;
+ $('#bnav').innerHTML=[['home','Home'],['leads','Leads'],['orders','Orders'],['customers','Customers'],['contacts','Contacts']].map(([k,l])=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${l}</span></button>`).join('');
  $('#lockBtn').style.display=lockCfg()?'':'none';
  render()}
 function render(){document.body.classList.remove('drawer');
  document.querySelectorAll('#nav button,#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#ttl').textContent=TL[tab]||'Swayam Senior Care';
- ({home:rHome,leads:rLeads,customers:rCustomers,contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,settings:rSettings})[tab]();labelTables($('#view'))}
+ ({home:rHome,leads:rLeads,orders:rOrders,customers:rCustomers,contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,settings:rSettings})[tab]();labelTables($('#view'))}
 /* phones: tables turn into cards; each cell gets its column name */
 function labelTables(root){root.querySelectorAll('table').forEach(t=>{if(t.closest('.paper'))return;t.classList.add('rt');
  const hr=[...t.rows].find(r=>r.querySelector('th'));if(!hr)return;hr.classList.add('thr');const H=[];[...hr.cells].forEach(c=>{for(let i=0;i<(c.colSpan||1);i++)H.push(i?'':c.textContent.trim())});
@@ -409,7 +411,7 @@ function barChart(months){
  const bars=months.map((x,i)=>{const cx=P.l+gw*i+gw/2;return `<rect x="${cx-bw-2}" y="${Y(x.inv)}" width="${bw}" height="${Y(0)-Y(x.inv)}" rx="5" fill="#2563eb"><title>Invoiced ${inr0(x.inv)}</title></rect><rect x="${cx+2}" y="${Y(x.col)}" width="${bw}" height="${Y(0)-Y(x.col)}" rx="5" fill="#93c5fd"><title>Collected ${inr0(x.col)}</title></rect><text x="${cx}" y="${H-8}" text-anchor="middle" font-size="11.5" fill="#6b7280">${x.l}</text>`}).join('');
  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g}${bars}</svg>`}
 function donut(pct){const r=42,c=2*Math.PI*r,v=Math.max(0,Math.min(1,pct));
- return `<svg viewBox="0 0 110 110" style="width:120px;height:120px"><circle cx="55" cy="55" r="${r}" fill="none" stroke="#e8eefc" stroke-width="13"/><circle cx="55" cy="55" r="${r}" fill="none" stroke="#2563eb" stroke-width="13" stroke-linecap="round" stroke-dasharray="${c*v} ${c}" transform="rotate(-90 55 55)"/><text x="55" y="60" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">${Math.round(v*100)}%</text></svg>`}
+ return `<svg viewBox="0 0 110 110" style="width:120px;height:120px"><circle cx="55" cy="55" r="${r}" fill="none" stroke="#e8eefc" stroke-width="13"/>${v>0?`<circle cx="55" cy="55" r="${r}" fill="none" stroke="#2563eb" stroke-width="13" stroke-linecap="round" stroke-dasharray="${c*v} ${c}" transform="rotate(-90 55 55)"/>`:''}<text x="55" y="60" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">${Math.round(v*100)}%</text></svg>`}
 function rHome(){
  const R=periodRange(period),t=today();
  const live=db.customers.filter(c=>c.status!=='Closed'),evalN=live.filter(c=>c.status==='Evaluation').length,newN=db.customers.filter(c=>inP(c.eval_start,R)).length;
@@ -438,6 +440,7 @@ function rHome(){
   <div class="kpi"><small>Open invoices</small><b>${allOpen.length}</b><div class="sub">${inr0(allOpenBal)} to collect${overdue.length?` · <span style="color:var(--bad)">${overdue.length} overdue</span>`:''}</div></div>
   <div class="kpi"><small>Vendor payout</small><b>${inr0(paidOut)}</b><div class="sub">paid this period · cost ${inr0(cost)}</div></div>
   <div class="kpi"><small>Balance to vendors</small><b>${inr0(vDue)}</b><div class="sub">all vendors, to date</div></div></div>
+ ${orderOverview()}
  <div class="dash"><div class="panel"><h4>Invoiced vs collected</h4>${barChart(ms)}<div class="leg"><span><i style="background:#2563eb"></i>Invoiced</span><span><i style="background:#93c5fd"></i>Collected</span></div></div>
   <div class="panel"><h4>Invoice status · ${esc(R.label)}</h4><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">${donut(invAmt?colOnInv/invAmt:0)}
    <div class="slist" style="flex:1;min-width:140px"><div class="r"><span><span class="tag g">Paid</span></span><b>${paidL.length}</b></div><div class="r"><span><span class="tag w">Open</span></span><b>${openL.length}</b></div><div class="m">Open balance ${inr0(openBal)}</div><div class="m">% of this period's invoices collected</div></div></div></div></div>
@@ -447,6 +450,36 @@ function rHome(){
  <h3>To do</h3>
  ${td.length?`<div class="cards">${td.map(([m,c,k,act,lab])=>`<div class="card"><h4>${esc(c.name)}</h4><div class="m">${esc(m)}</div><div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${act?`<button class="b s" data-act="${act}" data-id="${c.id}">${lab}</button>`:''}</div></div>`).join('')}</div>`:'<p class="m">Nothing pending. 🎉</p>'}
  <h3>Quick add</h3><div class="bar"><button class="b p" data-act="addLead">+ New lead</button><button class="b" data-act="addVendor">+ New vendor</button><button class="b" data-act="addStaff">+ New staff</button><button class="b" data-act="newInv">+ New invoice</button></div>`}
+
+/* ============ ORDERS (one order = one onboarded customer service) ============ */
+const ORD_ST=[['Open','Evaluation','In evaluation, not billing yet'],['Active','Active','Billing'],['Closed','Closed','Service ended']];
+const ordState=c=>c.status==='Closed'?'Closed':c.status==='Active'?'Active':'Open';
+function orderNo(c){const all=[...db.customers].sort((a,b)=>(a.eval_start||'')<(b.eval_start||'')?-1:(a.eval_start||'')>(b.eval_start||'')?1:a.id<b.id?-1:1);
+ return 'ORD-'+String(all.indexOf(c)+1).padStart(4,'0')}
+function orderMoney(c){const invs=db.invoices.filter(i=>i.customer_id===c.id);const s=stats(c);
+ const open=invs.filter(i=>invStatus(i)[0]!=='Paid'),over=open.filter(i=>i.due_date<today());
+ return {invs,n:invs.length,invoiced:s.invoiced,received:s.received,bal:s.recv,open:open.length,over:over.length,vdue:s.vdue,ubDays:s.ubDays}}
+function rOrders(){
+ const k=filters.ost;const cnt=Object.fromEntries(ORD_ST.map(([x])=>[x,db.customers.filter(c=>ordState(c)===x).length]));
+ const list=db.customers.filter(c=>ordState(c)===k).sort((a,b)=>(a.eval_start||'')<(b.eval_start||'')?1:-1);
+ $('#view').innerHTML=`<h2>Orders</h2>
+ <div class="bar"><div class="seg">${ORD_ST.map(([x])=>`<button class="${k===x?'on':''}" data-act="ost" data-k="${x}">${x} <span class="m">${cnt[x]}</span></button>`).join('')}</div><span class="sp"></span><button class="b" data-act="tab" data-t="leads">+ New order from a lead</button></div>
+ <p class="m" style="margin-top:-6px">${esc(ORD_ST.find(x=>x[0]===k)[2])}</p>
+ <div class="cards">${list.map(c=>{const m=orderMoney(c),v=vend(c.vendor_id),on=activeAsg(c.id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean),last=[...m.invs].sort((a,b)=>a.date<b.date?1:-1)[0];
+  return `<div class="card"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div class="m">${orderNo(c)}</div><h4>${esc(c.name)}</h4></div><span class="tag ${k==='Active'?'g':k==='Closed'?'r':'w'}">${k}</span></div>
+  <div class="m">${esc(SVC[c.service]||'')} · ${c.shift} hr · ${esc(v?(v.company||v.name):'No vendor')}</div>
+  <div class="m">${k==='Open'?`Evaluation ${fmtD(c.eval_start)} · billing from ${fmtD(c.start_date)}`:k==='Closed'?`${fmtD(c.start_date)} – ${fmtD(c.end_date)}`:`Since ${fmtD(c.start_date)}`}${on.length?` · on duty: ${esc(on.join(', '))}`:''}</div>
+  <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 4px"><div><small class="m">Invoiced</small><div><b>${inr0(m.invoiced)}</b></div></div><div><small class="m">Received</small><div><b>${inr0(m.received)}</b></div></div><div><small class="m">Balance</small><div><b style="color:${m.bal>0?'var(--bad)':'var(--ok)'}">${inr0(m.bal)}</b></div></div></div>
+  <div class="m">${m.n?`${m.n} invoice${m.n>1?'s':''}${m.open?` · ${m.open} open`:' · all paid'}${m.over?` · <span style="color:var(--bad)">${m.over} overdue</span>`:''}${last?` · last ${esc(last.number)}`:''}`:'No invoice yet'}${m.ubDays?` · ${m.ubDays} days not yet billed`:''}</div>
+  <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${k!=='Closed'?`<button class="b s" data-act="newInv" data-id="${c.id}">+ Invoice</button>`:''}${last?`<button class="b s" data-act="viewInv" data-id="${last.id}">Last invoice</button>`:''}${m.bal>0?`<button class="b s" data-act="payIn" data-id="${c.id}">+ Payment</button>`:''}</div></div>`}).join('')||`<p class="m">No ${k.toLowerCase()} orders.</p>`}</div>`}
+function orderOverview(){
+ const rows=ORD_ST.map(([x])=>{const cs=db.customers.filter(c=>ordState(c)===x),ms=cs.map(orderMoney);
+  return {x,n:cs.length,inv:sum(ms,m=>m.invoiced),rec:sum(ms,m=>m.received),bal:sum(ms,m=>m.bal),open:sum(ms,m=>m.open),over:sum(ms,m=>m.over)}});
+ return `<div class="panel" style="margin-bottom:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h4 style="margin:0;flex:1">Order overview</h4><button class="b s" data-act="tab" data-t="orders">All orders</button></div>
+ <div class="grid" style="margin-bottom:12px;grid-template-columns:repeat(3,1fr);gap:8px">${rows.map(r=>`<div class="kpi" style="cursor:pointer;padding:10px" data-act="ostGo" data-k="${r.x}"><small>${r.x} orders</small><b>${r.n}</b><div class="sub">${inr0(r.inv)} invoiced</div><div class="sub">${inr0(r.bal)} to collect${r.over?` · <span style="color:var(--bad)">${r.over} overdue</span>`:''}</div></div>`).join('')}</div>
+ <div class="hide-m"><table class="sm"><tr><th>Orders</th><th class="n">Count</th><th class="n">Invoiced</th><th class="n">Received</th><th class="n">Balance</th><th class="n">Open invoices</th></tr>
+ ${rows.map(r=>`<tr><td><span class="tag ${r.x==='Active'?'g':r.x==='Closed'?'r':'w'}">${r.x}</span></td><td class="n">${r.n}</td><td class="n">${inr0(r.inv)}</td><td class="n">${inr0(r.rec)}</td><td class="n"><b>${inr0(r.bal)}</b></td><td class="n">${r.open}</td></tr>`).join('')}
+ <tr class="tot"><td>Total</td><td class="n">${sum(rows,r=>r.n)}</td><td class="n">${inr0(sum(rows,r=>r.inv))}</td><td class="n">${inr0(sum(rows,r=>r.rec))}</td><td class="n">${inr0(sum(rows,r=>r.bal))}</td><td class="n">${sum(rows,r=>r.open)}</td></tr></table></div></div>`}
 
 /* ============ CONTACTS ============ */
 const AVC=['#2563eb','#7c3aed','#db2777','#ea580c','#0d9488','#4f46e5','#0891b2','#65a30d'];
@@ -979,7 +1012,7 @@ function rSettings(){
 const A={
  tab:d=>{tab=d.t;render();window.scrollTo(0,0)},
  drawer:()=>document.body.classList.toggle('drawer'),
- period:d=>{period=d.p;render()},ck:d=>{filters.ck=d.k;render()},
+ period:d=>{period=d.p;render()},ck:d=>{filters.ck=d.k;render()},ost:d=>{filters.ost=d.k;render()},ostGo:d=>{filters.ost=d.k;tab='orders';render();window.scrollTo(0,0)},
  retrySync:()=>retrySync(),
  lockOn:async()=>{try{await lockOn();toast('Lock turned on for this device');shell()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on lock: '+e.message)}},
  lockOff:async()=>{try{if(!await verifyUser())return;localStorage.removeItem('ssc_lock');toast('Lock turned off');shell()}catch(e){toast('Not verified')}},
