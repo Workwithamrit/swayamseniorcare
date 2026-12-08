@@ -14,6 +14,8 @@ The app can run in two modes:
 
 > **Keep private data out of this repo.** Your filled-in `Private.gs` (bank details, vendor phone numbers, payment QR) must never be committed or uploaded to Vercel. It is listed in `.gitignore`.
 
+> **Names used in these instructions.** Google Sheet **Swayam Senior Care Data** holds the Apps Script project **Swayam Senior Care**: the only script the apps use. Google Sheet **Swayam Senior Care Logs** holds the care entries; its own Apps Script project (**Swayam Carer**) stays empty and is never deployed, because the Swayam Senior Care script writes to the Logs sheet itself.
+
 ## Features at a glance
 
 - **Dashboard** with a This month / Quarter / Year switch: active cases, invoiced, collected, open and overdue invoices, vendor payout, an invoiced-vs-collected chart, service mix and vendor balances. The year start (April by default, the Indian financial year) is set in Settings.
