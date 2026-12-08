@@ -17,7 +17,7 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 10;
+var API_VERSION = 11;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
@@ -26,7 +26,7 @@ var SCHEMA = {
   deliveries: ['id','customer_id','date','shifts','assignment_id'],
   invoices: ['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
   payments: ['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
-  staff: ['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on','carer_id'],
+  staff: ['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on','carer_id','passkey'],
   assignments: ['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes','link','link_on','interval','chart'],
   feedback: ['id','customer_id','date','source','stage','staff_id','vendor_id','r1','r2','r3','r4','r5','overall','decision','comment','action'],
   sources: ['id','created','name','channel','org','contact','phone','email','area','notes','active'],
@@ -171,13 +171,16 @@ function route_(req, meta) {
       var data = {};
       configIn_();
       moveLogs_();
-      Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : readAll_(t); });
+      Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : t === 'staff' ? staffOut_() : readAll_(t); });
       return { ok: true, version: API_VERSION, role: role, data: data };
     }
     if (req.action === 'upload') return upload_(req);
     if (req.action === 'file') return fileGet_(req.id);
     if (req.action === 'trash') return trash_(req.id);
+    if (req.action === 'passkeySet') return passkeySet_(req);
+    if (req.action === 'passkeyUnlock') return passkeyUnlock_(req);
     if (!SCHEMA[req.table]) return { ok: false, error: 'Unknown table' };
+    if (req.table === 'staff' && req.action === 'upsert') keepPasskey_(req.row);
     if (req.table === 'care_logs') {
       if (req.action === 'upsert') { logSave_(req.row, null, by); return { ok: true }; }
       if (req.action === 'delete') { logDelete_(req.id, req.cid, by); return { ok: true }; }
@@ -202,7 +205,7 @@ function after_(t, row) {
  * leads that are not customers) and accepts only care changes.
  */
 var CARE_CUST_EDIT = ['phone', 'address', 'nok_name', 'nok_relation', 'nok_phone', 'pinned_note', 'age', 'gender', 'fam_link', 'fam_on'];
-var CARE_SETTINGS = ['company', 'prefix', 'chartStart', 'ranges', 'icuLines', 'waBiz', 'waMsg', 'yearStart'];
+var CARE_SETTINGS = ['company', 'prefix', 'chartStart', 'ranges', 'icuLines', 'waBiz', 'waMsg', 'yearStart', 'careUrl', 'officeUrl'];
 function pick_(o, keys) { var r = {}; keys.forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 function careData_() {
   var cs = readAll_('customers').map(function (c) { var x = {}; Object.keys(c).forEach(function (k) { if (k !== 'rate_customer' && k !== 'rate_vendor') x[k] = c[k]; }); return x; });
@@ -211,7 +214,7 @@ function careData_() {
   Object.keys(SCHEMA).forEach(function (t) { data[t] = []; });
   data.customers = cs;
   data.leads = readAll_('leads').filter(function (l) { return lids[l.id]; });
-  data.staff = readAll_('staff');
+  data.staff = staffOut_();
   data.assignments = readAll_('assignments').map(function (a) { a.rate_vendor = ''; return a; });
   data.care_logs = logsAll_();
   data.files = readAll_('files');
@@ -230,6 +233,7 @@ function care_(req) {
     var t = req.table, row = req.row || {};
     if (req.action === 'upsert') {
       if (t === 'care_logs') { logSave_(row, null, 'Care team'); return { ok: true }; }
+      if (t === 'staff') keepPasskey_(row);
       if (t === 'staff' || t === 'files') { upsert_(t, row); after_(t, row); return { ok: true }; }
       if (t === 'customers') {
         var c = readAll_('customers').filter(function (x) { return x.id === row.id; })[0];
@@ -260,6 +264,31 @@ function care_(req) {
  * Five wrong tries lock that mobile number for 15 minutes.
  */
 function digits_(s) { return String(s || '').replace(/\D/g, ''); }
+// first half of the passkey: last 4 Aadhaar digits (the Carer ID's digits when no Aadhaar is saved)
+function key4_(s) { var a = digits_(s.aadhaar); if (a.length === 12) return a.slice(-4); var c = digits_(s.carer_id); return c.length >= 4 ? c.slice(-4) : ''; }
+function hashKey_(id, pass) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(id) + ':' + String(pass))); }
+// the passkey hash never leaves the script: the apps only see 'set' or ''
+function staffOut_() { return readAll_('staff').map(function (s) { s.passkey = s.passkey ? 'set' : ''; return s; }); }
+function keepPasskey_(row) { var cur = row && row.id ? readAll_('staff').filter(function (x) { return x.id === row.id; })[0] : null; row.passkey = cur ? cur.passkey : ''; }
+
+/* Office or Master only: give a carer a new random 8-digit passkey (shown once, to send to the carer),
+ * or go back to the Aadhaar + patient mobile rule. Either way the 15-minute lock on their mobile is cleared. */
+function passkeySet_(req) {
+  var st = readAll_('staff').filter(function (x) { return x.id === req.staff_id; })[0];
+  if (!st) return { ok: false, error: 'Carer not found' };
+  var pass = '';
+  if (req.mode === 'rule') st.passkey = '';
+  else { pass = String(10000000 + Math.floor(Math.random() * 90000000)); st.passkey = hashKey_(st.id, pass); }
+  upsert_('staff', st);
+  CacheService.getScriptCache().remove('login_' + digits_(st.phone).slice(-10));
+  return { ok: true, pass: pass };
+}
+function passkeyUnlock_(req) {
+  var st = readAll_('staff').filter(function (x) { return x.id === req.staff_id; })[0];
+  if (!st) return { ok: false, error: 'Carer not found' };
+  CacheService.getScriptCache().remove('login_' + digits_(st.phone).slice(-10));
+  return { ok: true };
+}
 function login_(req) {
   var ph = digits_(req.phone).slice(-10), pass = digits_(req.pass);
   if (ph.length !== 10 || pass.length !== 8) return { ok: false, error: 'Enter your 10-digit mobile number and the 8-digit passkey' };
@@ -270,14 +299,14 @@ function login_(req) {
   lock.waitLock(20000);
   try {
     var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-    var sts = readAll_('staff').filter(function (s) { return s.status !== 'Inactive' && digits_(s.phone).slice(-10) === ph && digits_(s.carer_id).length >= 4; });
+    var sts = readAll_('staff').filter(function (s) { return s.status !== 'Inactive' && digits_(s.phone).slice(-10) === ph && (s.passkey || key4_(s)); });
     var cs = {}; readAll_('customers').forEach(function (c) { cs[c.id] = c; });
     var duties = [], off = false;
     readAll_('assignments').forEach(function (a) {
       if (a.end_date && a.end_date < today) return;
       var st = sts.filter(function (s) { return s.id === a.staff_id; })[0], c = cs[a.customer_id];
-      if (!st || !c || digits_(c.phone).length < 4) return;
-      if (digits_(st.carer_id).slice(-4) + digits_(c.phone).slice(-4) !== pass) return;
+      if (!st || !c || (!st.passkey && digits_(c.phone).length < 4)) return;
+      if (st.passkey ? st.passkey !== hashKey_(st.id, pass) : key4_(st) + digits_(c.phone).slice(-4) !== pass) return;
       if (a.link && a.link_on !== 'Yes') { off = true; return; }
       if (!a.link) { a.link = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); a.link_on = 'Yes'; a.interval = a.interval || '2'; a.chart = a.chart || 'daily'; upsert_('assignments', a); }
       duties.push({ link: a.link, patient: c.name || '', shift: a.shift || '', start_date: a.start_date || '', carer: st.name || '' });
@@ -316,6 +345,7 @@ function carer_(req) {
       return { ok: true, version: API_VERSION, now: now, ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
         patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', clinical: l.clinical || '' },
         carer: { name: st.name || '', type: st.type || '' },
+        profile: carerProfileOut_(st),
         duty: { id: a.id, shift: a.shift, interval: a.interval || '2', chart: a.chart || 'daily', start_date: a.start_date, end_date: a.end_date },
         company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo, logs: logs };
     }
@@ -327,6 +357,19 @@ function carer_(req) {
       logSave_(row, c, st.name || 'Carer');
       return { ok: true, row: row };
     }
+    if (req.action === 'carerProfile') {
+      var cur2 = readAll_('staff').filter(function (x) { return x.id === a.staff_id; })[0];
+      if (!cur2) return { ok: false, error: 'Carer not found' };
+      var p = req.profile || {};
+      CARER_EDIT.forEach(function (k) { if (p[k] !== undefined) cur2[k] = String(p[k]).slice(0, 300); });
+      if (req.photo) {
+        var u = upload_({ owner: 'staff', owner_id: cur2.id, owner_name: cur2.name, name: 'photo-' + cur2.name + '.jpg', mime: req.photo_mime || 'image/jpeg', data: req.photo });
+        if (cur2.photo) { try { trash_(cur2.photo); } catch (e) { } }
+        cur2.photo = u.drive_id;
+      }
+      upsert_('staff', cur2); after_('staff', cur2);
+      return { ok: true, profile: carerProfileOut_(cur2) };
+    }
     if (req.action === 'carerDelete') {
       var d = logsOf_(c).filter(function (x) { return x.id === req.id; })[0];
       if (!d || d.assignment_id !== a.id || (d.kind !== 'task' && d.kind !== 'turn')) return { ok: false, error: 'Only your own checklist ticks and turns can be removed' };
@@ -337,6 +380,14 @@ function carer_(req) {
   } finally { lock.releaseLock(); }
 }
 
+
+// a carer can change these on their own profile; mobile and Aadhaar stay with the office (sign-in uses them)
+var CARER_EDIT = ['alt_phone', 'address', 'languages', 'food', 'emergency_name', 'emergency_phone'];
+function carerProfileOut_(st) {
+  var o = { name: st.name || '', type: st.type || '', gender: st.gender || '', phone: st.phone || '', carer_id: st.carer_id || '', photo: st.photo ? dataUrl_(st.photo) : '' };
+  CARER_EDIT.forEach(function (k) { o[k] = st[k] || ''; });
+  return o;
+}
 
 /* ---------- family view link ----------
  * One read-only link per customer for the next of kin (and the elder). It returns the same

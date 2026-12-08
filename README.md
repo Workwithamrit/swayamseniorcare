@@ -113,12 +113,18 @@ The build copies only the app files (`index.html`, `sw.js`, icons, manifest) and
 
 ## 5. Two apps, one backend
 
-- **Swayam Office** (the business): leads, orders, customers, invoices, payments, vendors, carers and rates, settings. The care screens are not shown here; *Open Swayam Care* in the menu and on each customer opens the care app.
-- **Swayam Care** (patients): care dashboard, patients, charts, family and carer links, files, carers. Carer, family and profile links always open in Swayam Care (Settings > *Swayam Care address*).
+- **Swayam Office** (the business): leads, orders, customers, invoices, payments, vendors, carers and rates, settings, plus the *Care dashboard* and *Care charts* on each customer to view. Carer and family links are made in Swayam Care; *Open Swayam Care* in the menu and on each customer opens it.
+- **Swayam Care** (patients): a light app for the care team and the owner: *Care dashboard*, *Patients*, *Carers*, *Account*. Each patient opens on *Summary* with *Share PDF* (WhatsApp, the file name carries the time it was made), charts, family and carer links. No business screens. Carer, family and profile links always open in Swayam Care (Settings > *Swayam Care address*). The owner's *Open Swayam Office* fills in the office connection address.
+- **Sign out**: the *Sign out* button at the top right of both apps.
+- **Carer sign-in**: mobile number + passkey. The passkey is the last 4 digits of the carer's Aadhaar followed by the last 4 digits of the patient's mobile (only patients with an active duty). Carers can edit their own profile (*My profile*: other phone, address, languages, food, emergency contact, photo); mobile and Aadhaar stay office-only.
+- **Passkey reset** (office or owner only, never the care team): *Carers* > card > *🔑 Passkey*:
+  - *Make a new passkey*: an 8-digit passkey, shown once, with a WhatsApp button to send it. It opens all the carer's duties. Only a one-way hash is stored.
+  - *Go back to the Aadhaar rule*: removes the custom passkey.
+  - *Unlock sign-in*: clears the 5-try lock for that mobile.
 - **Passcodes** (Apps Script > Project Settings > Script properties; edit the value and click *Save script properties*, no redeploy needed):
   - `TOKEN`: office.
   - `CARE_TOKEN`: care team (Swayam Care, no billing).
-  - `MASTER_TOKEN`: owner. Works in both apps and shows everything, including the care screens in the office app and the business screens in Swayam Care.
+  - `MASTER_TOKEN`: owner. Full office in Swayam Office; in Swayam Care the same light screens as the care team plus passkey reset.
   - After 30 wrong passcodes in 15 minutes, passcode sign-in pauses for 15 minutes for everyone (carer sign-in has its own 5-try lock per mobile number).
 - **Config tab** (main Sheet): one row per setting (company, invoice, WhatsApp messages, care ranges, app addresses, bank, rates) plus the roles. Saving Settings in the app rewrites it; a value edited in the tab is picked up by the apps on their next load. Passcodes are never in the Sheet.
 - **Logs Sheet tabs**: *Patients*, *Carers* and *Duties* are copied into the Care logs Sheet after every change (no rates, Aadhaar or ID images). They are read-only copies: edit in the app.

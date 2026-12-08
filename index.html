@@ -227,7 +227,7 @@ table.sm{font-size:13px}
 <aside id="side"><div class="brand" id="brand"><span class="lg">S</span><span>Swayam Senior Care</span></div><nav id="nav"></nav>
 <div class="foot"><span id="sync"></span><span class="sp" style="flex:1"></span><button class="b s" data-act="lockNow" id="lockBtn" style="display:none">Lock</button></div></aside>
 <div id="scrim" data-act="drawer"></div>
-<div id="app"><div class="topbar" id="topbar"><button class="ib" data-act="drawer" aria-label="Menu" id="menuBtn" style="visibility:hidden"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><b id="ttl">Swayam Senior Care</b><span id="sync2" class="m"></span></div>
+<div id="app"><div class="topbar" id="topbar"><button class="ib" data-act="drawer" aria-label="Menu" id="menuBtn" style="visibility:hidden"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><b id="ttl">Swayam Senior Care</b><span id="sync2" class="m"></span><button class="b s" data-act="signout" id="soBtn" style="display:none;margin-left:8px">Sign out</button></div>
 <div id="sbanner" style="margin:12px 16px 0"><span id="sbtxt"></span><button class="b s" data-act="retrySync">Retry now</button></div>
 <main id="view"></main></div>
 <nav id="bnav"></nav>
@@ -280,7 +280,7 @@ const SCHEMA={
  deliveries:['id','customer_id','date','shifts','assignment_id'],
  invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
  payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
- staff:['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on','carer_id'],
+ staff:['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on','carer_id','passkey'],
  assignments:['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes','link','link_on','interval','chart'],
  feedback:['id','customer_id','date','source','stage','staff_id','vendor_id','r1','r2','r3','r4','r5','overall','decision','comment','action'],
  sources:['id','created','name','channel','org','contact','phone','email','area','notes','active'],
@@ -338,7 +338,7 @@ async function retrySync(){const list=failed;failed=[];showFail();setSync('Savin
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
  if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}postLoad();setSync('This device only');return}
- setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=10);store.role=['care','master'].includes(j.role)?j.role:'';
+ setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=11);store.role=['care','master'].includes(j.role)?j.role:'';
  Object.keys(SCHEMA).forEach(t=>db[t]=(j.data[t]||[]).filter(r=>r.id).map(r=>normalise(t,r)));
  const s=(j.data.settings||[]).find(r=>r.id==='main'),sj=s&&s.json?JSON.parse(s.json):{};db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),sj);
  // settings the Sheet does not hold yet (new defaults) are saved once, so the Config tab lists every setting
@@ -481,11 +481,11 @@ function shell(){document.body.classList.add('in');showFail();$('#app').classLis
  if(CT&&!['care','customers','staff','me'].includes(tab))tab='care';
  if(!careOn()&&tab==='care')tab='home';
  if(APP==='care'&&!window._tab0){window._tab0=1;if(isMaster())tab='care'}
- const other=APP==='care'?(isMaster()?['Swayam Office',officeBase()]:null):['Swayam Care',careBase()];
+ const other=APP==='care'?(store.role==='master'?['Swayam Office',officeBase()+'#u='+encodeURIComponent(store.url)]:null):['Swayam Care',careBase()];
  $('#nav').innerHTML=NG.map(([g,ks])=>(g?`<div class="grp">${g}</div>`:'<div style="height:10px"></div>')+ks.map(k=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${tl(k)}</span></button>`).join('')).join('')
   +(other?`<a class="navx" href="${esc(other[1])}" target="_blank" rel="noopener">↗ <span>Open ${other[0]}</span></a>`:'');
  $('#bnav').innerHTML=(CT?[['care','Dashboard'],['customers','Patients'],['staff','Carers'],['me','Account']]:APP==='care'?[['care','Care'],['customers','Patients'],['staff','Carers'],['home','Business'],['invoices','Invoices']]:[['home','Home'],['leads','Leads'],['orders','Orders'],['customers','Customers'],['contacts','Contacts']]).map(([k,l])=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${l}</span></button>`).join('');
- $('#lockBtn').style.display=lockCfg()?'':'none';
+ $('#lockBtn').style.display=lockCfg()?'':'none';$('#soBtn').style.display=store.mode==='sheet'?'':'none';
  render()}
 function render(){document.body.classList.remove('drawer');
  document.querySelectorAll('#nav button,#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#ttl').textContent=tl(tab)||'Swayam Senior Care';
@@ -992,8 +992,8 @@ function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
   let cells=['M','T','W','T','F','S','S'].map(x=>`<div class="h">${x}</div>`).join('')+'<div class="e"></div>'.repeat(off);
   for(let d=1;d<=nd;d++){const ds=iso(new Date(cal.y,cal.m,d));cells+=`<div data-act="day" data-d="${ds}" class="${mine.has(ds)?'on':anyd.has(ds)?'any':''} ${ds>=c.eval_start&&ds<=evEnd?'ev':''}">${d}</div>`}
   const fbs=db.feedback.filter(f=>f.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
-  body=`<div class="bar"><button class="b s p" data-act="assign" data-id="${id}">+ Assign carer</button>${careOn()?`<button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button>`:`<a class="b s p" href="${esc(careBase())}" target="_blank" rel="noopener">↗ Open in Swayam Care</a>`}<button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><span class="sp"></span><span class="m">${s.days} days delivered${s.ubDays?` · ${s.ubDays} not yet billed`:''}</span></div>
-  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td>${esc(st?sLabel(st):'?')}</td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n">${careOn()?`<button class="b s" data-act="carerLink" data-id="${a.id}">🔗 Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> `:''}<button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
+  body=`<div class="bar"><button class="b s p" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button>${linksOn()?`<button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button>`:`<a class="b s" href="${esc(careBase())}" target="_blank" rel="noopener">↗ Open in Swayam Care</a>`}<button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><span class="sp"></span><span class="m">${s.days} days delivered${s.ubDays?` · ${s.ubDays} not yet billed`:''}</span></div>
+  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td>${esc(st?sLabel(st):'?')}</td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n">${linksOn()?`<button class="b s" data-act="carerLink" data-id="${a.id}">🔗 Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> `:''}<button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
   <h3>Days delivered <span class="m">(tap a day; dashed = evaluation; light green = covered by another duty)</span></h3>
   <label class="f"><span>Marking days for</span><select id="calAsg"><option value="" ${cal.asg===''?'selected':''}>Customer level (no carer)</option>${asgs.map(a=>`<option value="${a.id}" ${cal.asg===a.id?'selected':''}>${esc(asgLabel(a))}</option>`).join('')}</select></label>
   <div class="bar" style="margin-top:8px"><button class="b s" data-act="calnav" data-n="-1">‹</button><b>${MON[cal.m]} ${cal.y}</b><button class="b s" data-act="calnav" data-n="1">›</button><span class="sp"></span><span class="m">Mark range:</span><input type="date" id="rg1" style="width:140px"><input type="date" id="rg2" style="width:140px"><button class="b s" data-act="range">Mark</button></div>
@@ -1071,7 +1071,7 @@ function rStaff(){
  <div style="margin-top:6px">${[x.languages,x.religion,x.food].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
  ${x.address?`<div class="m">📍 ${esc(x.address)}</div>`:''}${x.aadhaar?`<div class="m">Aadhaar: <span id="aad_${x.id}">${esc(maskA(x.aadhaar))}</span> <button class="b s lk" data-act="aadView" data-id="${x.id}">View</button></div>`:''}${x.photo||x.id_front||x.id_back?`<div class="m">${x.photo?'📷 Photo':''}${x.photo&&(x.id_front||x.id_back)?' · ':''}${x.id_front||x.id_back?'🪪 ID images':''}</div>`:''}
  ${od?`<div class="m">On duty with <b>${esc((cust(od.customer_id)||{}).name||'')}</b> (${esc(od.shift)})</div>`:''}${r?`<div class="m">${r} feedback</div>`:''}
- <div class="m">📞 ${esc(x.phone)}</div><div class="row">${callWa(x.phone,x.name)}<button class="b s p" data-act="assignStaff" data-id="${x.id}">Assign to duty</button><button class="b s" data-act="profLink" data-id="${x.id}">Profile link</button><button class="b s" data-act="editStaff" data-id="${x.id}">Edit</button></div></div>`}).join('')||'<p class="m">No staff yet. Add staff under a vendor.</p>'}</div>`;
+ <div class="m">📞 ${esc(x.phone)}</div><div class="row">${callWa(x.phone,x.name)}<button class="b s p" data-act="assignStaff" data-id="${x.id}">Assign to duty</button><button class="b s" data-act="profLink" data-id="${x.id}">Profile link</button><button class="b s" data-act="editStaff" data-id="${x.id}">Edit</button>${store.role!=='care'&&store.mode==='sheet'?`<button class="b s" data-act="pkMenu" data-id="${x.id}">🔑 Passkey${x.passkey?' (reset)':''}</button>`:''}</div></div>`}).join('')||'<p class="m">No staff yet. Add staff under a vendor.</p>'}</div>`;
  $('#sq').oninput=e=>{filters.sq=e.target.value;const p=e.target.selectionStart;rStaff();const n=$('#sq');n.focus();n.setSelectionRange(p,p)};
  ['sv','stype','sst'].forEach(k=>$('#'+k).onchange=e=>{filters[k]=e.target.value;rStaff()})}
 function staffForm(id,vendorId){
@@ -1493,7 +1493,7 @@ const isTodayC=()=>careUI.date===todayChart();
 const canEdit=l=>CK.mode==='admin'||(CK.mode==='carer'&&l.assignment_id===CK.duty.id);
 
 function careHead(){const P=CK.patient,day=careUI.date,s=dayStats(day),sc=schedule(day),fam=CK.mode==='family';
- const secs=fam?[['family','Overview'],['time','Timeline'],['report','Daily report']]:[['vitals','Vitals log'],['care','Hygiene & turns'],['fluid','Fluid & handover'],['time','Timeline'],['family','Family view'],['report','Share']];
+ const secs=fam?[['family','Overview'],['time','Timeline'],['report','Daily report']]:[['family','Summary'],['vitals','Vitals log'],['care','Hygiene & turns'],['fluid','Fluid & handover'],['time','Timeline'],['report','📤 Share PDF']];
  return `<div class="carehd"><div><div class="m">${esc(CK.company||'Swayam Senior Care')}${CK.mode==='carer'?' · carer: '+esc(CK.carer.name):fam?' · family view':''}</div><h2 style="margin:2px 0">${esc(P.name)}</h2><div class="m">${[P.age&&esc(P.age)+' yrs',esc(P.gender)].filter(Boolean).join(' · ')||'Age / gender not set'}</div></div>
  <div class="row" style="margin:0;align-items:flex-end"><label class="f" style="min-width:150px"><span>Chart date (${dayLabel()})</span><input type="date" id="cdate" value="${day}" max="${todayChart()}"></label>
  ${fam?'':`<div><div class="m" style="font-size:12px;margin-bottom:4px">Care mode</div><div class="seg">${Object.keys(CHART_T).map(k=>`<button class="${careUI.chart===k?'on':''}" data-act="cchart" data-k="${k}">${MODE_L[k]}</button>`).join('')}</div></div>
@@ -1650,12 +1650,12 @@ async function careReportPdf(how){const from=$('#rfrom').value,to=$('#rto').valu
  careUI.from=from;careUI.to=to;const days=[];for(let d=from;d<=to;d=addDays(d,1))days.push(d);if(days.length>31){toast('Pick 31 days or fewer');return}
  toast('Preparing PDF…');const host=document.createElement('div');host.className='pdfhost';host.style.cssText='position:fixed;left:-20000px;top:0;width:1123px;background:#fff';
  host.innerHTML=[...overviewPage(days),...days.map(d=>chartPage(d))].join('');document.body.appendChild(host);
- const name=`${CK.patient.name.replace(/[^\w]+/g,'-')}-care-report-${from}${to!==from?'-to-'+to:''}.pdf`;
+ const made=new Date(),stamp=fmtTS(made.toISOString()),name=`${CK.patient.name.replace(/[^\w]+/g,'-')}-care-report-${from}${to!==from?'-to-'+to:''}-made-${made.getFullYear()}${String(made.getMonth()+1).padStart(2,'0')}${String(made.getDate()).padStart(2,'0')}-${String(made.getHours()).padStart(2,'0')}${String(made.getMinutes()).padStart(2,'0')}.pdf`;
  try{const opt={margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,x:0,y:0,width:1123,windowWidth:1123},jsPDF:{unit:'px',format:[1123,794],orientation:'landscape',hotfixes:['px_scaling']}};
   const pages=[...host.querySelectorAll('.cpg')];let w=html2pdf().set(opt).from(pages[0]).toPdf();
   for(const p of pages.slice(1))w=w.get('pdf').then(pdf=>{pdf.addPage()}).from(p).toContainer().toCanvas().toPdf();
   const s=dayStats(to),P=CK.patient;
-  const msg=`Hi ${P.nok_name||''}, sharing ${P.name}'s care report for ${fmtD(from)}${to!==from?' to '+fmtD(to):''}. Latest: ${statusTitle(s)}, ${s.done.size}/${HYG.length} hygiene tasks, fluid balance ${s.bal>0?'+':''}${s.bal} ml.${s.ho&&s.ho.notes?' Note: '+s.ho.notes:''}\n\n${CK.carer.name?'— '+CK.carer.name+', ':''}${CK.company||'Swayam Senior Care'}`;
+  const msg=`Hi ${P.nok_name||''}, sharing ${P.name}'s care report for ${fmtD(from)}${to!==from?' to '+fmtD(to):''} (made ${stamp}). Latest: ${statusTitle(s)}, ${s.done.size}/${HYG.length} hygiene tasks, fluid balance ${s.bal>0?'+':''}${s.bal} ml.${s.ho&&s.ho.notes?' Note: '+s.ho.notes:''}\n\n${CK.carer.name?'— '+CK.carer.name+', ':''}${CK.company||'Swayam Senior Care'}`;
   if(how==='dl'){await w.save();toast('PDF downloaded');return}
   const blob=await w.outputPdf('blob'),file=new File([blob],name,{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});return}
@@ -1695,11 +1695,11 @@ async function careBoot(kind,link,url){document.body.classList.add('carer');$('#
  const call=async(action,p={})=>{const r=await fetch(url,{method:'POST',body:JSON.stringify({action,link,...p})});const j=JSON.parse(await r.text());if(!j.ok)throw new Error(j.error||'Failed');return j};
  $('#view').innerHTML='<p class="m" style="padding:20px">Loading…</p>';
  try{const j=await call(kind==='family'?'family':'carer');
-  CK={mode:kind,logs:j.logs,patient:j.patient,carer:j.carer,duty:j.duty,company:j.company,logo:j.logo,chartStart:j.chartStart,ranges:j.ranges,icuLines:j.icuLines,
+  CK={mode:kind,link,profile:j.profile||null,logs:j.logs,patient:j.patient,carer:j.carer,duty:j.duty,company:j.company,logo:j.logo,chartStart:j.chartStart,ranges:j.ranges,icuLines:j.icuLines,
    save:async r=>{try{const k=await call('carerSave',{row:r});const i=CK.logs.findIndex(x=>x.id===k.row.id);if(i<0)CK.logs.push(k.row);else CK.logs[i]=k.row}catch(e){toast('Not saved: '+e.message);throw e}},
    del:async id=>{try{await call('carerDelete',{id});CK.logs=CK.logs.filter(x=>x.id!==id)}catch(e){toast('Not removed: '+e.message)}}};
   db.settings.waBiz=j.waBiz;const iv=localStorage.getItem('ssc_int_'+j.duty.id)||j.duty.interval;
-  Object.assign(careUI,{sec:kind==='family'?'family':'vitals',date:todayChart(),chart:(kind==='carer'&&localStorage.getItem('ssc_chart_'+j.duty.id))||j.duty.chart||'daily',interval:INTV.includes(String(iv))?String(iv):'2'});careRender()}
+  Object.assign(careUI,{sec:'family',date:todayChart(),chart:(kind==='carer'&&localStorage.getItem('ssc_chart_'+j.duty.id))||j.duty.chart||'daily',interval:INTV.includes(String(iv))?String(iv):'2'});careRender()}
  catch(e){$('#view').innerHTML=`<div class="setup"><div class="card"><h3 style="margin-top:0">Cannot open the care chart</h3><p>${esc(e.message)}</p>${APP==='care'&&carerSess()?'<div class="act"><button class="b" data-act="carerOut">Sign out</button></div>':''}</div></div>`}}
 /* ---- carer link for a duty, family link for a customer (office side) ---- */
 const newSecret=()=>(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');
@@ -1808,10 +1808,12 @@ function fileDel(id){const f=db.files.find(x=>x.id===id);if(!f)return;
 /* ============ Swayam Care app: care dashboard, patients, carers (no billing) ============ */
 // APP is 'care' on the separate Swayam Care deployment (app-mode.js), or with ?app=care for testing
 const APP=new URLSearchParams(location.search).get('app')||window.SSC_APP||'office';
-const isCareTeam=()=>store.role==='care';
+const isCareTeam=()=>store.role==='care'||(APP==='care'&&store.role==='master');
 const isMaster=()=>store.role==='master';
 // care screens (dashboard, charts, family and carer links) live in Swayam Care; the Master passcode sees them everywhere
-const careOn=()=>APP==='care'||isMaster();
+const careOn=()=>true;
+// carer and family links are managed in Swayam Care (and by Master anywhere)
+const linksOn=()=>APP==='care'||isMaster();
 const CARE_URL_DEF='https://carerwithswayam.vercel.app/',OFFICE_URL_DEF='https://swayamseniorcare.vercel.app/';
 const here=()=>`${location.origin}${location.pathname}`;
 const careBase=()=>APP==='care'?here():(db.settings.careUrl||CARE_URL_DEF);
@@ -1836,15 +1838,9 @@ function patientCare(c){const a=activeAsg(c.id)[0],st=a?staff(a.staff_id):null,l
   const turnOver=T.last&&now-new Date(T.last.created).getTime()<24*36e5?now-T.next:0;
   return {c,a,st,s,sc,T,lastV,lastAll,chart:careUI.chart,interval:careUI.interval,noRead,readOver:readOver>0?readOver:0,turnOver:turnOver>0?turnOver:0,noPhone:String(c.phone||'').replace(/\D/g,'').length<10}}
  finally{CK=keepCK;Object.assign(careUI,keepUI)}}
-let cdF='attn',cdTimer=0;
-function rCare(){const pc=db.customers.filter(c=>c.status!=='Closed').map(patientCare);
- const score=p=>(p.s.worst===2?100:0)+(p.readOver?40:0)+(p.noRead?10:0)+(p.turnOver?30:0)+(p.s.worst===1?20:0)+(p.noPhone?5:0)+(p.a?1:0);
- pc.sort((x,y)=>score(y)-score(x)||String(x.c.name).localeCompare(String(y.c.name)));
- const attn=pc.filter(p=>score(p)>=5),list=cdF==='attn'?attn:cdF==='duty'?pc.filter(p=>p.a):pc;
- const k=(l,n,cl='',sub='')=>`<div class="kpi ${cl}"><small>${l}</small><b>${n}</b>${sub?`<div class="m" style="font-size:12px">${sub}</div>`:''}</div>`;
- const pd=pc.filter(p=>p.a),due=pd.reduce((t,p)=>t+p.sc.due,0),ok=pd.reduce((t,p)=>t+p.sc.on+p.sc.late,0),onT=pd.reduce((t,p)=>t+p.sc.on,0);
- const vit=(p,key,lab,val)=>{const L=p.s.lv[key];return `<span class="vt ${L===2?'a':L===1?'w':L===0?'n':''}"><small>${lab}</small>${val??'–'}</span>`};
- const tile=p=>{const c=p.c,s=p.s,L=s.lv,lv=s.v.length?s.v[s.v.length-1]:p.lastV,col=s.worst===2?'a':s.worst===1?'w':s.v.length?'n':'';
+/* one patient's care tile: dashboard and patient summary */
+const vit=(p,key,lab,val)=>{const L=p.s.lv[key];return `<span class="vt ${L===2?'a':L===1?'w':L===0?'n':''}"><small>${lab}</small>${val??'–'}</span>`};
+function careTile(p,acts=true){const c=p.c,s=p.s,L=s.lv,lv=s.v.length?s.v[s.v.length-1]:p.lastV,col=s.worst===2?'a':s.worst===1?'w':s.v.length?'n':'';
   const bp=lv&&lv.bp?esc(lv.bp):null,tv=lv&&lv.temp?esc(tStr(lv)):null;
   return `<div class="ptile ${col}"><div class="pt-h"><b>${esc(c.name)}</b><span class="tag ${col==='a'?'r':col==='w'?'w':col==='n'?'g':''}">${esc(statusTitle(s))}</span></div>
   <div class="m">${p.st?`${esc(sLabel(p.st))} · ${esc(p.a.shift)}`:'<span style="color:var(--bad)">No carer on duty</span>'} · ${p.chart==='critical'?'ICU':'Simple'} · every ${p.interval} h</div>
@@ -1852,12 +1848,19 @@ function rCare(){const pc=db.customers.filter(c=>c.status!=='Closed').map(patien
   <div class="pt-c">${p.readOver?`<span class="tag r">Reading overdue ${durTxt(p.readOver)}</span>`:''}${p.noRead?'<span class="tag w">No readings this chart day</span>':''}${p.turnOver?`<span class="tag r">Turn overdue ${durTxt(p.turnOver)}</span>`:''}
   <span class="tag ${s.done.size===HYG.length?'g':''}">Hygiene ${s.done.size}/${HYG.length}</span><span class="tag ${s.bal<0?'w':''}">Balance ${s.bal>0?'+':''}${s.bal} ml</span>${p.a&&p.sc.due?`<span class="tag">${p.sc.on}/${p.sc.due} on time</span>`:''}${p.noPhone?'<span class="tag w">Add patient mobile</span>':''}</div>
   <div class="m" style="font-size:12px">${p.lastAll?`Last entry ${fmtT(p.lastAll.created)} (${minsAgo(p.lastAll.created)})${p.lastAll.carer?' · '+esc(p.lastAll.carer):''}`:'No entries yet'}</div>
-  <div class="row" style="gap:6px;margin-top:8px"><button class="b s p" data-act="adminCare" data-id="${c.id}">📈 Chart</button><button class="b s" data-act="openCust" data-id="${c.id}">${isCareTeam()?'Patient':'Customer'}</button>${p.st&&p.st.phone?`<a class="b s" href="tel:${esc(intlNum(p.st.phone)?'+'+intlNum(p.st.phone):p.st.phone)}">📞 Carer</a>`:''}</div></div>`};
+  ${acts?`<div class="row" style="gap:6px;margin-top:8px"><button class="b s p" data-act="adminCare" data-id="${c.id}">📈 Chart</button><button class="b s" data-act="openCust" data-id="${c.id}">${isCareTeam()?'Patient':'Customer'}</button>${p.st&&p.st.phone?`<a class="b s" href="tel:${esc(intlNum(p.st.phone)?'+'+intlNum(p.st.phone):p.st.phone)}">📞 Carer</a>`:''}</div>`:''}</div>`}
+let cdF='attn',cdTimer=0;
+function rCare(){const pc=db.customers.filter(c=>c.status!=='Closed').map(patientCare);
+ const score=p=>(p.s.worst===2?100:0)+(p.readOver?40:0)+(p.noRead?10:0)+(p.turnOver?30:0)+(p.s.worst===1?20:0)+(p.noPhone?5:0)+(p.a?1:0);
+ pc.sort((x,y)=>score(y)-score(x)||String(x.c.name).localeCompare(String(y.c.name)));
+ const attn=pc.filter(p=>score(p)>=5),list=cdF==='attn'?attn:cdF==='duty'?pc.filter(p=>p.a):pc;
+ const k=(l,n,cl='',sub='')=>`<div class="kpi ${cl}"><small>${l}</small><b>${n}</b>${sub?`<div class="m" style="font-size:12px">${sub}</div>`:''}</div>`;
+ const pd=pc.filter(p=>p.a),due=pd.reduce((t,p)=>t+p.sc.due,0),ok=pd.reduce((t,p)=>t+p.sc.on+p.sc.late,0),onT=pd.reduce((t,p)=>t+p.sc.on,0);
  $('#view').innerHTML=`<div class="bar" style="margin-bottom:6px"><div style="flex:1;min-width:0"><h2 style="margin:0">Care dashboard</h2><div class="m" style="font-size:13px">Chart day ${fmtD(todayChart())} · from ${String(db.settings.chartStart||9).padStart(2,'0')}:00 · refreshes every 3 min</div></div><button class="b s" data-act="cdRefresh">↻ Refresh</button></div>
  <div class="grid cdk">${k('Patients in care',pc.length,'',`${pc.filter(p=>p.a).length} with a carer on duty`)}${k('Alerts',pc.filter(p=>p.s.worst===2).length,pc.some(p=>p.s.worst===2)?'bad':'')}${k('Needs watching',pc.filter(p=>p.s.worst===1).length,pc.some(p=>p.s.worst===1)?'warn':'')}
  ${k('Readings overdue',pc.filter(p=>p.readOver).length,pc.some(p=>p.readOver)?'bad':'')}${k('Turns overdue',pc.filter(p=>p.turnOver).length,pc.some(p=>p.turnOver)?'bad':'')}${k('Punctuality today',due?Math.round(onT/due*100)+'%':'–','',due?`${onT} on time · ${ok-onT} late · ${due-ok} missed`:'no readings due yet')}</div>
  <div class="chips" style="margin:12px 0">${[['attn',`Needs attention (${attn.length})`],['duty','On duty'],['all','All patients']].map(([x,l])=>`<button class="${cdF===x?'on':''}" data-act="cdF" data-k="${x}">${l}</button>`).join('')}</div>
- <div class="ptiles">${list.map(tile).join('')||`<p class="m">${cdF==='attn'?'Nothing needs attention right now.':'No patients in care.'}</p>`}</div>`;
+ <div class="ptiles">${list.map(p=>careTile(p)).join('')||`<p class="m">${cdF==='attn'?'Nothing needs attention right now.':'No patients in care.'}</p>`}</div>`;
  clearInterval(cdTimer);cdTimer=setInterval(async()=>{if(tab!=='care'||document.hidden||$('#modal.on')){if(tab!=='care')clearInterval(cdTimer);return}try{await loadAll();if(tab==='care'&&!$('#modal.on'))rCare()}catch(e){}},180000)}
 
 /* care team: patient list and patient page (care only) */
@@ -1869,10 +1872,13 @@ function rPatients(){const list=db.customers.filter(c=>filters.cst==='All'||(fil
  <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button><button class="b s" data-act="adminCare" data-id="${c.id}">📈 Chart</button>${callWa(c.phone,c.name,true,'cust',c.id)}</div></div>`}).join('')||'<p class="m">No patients.</p>'}</div>`;
  $('#cst').onchange=e=>{filters.cst=e.target.value;rPatients()}}
 function carePatient(id,tk){const c=cust(id);if(!c)return;const L=lead(c.lead_id),N=nokOf(c),asgs=db.assignments.filter(a=>a.customer_id===id).sort((a,b)=>a.start_date<b.start_date?1:-1);
- const ptab=tk||(window._ptab&&window._ptab.id===id?window._ptab.k:'care');window._ptab={id,k:ptab};
+ const ptab=tk||(window._ptab&&window._ptab.id===id?window._ptab.k:'summary');window._ptab={id,k:ptab};
  const kv=(k,x)=>x?`<div class="r"><span class="m">${k}</span><span>${x}</span></div>`:'';
  let body='';
- if(ptab==='care')body=`<div class="bar"><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button></div>
+ if(ptab==='summary'){const pc=patientCare(c);body=`<div class="ptiles" style="grid-template-columns:1fr">${careTile(pc,false)}</div>
+  <div class="row" style="margin-top:12px;gap:8px"><button class="b p" data-act="cpSum" data-id="${id}" data-k="family">📊 Full summary &amp; trends</button><button class="b p wa" data-act="cpSum" data-id="${id}" data-k="report">📤 Share PDF on WhatsApp</button><button class="b" data-act="cpSum" data-id="${id}" data-k="vitals">📈 Charts</button></div>
+  <p class="hint">The PDF is stamped with the date and time it was made. Share sends it to ${esc(N.name||'the NOK')} on WhatsApp (on a laptop it downloads, then WhatsApp opens).</p>`}
+ else if(ptab==='care')body=`<div class="bar"><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button></div>
   <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Shift</th><th>Dates</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id);return `<tr><td>${esc(st?sLabel(st):'?')}<div class="m">${st?esc(st.carer_id||''):''}</div></td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n" style="white-space:nowrap"><button class="b s" data-act="carerLink" data-id="${a.id}">Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> <button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No carer assigned yet.</p>'}`;
  else if(ptab==='details')body=`<div class="dash d2"><div class="panel"><h4>Patient</h4><div class="slist">${kv('Mobile',c.phone?esc(c.phone):'<b style="color:var(--warn)">not added – needed for carer sign-in</b>')}${kv('Age',esc(c.age||(L&&L.age)||''))}${kv('Gender',esc(c.gender||(L&&L.gender)||''))}${kv('Address',esc(c.address))}</div><div class="row">${callWa(c.phone,c.name,true,'cust',id)}</div>
   <h4 style="margin-top:14px">Next of kin</h4>${N.name||N.phone?`<div class="slist">${kv('Name',esc(N.name))}${kv('Relationship',esc(N.rel))}${kv('Phone',esc(N.phone))}</div><div class="row">${callWa(N.phone,N.name,true,'cust',id)}</div>`:'<p class="m">Not added.</p>'}
@@ -1881,11 +1887,11 @@ function carePatient(id,tk){const c=cust(id);if(!c)return;const L=lead(c.lead_id
  else body=filesPanel(c);
  modal(esc(c.name),`<div class="chips2"><span><small>Status</small><b>${esc(c.status)}</b></span><span><small>Carer on duty</small><b>${esc(activeAsg(id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean).join(', ')||'none')}</b></span><span><small>Since</small><b>${fmtD(c.start_date)||'–'}</b></span></div>
  ${c.pinned_note?`<div class="pin"><div style="flex:1"><b>★ Important note</b><div>${esc(c.pinned_note)}</div></div><button class="b s" data-act="pinEdit" data-id="${id}" title="Edit">✎</button></div>`:`<div style="margin-top:8px"><button class="b s" data-act="pinEdit" data-id="${id}">☆ Add important note</button></div>`}
- <div class="tabs">${[['care','Care & duty'],['details','Details'],['files','Files']].map(([k,l])=>`<button class="${ptab===k?'on':''}" data-act="ptab" data-k="${k}" data-id="${id}">${l}</button>`).join('')}</div>${body}`,{wide:1})}
+ <div class="tabs">${[['summary','Summary'],['care','Care & duty'],['details','Details'],['files','Files']].map(([k,l])=>`<button class="${ptab===k?'on':''}" data-act="ptab" data-k="${k}" data-id="${id}">${l}</button>`).join('')}</div>${body}`,{wide:1})}
 
 /* account page for the care team: device lock, refresh, sign out */
 function rMe(){const lk=!!lockCfg();
- $('#view').innerHTML=`<h2>Account</h2><div class="card" style="max-width:560px"><h4 style="margin-top:0">Signed in as care team</h4><p class="m">You see patients, carers, duties, care charts and files. Billing stays in the office app.</p>
+ $('#view').innerHTML=`<h2>Account</h2><div class="card" style="max-width:560px"><h4 style="margin-top:0">Signed in as ${store.role==='master'?'Master':'care team'}</h4><p class="m">You see patients, carers, duties, care charts and files. Billing stays in Swayam Office.</p>
  <div class="row"><button class="b" data-act="cdRefresh">↻ Refresh data</button>${lk?'<button class="b" data-act="lockOff">Turn off fingerprint lock</button>':'<button class="b p" data-act="lockSet">🔒 Use fingerprint / PIN to open</button>'}<button class="b d" data-act="signout">Sign out</button></div></div>`}
 
 /* ---- carer sign-in (Swayam Care app) ---- */
@@ -1916,9 +1922,32 @@ function carerHome(){const s=carerSess();if(!s){careSignIn();return}
  document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{window._pickAll=false;window._duty=s.duties[+b.dataset.pk];careBoot('carer',window._duty.link,s.url)})}
 // bar on top of the carer chart inside the Swayam Care app
 function sessBar(){const s=APP==='care'&&CK&&CK.mode==='carer'&&carerSess();if(!s)return '';
- return `<div class="sessbar"><span class="m">Signed in · ${esc(s.phone)}</span><span class="sp"></span>${!lockCfg()&&window.PublicKeyCredential?'<button class="b s" data-act="lockSet">🔒 Use fingerprint</button>':''}${s.duties.length>1?'<button class="b s" data-act="carerSwitch">Switch patient</button>':''}<button class="b s" data-act="carerAdd" title="Sign in for another patient you care for">+ Patient</button><button class="b s" data-act="carerOut">Sign out</button></div>`}
+ return `<div class="sessbar"><span class="m">Signed in · ${esc(s.phone)}</span><span class="sp"></span>${!lockCfg()&&window.PublicKeyCredential?'<button class="b s" data-act="lockSet">🔒 Use fingerprint</button>':''}${s.duties.length>1?'<button class="b s" data-act="carerSwitch">Switch patient</button>':''}<button class="b s" data-act="carerAdd" title="Sign in for another patient you care for">+ Patient</button><button class="b s" data-act="carerMe">👤 My profile</button><button class="b s" data-act="carerOut">Sign out</button></div>`}
 
 /* ============ actions ============ */
+/* passkey reset: office and Master only */
+function pkMenu(sid){const s=staff(sid);if(!s)return;const rule=`last 4 digits of the Aadhaar (${s.aadhaar?String(s.aadhaar).replace(/\D/g,'').slice(-4):'not saved'}) + last 4 digits of the patient's mobile`;
+ modal(`Passkey – ${esc(sLabel(s))}`,`<p>${s.passkey?'<b>A reset passkey is in use.</b> It works for every patient this carer is on duty with.':`<b>Passkey now:</b> ${rule}.`}</p>
+ <div class="row" style="gap:8px"><button class="b p" data-act="pkSet" data-id="${sid}" data-k="new">Make a new passkey</button>${s.passkey?`<button class="b" data-act="pkSet" data-id="${sid}" data-k="rule">Go back to the Aadhaar rule</button>`:''}<button class="b" data-act="pkUnlock" data-id="${sid}">Unlock sign-in</button></div>
+ <p class="hint">A new passkey is shown once: send it to the carer. Unlock clears the 15-minute lock after 5 wrong tries.</p><div id="pkOut"></div>`)}
+async function pkSet(sid,mode){const s=staff(sid);if(mode==='new'&&!confirm(`Make a new passkey for ${s.name}? Their current passkey stops working.`))return;
+ try{const j=await remote('passkeySet',{staff_id:sid,mode:mode==='rule'?'rule':'new'});s.passkey=j.pass?'set':'';
+  if(!j.pass){closeModal();render();toast('Back to the Aadhaar rule');return}
+  const msg=`Hi ${s.name}, your new Swayam Care passkey is ${j.pass}. Sign in at ${careBase()} with your mobile number ${s.phone} and this passkey. Please do not share it.`;
+  $('#pkOut').innerHTML=`<div class="card" style="margin-top:10px"><div class="m">New passkey (shown once)</div><div style="font-size:28px;font-weight:700;letter-spacing:3px">${j.pass}</div>
+  <div class="row" style="margin-top:8px">${intlNum(s.phone)?`<a class="b p wa" href="${esc(waLink(s.phone,s.name,msg))}" target="_blank" rel="noopener">💬 Send to ${esc(s.name)} on WhatsApp</a>`:''}</div></div>`;render()}
+ catch(e){toast('Not changed: '+e.message)}}
+/* carer: own profile */
+async function carerMe(){const sb=carerSess();if(!CK||!CK.profile){toast('Profile not loaded');return}const P=CK.profile;
+ modal('My profile',`<form id="cpf"><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div id="cpPh" style="width:72px;height:72px;border-radius:50%;overflow:hidden;background:#eef2ff;display:grid;place-items:center">${P.photo?`<img src="${P.photo}" style="width:100%;height:100%;object-fit:cover" alt="">`:'👤'}</div>
+ <div><b>${esc(P.name)}</b><div class="m">${esc(P.carer_id)} · ${esc(P.type)} · 📞 ${esc(P.phone)}</div><button type="button" class="b s" id="cpPick" style="margin-top:6px">Change photo</button></div></div>
+ <div class="g">${F.t('Alternate phone','alt_phone',P.alt_phone,{type:'tel'})}${F.t('Languages','languages',P.languages)}${F.t('Food preference','food',P.food)}${F.t('Address','address',P.address,{wide:1})}${F.t('Emergency contact name','emergency_name',P.emergency_name)}${F.t('Emergency contact phone','emergency_phone',P.emergency_phone,{type:'tel'})}</div>
+ <p class="hint">Your mobile number and Aadhaar are changed only by the Swayam office, because sign-in uses them.</p>
+ <div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p" id="cpGo">Save</button></div></form>`,{mount:()=>{let photo=null;
+  $('#cpPick').onclick=async()=>{const f=await pickFile('image/*');if(!f)return;try{photo=await shrink(f,800);$('#cpPh').innerHTML=`<img src="${photo}" style="width:100%;height:100%;object-fit:cover" alt="">`}catch(e){toast('Cannot read that image')}};
+  $('#cpf').onsubmit=async e=>{e.preventDefault();const b=$('#cpGo');b.disabled=true;b.textContent='Saving…';const f=fdata(e.target);
+   try{const r=await fetch(sb.url,{method:'POST',body:JSON.stringify({action:'carerProfile',link:CK.link,profile:f,...(photo?{photo:photo.slice(photo.indexOf(',')+1),photo_mime:'image/jpeg'}:{})})});const j=JSON.parse(await r.text());if(!j.ok)throw new Error(j.error||'Failed');
+    CK.profile=j.profile;closeModal();toast('Profile saved')}catch(err){b.disabled=false;b.textContent='Save';toast('Not saved: '+err.message)}}}})}
 const A={
  tab:d=>{tab=d.t;render();window.scrollTo(0,0)},
  drawer:()=>document.body.classList.toggle('drawer'),
@@ -1944,6 +1973,8 @@ const A={
  lockSet:async()=>{try{await lockOn();toast('Fingerprint / PIN lock is on for this phone');if(CK&&CK.mode==='carer')careRender();else render()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on: '+e.message)}},
  lockOff:async()=>{try{if(await verifyUser()){localStorage.removeItem('ssc_lock');render();toast('Lock turned off')}}catch(e){}},
  carerOut:()=>{if(confirm('Sign out of Swayam Care on this phone?')){localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');location.hash='';location.reload()}},
+ pkMenu:d=>pkMenu(d.id),pkSet:d=>pkSet(d.id,d.k),pkUnlock:async d=>{try{await remote('passkeyUnlock',{staff_id:d.id});toast('Sign-in unlocked')}catch(e){toast(e.message)}},carerMe:()=>carerMe(),
+ cpSum:d=>{adminCare(d.id);careUI.sec=d.k;careRender()},
  carerSwitch:()=>{window._pickAll=true;carerHome()},carerAdd:()=>{const s=carerSess();careSignIn('Enter the passkey for your other patient.','carer',{url:s.url,phone:s.phone});const b=document.createElement('button');b.className='b';b.type='button';b.textContent='Back to my chart';b.style.marginTop='10px';b.onclick=()=>carerHome();$('#si').after(b)},profLink:d=>profLinkForm(d.id),fileAdd:d=>fileAdd(d.id),fileDel:d=>fileDel(d.id),fileOpen:d=>{const f=db.files.find(x=>x.id===d.id);if(f)openFile(f.drive_id,f.name)},
  aadView:(d,el)=>{const s=staff(d.id),sp=$('#aad_'+d.id);if(!s||!sp)return;const show=el.textContent==='View';sp.textContent=show?s.aadhaar:maskA(s.aadhaar);el.textContent=show?'Hide':'View'},
  catDel:d=>{const c=[...(db.settings.catalog||[])];c.splice(+d.i,1);db.settings.catalog=c;saveSettings();render()},
@@ -1999,9 +2030,9 @@ document.addEventListener('visibilitychange',()=>{const c=lockCfg();if(!c||locke
 function setupScreen(err){
  $('#view').innerHTML=`<div class="setup"><h2>Welcome</h2>${err?`<p class="hint w">${esc(err)}</p>`:''}
  <form id="gs" class="card"><h3 style="margin-top:0">Connect to Google Sheet (recommended)</h3><div class="g" style="grid-template-columns:1fr">
- ${F.t('Apps Script web app URL','url','',{req:1,ph:'https://script.google.com/macros/s/…/exec'})}${F.t('Passcode','token','',{type:'password',req:1})}</div><div class="act"><button class="b p">Connect</button></div></form>
+ ${F.t('Apps Script web app URL','url',new URLSearchParams(location.hash.slice(1)).get('u')||localStorage.getItem('ssc_lasturl')||'',{req:1,ph:'https://script.google.com/macros/s/…/exec'})}${F.t('Passcode','token','',{type:'password',req:1})}</div><div class="act"><button class="b p">Connect</button></div></form>
  <form id="lo" class="card" style="margin-top:12px"><h3 style="margin-top:0">Try on this device only</h3><p class="m">Data stays in this browser. You can connect to the Google Sheet later; download a backup first.</p><div class="act"><button class="b">Use this device only</button></div></form></div>`;
- $('#gs').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target);Object.assign(store,{mode:'sheet',url:f.url.trim(),token:f.token});
+ $('#gs').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target);Object.assign(store,{mode:'sheet',url:f.url.trim(),token:f.token});localStorage.setItem('ssc_lasturl',store.url);if(location.hash)history.replaceState(null,'',location.pathname);
   try{await loadAll();localStorage.setItem('ssc_cfg',JSON.stringify(store));shell()}catch(x){setupScreen('Could not connect: '+x.message)}};
  $('#lo').onsubmit=async e=>{e.preventDefault();Object.assign(store,{mode:'local'});localStorage.setItem('ssc_cfg',JSON.stringify(store));await loadAll();shell()}}
 (async function(){
