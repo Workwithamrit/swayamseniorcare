@@ -17,7 +17,7 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 12;
+var API_VERSION = 13;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
@@ -166,6 +166,18 @@ function route_(req, meta) {
   meta.role = role;
   if (!role) { cache.put('bad_token', String(bad + 1), 900); return { ok: false, error: 'Wrong passcode' }; }
   if (req.epoch && String(req.epoch) !== epoch_()) return { ok: false, signedOut: true, error: 'This device was signed out by the Master. Please sign in again.' };
+  // the apps' save queue: up to 25 changes in one request, applied in order (each with the same checks as on its own)
+  if (req.action === 'batch') {
+    var out = [];
+    (req.ops || []).slice(0, 25).forEach(function (o) {
+      var sub = {}; Object.keys(o || {}).forEach(function (k) { sub[k] = o[k]; });
+      sub.token = req.token; sub.epoch = req.epoch;
+      if (sub.action === 'batch' || String(sub.action || '').indexOf('carer') === 0) { out.push({ ok: false, error: 'Not allowed in a batch' }); return; }
+      try { out.push(route_(sub, {})); } catch (err) { out.push({ ok: false, error: String(err) }); }
+    });
+    mirrorSoon_();
+    return { ok: true, results: out };
+  }
   if (req.action === 'signoutAll') {
     if (role !== 'master') return { ok: false, error: 'Only the Master can sign out all devices' };
     var ep = String(Date.now());
@@ -182,6 +194,7 @@ function route_(req, meta) {
       var data = {};
       configIn_();
       moveLogs_();
+      mirrorSoon_();
       Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : t === 'staff' ? staffOut_() : readAll_(t); });
       return { ok: true, version: API_VERSION, role: role, epoch: epoch_(), data: data };
     }
@@ -206,7 +219,7 @@ function route_(req, meta) {
 function after_(t, row) {
   try {
     if (t === 'settings' && row && row.id === 'main') { configOut_(JSON.parse(row.json || '{}')); mirror_(); }
-    if (t === 'customers' || t === 'staff' || t === 'assignments') mirror_();
+    if (t === 'customers' || t === 'staff' || t === 'assignments') { PropertiesService.getScriptProperties().setProperty('MIRROR_DIRTY', '1'); mirrorSoon_(); }
   } catch (err) { console.warn(JSON.stringify({ app: 'swayam', sync: t, error: String(err) })); }
 }
 
@@ -335,6 +348,32 @@ function login_(req) {
   } finally { lock.releaseLock(); }
 }
 
+/* One carer entry. The time is when the carer tapped (sent by the app's save queue), but only if it is
+ * between 10 minutes before and 2 minutes after the script's own clock; otherwise the script's time is
+ * used, so a wrong phone clock cannot backdate an entry. */
+function tapTime_(at) {
+  var now = Date.now(), t = Date.parse(at || '');
+  return new Date(t && t >= now - 600000 && t <= now + 120000 ? t : now).toISOString();
+}
+function carerSaveOne_(row, at, a, c, st, logs) {
+  var cur = row.id ? logs.filter(function (x) { return x.id === row.id; })[0] : null, t = tapTime_(at);
+  if (cur && cur.assignment_id !== a.id) return { ok: false, error: 'You can only edit your own entries' };
+  delete row.deleted; delete row.deleted_by;
+  row.customer_id = a.customer_id; row.assignment_id = a.id; row.staff_id = a.staff_id; row.carer = st.name || '';
+  if (cur) { row.created = cur.created; row.edited = t; } else { row.id = row.id || Utilities.getUuid(); row.created = t; row.edited = ''; }
+  logSave_(row, c, st.name || 'Carer');
+  if (cur) logs[logs.indexOf(cur)] = row; else logs.push(row);
+  return { ok: true, row: row };
+}
+function carerDelOne_(id, a, c, st, logs, strict) {
+  var d = logs.filter(function (x) { return x.id === id; })[0];
+  if (!d) return strict ? { ok: false, error: 'Entry not found' } : { ok: true }; // already removed: nothing to do
+  if (d.assignment_id !== a.id || (d.kind !== 'task' && d.kind !== 'turn')) return { ok: false, error: 'Only your own checklist ticks and turns can be removed' };
+  logDelete_(d.id, c.id, st.name || 'Carer');
+  logs.splice(logs.indexOf(d), 1);
+  return { ok: true };
+}
+
 /* ---------- carer links ----------
  * A carer gets a private link for one duty (assignment). The link's secret opens only that
  * patient's chart: it can read the patient's name, age, gender and next of kin, read the care logs
@@ -366,13 +405,18 @@ function carer_(req) {
         duty: { id: a.id, shift: a.shift, interval: a.interval || '2', chart: a.chart || 'daily', start_date: a.start_date, end_date: a.end_date },
         company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo, logs: logs };
     }
-    if (req.action === 'carerSave') {
-      var row = req.row || {}, cur = row.id ? logsOf_(c).filter(function (x) { return x.id === row.id; })[0] : null;
-      if (cur && cur.assignment_id !== a.id) return { ok: false, error: 'You can only edit your own entries' };
-      row.customer_id = a.customer_id; row.assignment_id = a.id; row.staff_id = a.staff_id; row.carer = st.name || '';
-      if (cur) { row.created = cur.created; row.edited = now; } else { row.id = row.id || Utilities.getUuid(); row.created = now; row.edited = ''; }
-      logSave_(row, c, st.name || 'Carer');
-      return { ok: true, row: row };
+    if (req.action === 'carerSave') return carerSaveOne_(req.row || {}, '', a, c, st, logsOf_(c));
+    // the app's save queue: several entries in one request, in the order they were made
+    if (req.action === 'carerBatch') {
+      var logs = logsOf_(c), res = [];
+      (req.ops || []).slice(0, 25).forEach(function (o) {
+        try {
+          if (o.op === 'save') res.push(carerSaveOne_(o.row || {}, o.at, a, c, st, logs));
+          else if (o.op === 'del') res.push(carerDelOne_(o.id, a, c, st, logs));
+          else res.push({ ok: false, error: 'Unknown change' });
+        } catch (err) { res.push({ ok: false, error: String(err) }); }
+      });
+      return { ok: true, results: res };
     }
     if (req.action === 'carerProfile') {
       var cur2 = readAll_('staff').filter(function (x) { return x.id === a.staff_id; })[0];
@@ -387,12 +431,7 @@ function carer_(req) {
       upsert_('staff', cur2); after_('staff', cur2);
       return { ok: true, profile: carerProfileOut_(cur2) };
     }
-    if (req.action === 'carerDelete') {
-      var d = logsOf_(c).filter(function (x) { return x.id === req.id; })[0];
-      if (!d || d.assignment_id !== a.id || (d.kind !== 'task' && d.kind !== 'turn')) return { ok: false, error: 'Only your own checklist ticks and turns can be removed' };
-      logDelete_(d.id, c.id, st.name || 'Carer');
-      return { ok: true };
-    }
+    if (req.action === 'carerDelete') return carerDelOne_(req.id, a, c, st, logsOf_(c), true);
     return { ok: false, error: 'Unknown action' };
   } finally { lock.releaseLock(); }
 }
@@ -605,6 +644,13 @@ var MIRROR_ = {
   Carers: ['id', 'carer_id', 'name', 'type', 'gender', 'phone', 'languages', 'status'],
   Duties: ['id', 'patient', 'carer', 'carer_id', 'shift', 'start_date', 'end_date', 'chart', 'interval', 'carer_link_on']
 };
+// the Logs Sheet copies are rewritten at most once a minute; a later request catches up
+function mirrorSoon_() {
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty('MIRROR_DIRTY') !== '1' || Date.now() - +(p.getProperty('MIRROR_AT') || 0) < 60000) return;
+  p.setProperty('MIRROR_AT', String(Date.now())); p.deleteProperty('MIRROR_DIRTY');
+  try { mirror_(); } catch (err) { console.warn(JSON.stringify({ app: 'swayam', mirror: String(err) })); }
+}
 function mirror_() {
   var id = sheetId_(cfg_().logsSheet || ''); if (!id) return;
   var bk = book_(id), cs = readAll_('customers'), st = readAll_('staff'), byC = {}, byS = {};

@@ -103,6 +103,9 @@ html,body{overflow-x:hidden}
 .ccard .hd{display:flex;gap:10px;align-items:center}
 .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px;overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}.av.sm{width:26px;height:26px;font-size:10px}.avn{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
 .tipx{position:fixed;z-index:300;width:min(300px,calc(100vw - 24px))}.tip-b{background:#111827;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 10px 28px rgba(0,0,0,.28)}.tip-b b{font-size:15px}.tip-b p{margin:4px 0 10px;font-size:14px;line-height:1.45;color:#e5e7eb}.tip-f{display:flex;align-items:center;gap:6px}.tip-f .m{color:#9ca3af;font-size:12px;flex:1}.tip-a{position:absolute;width:12px;height:12px;background:#111827;transform:rotate(45deg)}.tip-on{outline:3px solid #f59e0b!important;outline-offset:2px;border-radius:8px}
+.undob{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:250;background:#111827;color:#fff;border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 20px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 24px)}
+.cqs{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:240;background:#fef9c3;color:#713f12;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.12)}.cqs.ok{background:#dcfce7;color:#14532d}.cqs.warn{background:#ffedd5;color:#7c2d12}.cqs.bad{background:#fee2e2;color:#7f1d1d}
+.csd{background:#fff;border:1px solid var(--line);border-radius:12px;margin-top:12px;padding:0 12px}.csd>summary{cursor:pointer;padding:12px 0;font-weight:600;list-style:none;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.csd>summary::-webkit-details-marker{display:none}.csd>summary::before{content:'▸';color:var(--mut)}.csd[open]>summary::before{content:'▾'}.csd[open]>summary{border-bottom:1px solid var(--line);margin-bottom:4px}.csd>summary .m{font-weight:400}
 .rpl{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}.rpc{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px}
 .ccard .ln{font-size:13.5px;color:#374151;display:flex;gap:7px;align-items:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ccard .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
@@ -314,7 +317,7 @@ const store={mode:'',url:'',token:''};let cfgGap=false;
 let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],vendor_offerings:[],files:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
 let queue=Promise.resolve();
 const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.textContent=t;e.style.background=c||''}})};
-let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=12;
+let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=13;
 // Master signed out every device: drop this device's sign-in and start again
 function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
 const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
@@ -334,7 +337,30 @@ async function remote(action,payload={}){
  let r;try{r=await fetch(store.url,{method:'POST',body:JSON.stringify({token:store.token,epoch:store.epoch||'',action,...payload})})}catch(e){throw new Error('No connection to the Google Sheet script ('+e.message+')')}
  const txt=await r.text();let j;try{j=JSON.parse(txt)}catch(e){throw new Error('The script sent back a web page instead of data. Check the deployment has "Who has access: Anyone" and the URL ends in /exec, then make a New version.')}
  if(!j.ok){if(j.signedOut)forceOut(j.error);throw new Error(j.error||'Request failed')}return j}
+/* save queue (office and care team): every change shows at once, is kept on this device and sent in order,
+   up to 20 at a time; repeated saves of the same record before sending collapse into the last one */
+let obq=(()=>{try{return JSON.parse(localStorage.getItem('ssc_outbox')||'[]')}catch(e){return[]}})(),obT=0,obBusy=false,obWait=0;
+const obPut=()=>{try{localStorage.setItem('ssc_outbox',JSON.stringify(obq))}catch(e){}};
 function enqueue(action,payload){
+ if(scriptVer&&scriptVer<NEED_VER)return enqueueOne(action,payload);
+ const k=action==='upsert'?payload.table+':'+payload.row.id:'',i=k?obq.findIndex(o=>!o.s&&o.k===k):-1,op={k,action,...payload};
+ if(i>=0)obq[i]=op;else obq.push(op);obPut();setSync(`Saving ${obq.length}…`,'#fef9c3');clearTimeout(obT);obT=setTimeout(obFlush,350)}
+async function obFlush(){clearTimeout(obT);if(obBusy||!obq.length)return;obBusy=true;
+ const b=[];let size=0;for(const o of obq){const n=JSON.stringify(o).length;if(b.length>=20||(b.length&&size+n>400000))break;b.push(o);size+=n}
+ b.forEach(o=>o.s=1);
+ try{const j=await remote('batch',{ops:b.map(({k,s,...o})=>o)});
+  b.forEach((o,i)=>{const x=(j.results||[])[i];if(!x||!x.ok){const {k,s,...pl}=o;failed.push({action:o.action,payload:pl,err:(x&&x.error)||'Not saved'});clog('save',`${o.action} ${o.table||''}: ${(x&&x.error)||'?'}`)}});
+  obq=obq.filter(o=>!b.includes(o));obPut();obWait=0}
+ catch(e){b.forEach(o=>delete o.s);obBusy=false;
+  if(/No connection|Failed to fetch|NetworkError|Load failed/i.test(e.message)){obWait=Math.min(30000,(obWait||2000)*2);setSync(`Offline · ${obq.length} waiting`,'#fee2e2');obT=setTimeout(obFlush,obWait);return}
+  b.forEach(o=>{const {k,s,...pl}=o;failed.push({action:o.action,payload:pl,err:e.message})});obq=obq.filter(o=>!b.includes(o));obPut()}
+ obBusy=false;showFail();
+ if(obq.length)obFlush();else setSync(failed.length?'Not saved':'Saved ✓',failed.length?'#fee2e2':'#dcfce7')}
+// changes still waiting are shown again after a reload, then sent
+function obReapply(){if(!obq.length)return;obq.forEach(o=>{delete o.s;if(!db[o.table])return;if(o.action==='upsert'){const i=db[o.table].findIndex(x=>x.id===o.row.id);const row=normalise(o.table,{...o.row});if(i<0)db[o.table].push(row);else db[o.table][i]=row}else if(o.action==='delete')db[o.table]=db[o.table].filter(x=>x.id!==o.id)});obFlush()}
+addEventListener('online',()=>{obFlush();if(typeof cqFlush==='function')cqFlush()});
+addEventListener('beforeunload',e=>{if(obq.length||(typeof cq!=='undefined'&&cq.length)){e.preventDefault();e.returnValue=''}});
+function enqueueOne(action,payload){
  setSync('Saving…','#fef9c3');
  queue=queue.then(()=>remote(action,payload)).then(()=>{if(!failed.length)setSync('Saved ✓','#dcfce7')},e=>{failed.push({action,payload,err:e.message});clog('save',`${action} ${payload&&payload.table||''}: ${e.message}`);setSync('Not saved','#fee2e2');showFail()})}
 async function retrySync(){const list=failed;failed=[];showFail();setSync('Saving…','#fef9c3');
@@ -350,7 +376,7 @@ async function loadAll(){
  cfgGap=Object.keys(DEFAULT_SETTINGS).some(k=>!(k in sj));
  const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
  ['logo','qr'].forEach(n=>{db.assets[n]=ar.filter(r=>r.id.startsWith('asset:'+n+':')).sort((a,b)=>+a.id.split(':')[2]-+b.id.split(':')[2]).map(r=>r.json).join('')});
- postLoad();setSync('Synced ✓')}
+ postLoad();setSync('Synced ✓');obReapply()}
 // old stage name; and once: each existing customer becomes one order with one service line, its invoices linked to it
 function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});
  if(store.mode==='sheet'&&scriptOld)return;
@@ -1509,7 +1535,7 @@ const isTodayC=()=>careUI.date===todayChart();
 const canEdit=l=>CK.mode==='admin'||(CK.mode==='carer'&&l.assignment_id===CK.duty.id);
 
 function careHead(){const P=CK.patient,day=careUI.date,s=dayStats(day),sc=schedule(day),fam=CK.mode==='family';
- const secs=fam?[['family','Overview'],['time','Timeline'],['report','Daily report']]:[['family','Summary'],['vitals','Vitals log'],['care','Hygiene & turns'],['fluid','Fluid & handover'],['time','Timeline'],['report','📤 Share PDF']];
+ const secs=fam?[['family','Overview'],['report','Daily report']]:[['family','Summary'],['vitals','Vitals log'],['care','Hygiene & turns'],['report','📤 Share PDF']];
  return `<div class="carehd"><div><div class="m">${esc(CK.company||'Swayam Senior Care')}${CK.mode==='carer'?' · carer: '+esc(CK.carer.name):fam?' · family view':''}</div><h2 style="margin:2px 0">${esc(P.name)}</h2><div class="m">${[P.age&&esc(P.age)+' yrs',esc(P.gender)].filter(Boolean).join(' · ')||'Age / gender not set'}</div></div>
  <div class="row" style="margin:0;align-items:flex-end"><label class="f" style="min-width:150px"><span>Chart date (${dayLabel()})</span><input type="date" id="cdate" value="${day}" max="${todayChart()}"></label>
  ${fam?'':`<div><div class="m" style="font-size:12px;margin-bottom:4px">Care mode</div><div class="seg">${Object.keys(CHART_T).map(k=>`<button class="${careUI.chart===k?'on':''}" data-act="cchart" data-k="${k}">${MODE_L[k]}</button>`).join('')}</div></div>
@@ -1525,7 +1551,7 @@ const fieldIn=([k,l,ph,ty],d)=>{const v=d[k]||'';
  if(ty==='s')return `<div class="f"><span>${l}</span>${qChips(k,[...new Set([...lineVals(),...(v?[v]:[])])],v)}</div>`;
  if(ty==='y')return `<div class="f"><span>${l}</span>${qChips(k,['Yes','No'],v)}</div>`;
  if(VKV[k])return `<label class="f vf" data-vk="${VKV[k]}"><span>${l} <i class="lvb"></i></span><input name="${k}" value="${esc(v)}" inputmode="decimal" enterkeyhint="next" placeholder="${esc(ph||'')}"></label>`;
- if(QML.includes(k))return `<label class="f"><span>${l}</span><input name="${k}" value="${esc(v)}" inputmode="numeric" enterkeyhint="next"><div class="qcs">${[50,100,150,200,300].map(n=>`<button type="button" class="qc" data-qv="${n}">${n}</button>`).join('')}</div></label>`;
+ if(QML.includes(k))return `<label class="f"><span>${l}</span><input name="${k}" value="${esc(v)}" inputmode="numeric" enterkeyhint="next" placeholder="ml"></label>`;
  return `<label class="f"><span>${l}</span><input name="${k}" value="${esc(v)}" ${ty!=='t'?'inputmode="decimal"':''} enterkeyhint="next" placeholder="${esc(ph||'')}"></label>`};
 // last line / tube status carries over to the next ICU reading
 const lastLines=()=>{const v=CK.logs.filter(l=>l.kind==='vitals'&&(l.cline||l.foley||l.ettt)).sort((a,b)=>a.created<b.created?1:-1)[0];return v?{cline:v.cline,foley:v.foley,ettt:v.ettt}:{}};
@@ -1596,7 +1622,7 @@ function shiftNote(s){const ho=s.ho;if(!ho)return '<p class="m">No handover yet.
  const tags=String(ho.tags||'').split(',').map(x=>x.trim()).filter(Boolean),grp=Object.entries(HTAGS).map(([g,ts])=>[g,tags.filter(t=>ts.includes(t)).join(', ')]).filter(x=>x[1]);
  const legacy=[['Mood',ho.mood],['Appetite',ho.appetite],['Sleep',ho.sleep],['Mobility',ho.mobility]].filter(x=>x[1]&&!grp.some(g=>g[0]===x[0]));
  return `<div class="slist">${[...grp,...legacy].map(([k,x])=>`<div class="r"><span class="m">${k}</span><b>${esc(x)}</b></div>`).join('')}</div>${ho.notes?`<p style="margin:8px 0 0">${esc(ho.notes)}</p>`:''}<div class="m" style="margin-top:6px">— ${esc(ho.signed)} · ${fmtTS(ho.created)}</div>`}
-function familyView(day,forPdf){const s=dayStats(day),v=s.v,sc=schedule(day),T=turns(day),last=v[v.length-1]||{};
+function familyView(day,forPdf,parts){const s=dayStats(day),v=s.v,sc=schedule(day),T=turns(day),last=v[v.length-1]||{};
  const rg=(k,f=x=>x)=>{const a=s.series(k);return a.length?`${f(Math.min(...a))}–${f(Math.max(...a))}`:''};
  const bp=v.map(bpOf).filter(Boolean),bpR=bp.length?`${Math.min(...bp.map(x=>x[0]))}/${Math.min(...bp.map(x=>x[1]))} – ${Math.max(...bp.map(x=>x[0]))}/${Math.max(...bp.map(x=>x[1]))}`:'';
  const lastBy=k=>{for(let i=v.length-1;i>=0;i--)if(String(v[i][k]||'').trim())return v[i];return {}};
@@ -1615,6 +1641,7 @@ function familyView(day,forPdf){const s=dayStats(day),v=s.v,sc=schedule(day),T=t
  ${late.length?`<div class="m" style="margin-top:6px">${late.slice(0,forPdf?8:99).map(r=>`Due ${fmtT(new Date(r.s).toISOString())}: ${r.st==='missed'?'missed':'logged '+fmtT(r.l.created)+' (+'+r.d+'m)'}`).join(' · ')}${forPdf&&late.length>8?` · +${late.length-8} more`:''}</div>`:''}</div></div>
  <div class="dash d2"><div class="panel"><h4>Carer's shift note</h4>${shiftNote(s)}</div><div class="panel"><h4>BP & pulse</h4>${lineChart(pts,[{k:'sys',l:'Systolic',c:'#2563eb'},{k:'dia',l:'Diastolic',c:'#0d9488'},{k:'pulse',l:'Pulse',c:'#ea580c',dash:1}],520,forPdf?170:200)}</div></div>`;
  const p3=`<div class="dash d2"><div class="panel"><h4>SpO₂ & temperature (°F)</h4>${lineChart(pts,[{k:'spo2',l:'SpO₂ %',c:'#16a34a'},{k:'temp',l:'Temp °F',c:'#7c3aed'}],520,forPdf?170:200)}</div><div class="panel"><h4>Timestamped care timeline</h4><div class="slist">${[...s.t.map(x=>[x.created,'✅ '+hygName(x.task)]),...T.tn.map(x=>[x.created,'🛏 '+x.pos]),...v.map(x=>[x.created,'🩺 Vitals logged'])].sort((a,b)=>a[0]<b[0]?-1:1).slice(forPdf?-12:0).map(([c,t])=>`<div class="r"><span>${esc(t)}</span><b>${fmtT(c)}</b></div>`).join('')||'<p class="m">Nothing logged yet.</p>'}</div></div></div>`;
+ if(parts)return {p0,p1,p2,p3};
  return forPdf?[p0+p1,p2,p3]:`<div class="fam">${p0}${p1}${p2}${p3}</div>`}
 /* ---- sharing: WhatsApp digest, PDF, CSV ---- */
 function digest(day){const s=dayStats(day),sc=schedule(day),T=turns(day),P=CK.patient;
@@ -1679,7 +1706,17 @@ async function careReportPdf(how){const from=$('#rfrom').value,to=$('#rto').valu
   if(intlNum(P.nok_phone)){window.open(waLink(P.nok_phone,P.nok_name,msg),'_blank');toast('PDF downloaded – attach it in the WhatsApp chat')}else toast('PDF downloaded – no NOK number saved')}
  catch(e){if(e.name!=='AbortError')toast('Could not create PDF: '+e.message)}finally{setTimeout(()=>host.remove(),30000)}}
 /* ---- page ---- */
-function careBody(){return sessBar()+careHead()+`<div>${({vitals:careVitals,care:careCare,fluid:careFluid,time:careTime,family:()=>familyView(careUI.date),report:careReport})[careUI.sec]()}</div>`}
+function careBody(){if(careUI.sec==='fluid'||careUI.sec==='time')careUI.sec='family';
+ return sessBar()+careHead()+`<div>${({vitals:careVitals,care:careCare,family:()=>CK.mode==='family'?familyView(careUI.date):careSum(),report:careReport})[careUI.sec]()}</div>`}
+/* Summary for carers and the care team: status and latest readings, then fluids & handover, timeline and trends in folds */
+const csOpen={fluid:true};
+document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('csd'))csOpen[d.dataset.k]=d.open},true);
+function careSum(){const day=careUI.date,P=familyView(day,false,true),sc=schedule(day),s=dayStats(day),hs=s.h;
+ const fold=(k,t,body)=>`<details class="csd" data-k="${k}" ${csOpen[k]?'open':''}><summary>${t}</summary>${body}</details>`;
+ return `<div class="fam">${P.p0}</div>
+ ${fold('fluid',`Fluid & handover <span class="m">· balance ${s.bal>0?'+':''}${s.bal} ml · ${hs.length?'handover '+fmtT(hs[hs.length-1].created):'no handover yet'}</span>`,careFluid())}
+ ${fold('time',`Timeline <span class="m">· ${sc.on}/${sc.due} on time${sc.late?` · ${sc.late} late`:''}${sc.missed?` · ${sc.missed} missed`:''}</span>`,careTime())}
+ ${fold('trend','Trends, hygiene &amp; turns <span class="m">· charts</span>',`<div class="fam">${P.p1}${P.p2}${P.p3}</div>`)}`}
 function careRender(){tipClose();if(CK.mode==='family'){const v=logsOn(careUI.date,'vitals'),l=v[v.length-1];careUI.chart=dayChart(careUI.date);if(l&&l.intv)careUI.interval=String(l.intv)}
  if(CK.mode!=='admin'){$('#view').innerHTML=careBody();careMount($('#view'))}else modal(`Care charts – ${esc(CK.patient.name)}`,careBody(),{wide:1,mount:careMount})}
 function careMount(root){labelTables(root);
@@ -1688,23 +1725,65 @@ function careMount(root){labelTables(root);
  const vf=$('#cvf');wireEntry(vf);if(vf)vf.onsubmit=async e=>{e.preventDefault();const f=fdata(vf),E=careUI.edit?CK.logs.find(l=>l.id===careUI.edit):null;
   if('bp_s' in f){const a=f.bp_s.replace(/\D/g,''),b=f.bp_d.replace(/\D/g,'');if((a||b)&&!(a&&b)){toast('Enter both BP numbers, e.g. 120 / 80');return}f.bp=a&&b?a+'/'+b:'';delete f.bp_s;delete f.bp_d}
   if(!VCOLS[careUI.chart].some(([k])=>String(f[k]||'').trim())&&!String(f.notes||'').trim()){toast('Enter at least one reading or a note');return}
-  CK.lastUnit=f.temp_unit;await CK.save({...(E||{id:uid(),kind:'vitals'}),...f,chart:careUI.chart,intv:careUI.interval});careUI.edit='';careRender();toast(E?'Reading updated':'Reading saved')};
+  CK.lastUnit=f.temp_unit;await CK.save({...(E||{id:uid(),kind:'vitals'}),...f,chart:careUI.chart,intv:careUI.interval});careUI.edit='';careRender();if(CK.mode!=='carer')toast(E?'Reading updated':'Reading saved')};
  root.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
- const hf=$('#chf');if(hf)hf.onsubmit=async e=>{e.preventDefault();const tags=[...hf.querySelectorAll('[data-tag].on')].map(b=>b.dataset.tag).join(', ');await CK.save({id:uid(),kind:'handover',...fdata(hf),tags});careRender();toast('Handover saved')};
+ const hf=$('#chf');if(hf)hf.onsubmit=async e=>{e.preventDefault();const tags=[...hf.querySelectorAll('[data-tag].on')].map(b=>b.dataset.tag).join(', ');await CK.save({id:uid(),kind:'handover',...fdata(hf),tags});careRender();if(CK.mode!=='carer')toast('Handover saved')};
  clearInterval(window._turnTick);if($('#turnT'))window._turnTick=setInterval(()=>{const e=$('#turnT');if(!e){clearInterval(window._turnTick);return}e.innerHTML=turnTimer()},30000)}
 async function careTask(k,el){const es=logsOn(careUI.date,'task').filter(x=>hygName(x.task)===k);
- if(el&&el.type==='checkbox'&&!el.checked&&es.length){if(!confirm(`Untick "${k}"? Its recorded time is removed.`)){el.checked=true;return}for(const e of es)await CK.del(e.id);careRender();return}
+ if(el&&el.type==='checkbox'&&!el.checked&&es.length){const gone=es.map(e=>({...e}));gone.forEach(e=>CK.del(e.id,5000));careRender();undoBar(`"${k}" unticked`,()=>{gone.forEach(e=>CK.restore(e));careRender()});return}
  if(es.length){careRender();return}
- await CK.save({id:uid(),kind:'task',task:k});careRender();toast(k+' – time recorded')}
-async function careTurn(p){await CK.save({id:uid(),kind:'turn',pos:p});careRender();toast(`Turned to ${p} – time recorded`)}
-async function careUndo(id){if(!confirm('Remove this turn? Its recorded time is removed.'))return;await CK.del(id);careRender()}
+ CK.save({id:uid(),kind:'task',task:k});careRender()}
+function careTurn(p){CK.save({id:uid(),kind:'turn',pos:p});careRender()}
+function careUndo(id){const e=CK.logs.find(x=>x.id===id);if(!e)return;const row={...e};CK.del(id,5000);careRender();undoBar('Turn removed',()=>{CK.restore(row);careRender()})}
+/* bar at the bottom with Undo, instead of a confirm box */
+function undoBar(msg,fn,ms=5000){let b=$('#undoB');if(b)b.remove();b=document.createElement('div');b.id='undoB';b.className='undob';b.setAttribute('role','status');
+ b.innerHTML=`<span>${esc(msg)}</span><button class="b s">Undo</button>`;document.body.appendChild(b);const t=setTimeout(()=>b.remove(),ms);
+ b.querySelector('button').onclick=()=>{clearTimeout(t);b.remove();fn()}}
+/* carer save queue: each tap shows at once, is kept on the phone (survives a reload or no signal) and is sent
+   in order, up to 20 at a time. Removals wait 5 seconds so Undo can cancel them. */
+let cq=[],cqT=0,cqBusy=false,cqKey='',cqCall=null,cqWait=0,cqDone=0;
+function cqInit(link,call){cqKey='ssc_cq_'+link.slice(0,16);cqCall=call;try{cq=JSON.parse(localStorage.getItem(cqKey)||'[]')}catch(e){cq=[]}
+ cq.forEach(o=>{delete o.s;if(o.op==='save'){const i=CK.logs.findIndex(x=>x.id===o.row.id);if(i<0)CK.logs.push(o.local);else CK.logs[i]=o.local}else CK.logs=CK.logs.filter(x=>x.id!==o.id)});
+ if(cq.length){careRender();cqFlush()}}
+const cqPut=()=>{try{localStorage.setItem(cqKey,JSON.stringify(cq))}catch(e){}};
+function cqSave(r){const now=new Date().toISOString(),row={...r,id:r.id||uid()},ex=CK.logs.find(x=>x.id===row.id);
+ const local={...(ex||{}),...row,created:ex?ex.created:now,edited:ex&&CK.srv.has(row.id)?now:'',carer:CK.carer.name,assignment_id:CK.duty.id,customer_id:(ex&&ex.customer_id)||''};
+ const i=CK.logs.findIndex(x=>x.id===row.id);if(i<0)CK.logs.push(local);else CK.logs[i]=local;
+ const j=cq.findIndex(o=>!o.s&&o.op==='save'&&o.row.id===row.id);
+ if(j>=0)cq[j]={...cq[j],row:{...cq[j].row,...row},local};else cq.push({op:'save',row,at:now,local});cqPut();cqKick();return local}
+function cqDel(id,hold){CK.logs=CK.logs.filter(x=>x.id!==id);cq.push({op:'del',id,nb:Date.now()+(hold||0)});cqPut();cqKick()}
+function cqRestore(row){const j=cq.findIndex(o=>!o.s&&o.op==='del'&&o.id===row.id);
+ if(j>=0){cq.splice(j,1);cqPut();if(!CK.logs.some(x=>x.id===row.id))CK.logs.push(row);cqKick()}else cqSave({...row})}
+function cqKick(){clearTimeout(cqT);cqStatus();cqT=setTimeout(cqFlush,300)}
+async function cqFlush(){clearTimeout(cqT);if(cqBusy||!cq.length||!cqCall){cqStatus();return}
+ // a removal waiting for its Undo window holds back only later changes to the same entry
+ const now=Date.now(),b=[],held=new Set();for(const o of cq){if(b.length>=20)break;const id=o.op==='save'?o.row.id:o.id;if(held.has(id))continue;if(o.nb&&o.nb>now){held.add(id);continue}b.push(o)}
+ if(!b.length){const nb=Math.min(...cq.filter(o=>o.nb).map(o=>o.nb));cqT=setTimeout(cqFlush,Math.max(200,nb-now+50));cqStatus();return}
+ cqBusy=true;b.forEach(o=>o.s=1);cqStatus();
+ try{const j=await cqCall('carerBatch',{ops:b.map(o=>o.op==='save'?{op:'save',row:o.row,at:o.at}:{op:'del',id:o.id})});
+  b.forEach((o,i)=>{const x=(j.results||[])[i]||{};
+   if(!x.ok){toast('Not saved: '+(x.error||'error'));return}
+   if(o.op==='save'&&x.row){CK.srv.add(x.row.id);const k=CK.logs.findIndex(y=>y.id===x.row.id);if(k>=0&&!cq.some(q=>q!==o&&q.op==='save'&&q.row.id===x.row.id))CK.logs[k]=x.row}
+   if(o.op==='del')CK.srv.delete(o.id)});
+  cq=cq.filter(o=>!b.includes(o));cqPut();cqWait=0;cqDone=Date.now()}
+ catch(e){b.forEach(o=>delete o.s);cqBusy=false;
+  if(/switched off|has ended|not valid/i.test(e.message)){cqStatus(e.message);return}
+  if(/Unknown action/i.test(e.message)){// older script: send one at a time
+   cqBusy=true;try{for(const o of b){o.s=1;if(o.op==='save'){const k=await cqCall('carerSave',{row:o.row});CK.srv.add(k.row.id)}else{try{await cqCall('carerDelete',{id:o.id})}catch(x){}}cq=cq.filter(q=>q!==o);cqPut()}}catch(x){b.forEach(o=>delete o.s)}cqBusy=false;cqWait=cq.length?4000:0;cqDone=Date.now();cqStatus();if(cq.length)cqT=setTimeout(cqFlush,4000);return}
+  cqWait=Math.min(30000,(cqWait||2000)*2);cqStatus();cqT=setTimeout(cqFlush,cqWait);return}
+ cqBusy=false;if(cq.some(o=>!o.nb||o.nb<=Date.now()))cqFlush();else{cqStatus();if(cq.length){const nb=Math.min(...cq.map(o=>o.nb||0));cqT=setTimeout(cqFlush,Math.max(200,nb-Date.now()+50))}}}
+function cqStatus(err){let p=$('#cqs');if(!p){p=document.createElement('div');p.id='cqs';p.className='cqs';p.setAttribute('role','status');document.body.appendChild(p)}
+ const n=cq.length;p.className='cqs'+(err?' bad':cqWait&&n?' warn':n?'':' ok');
+ p.textContent=err?err:n?(cqWait?`No signal · ${n} waiting, will send`:`Saving ${n}…`):'Saved ✓';
+ p.style.display=err||n||Date.now()-cqDone<1800?'':'none';if(!n&&!err)setTimeout(()=>{if(!cq.length&&$('#cqs'))$('#cqs').style.display='none'},1900)}
 // admin view of a customer's charts (same screens; entries saved from the office)
 function adminCare(cid){const c=cust(cid),L=lead(c.lead_id)||{},N=nokOf(c),a=activeAsg(cid)[0]||db.assignments.filter(x=>x.customer_id===cid).sort((x,y)=>x.start_date<y.start_date?1:-1)[0];
  const st=a?staff(a.staff_id):null;
  CK={mode:'admin',logs:db.care_logs.filter(l=>l.customer_id===cid),patient:{name:c.name,age:c.age||L.age||'',gender:c.gender||L.gender||'',nok_name:N.name,nok_phone:N.phone},carer:{name:st?st.name:'Office'},duty:{id:a?a.id:''},
   company:db.settings.company,logo:db.assets.logo,chartStart:db.settings.chartStart||9,
   save:async r=>{const now=new Date().toISOString(),ex=db.care_logs.find(x=>x.id===r.id),row={...r,customer_id:cid,assignment_id:ex?ex.assignment_id:(a?a.id:''),staff_id:ex?ex.staff_id:(a?a.staff_id:''),carer:ex?ex.carer:'Office',created:ex?ex.created:now,edited:ex?now:''};save('care_logs',row);CK.logs=db.care_logs.filter(l=>l.customer_id===cid)},
-  del:async id=>{remove('care_logs',id);CK.logs=db.care_logs.filter(l=>l.customer_id===cid)}};
+  del:async id=>{remove('care_logs',id);CK.logs=db.care_logs.filter(l=>l.customer_id===cid)},
+  restore:row=>{save('care_logs',{...row});CK.logs=db.care_logs.filter(l=>l.customer_id===cid)}};
  Object.assign(careUI,{sec:'family',date:todayChart(),chart:(a&&a.chart)||'daily',interval:INTV.includes(String(a&&a.interval))?String(a.interval):'2',edit:'',from:'',to:''});careRender()}
 // the carer's page (#carer=<secret>&u=<script url>) and the family's read-only page (#family=<secret>&u=…)
 async function careBoot(kind,link,url){document.body.classList.add('carer');$('#app').classList.add('in');
@@ -1713,11 +1792,11 @@ async function careBoot(kind,link,url){document.body.classList.add('carer');$('#
  $('#view').innerHTML='<p class="m" style="padding:20px">Loading…</p>';
  try{const j=await call(kind==='family'?'family':'carer');if(cs0&&!cs0.epoch&&j.epoch){cs0.epoch=String(j.epoch);localStorage.setItem('ssc_carer',JSON.stringify(cs0))}
   CK={mode:kind,link,profile:j.profile||null,logs:j.logs,patient:j.patient,carer:j.carer,duty:j.duty,company:j.company,logo:j.logo,chartStart:j.chartStart,ranges:j.ranges,icuLines:j.icuLines,
-   save:async r=>{try{const k=await call('carerSave',{row:r});const i=CK.logs.findIndex(x=>x.id===k.row.id);if(i<0)CK.logs.push(k.row);else CK.logs[i]=k.row}catch(e){toast('Not saved: '+e.message);throw e}},
-   del:async id=>{try{await call('carerDelete',{id});CK.logs=CK.logs.filter(x=>x.id!==id)}catch(e){toast('Not removed: '+e.message)}}};
+   save:async r=>cqSave(r),del:async(id,hold)=>cqDel(id,hold),restore:row=>cqRestore(row)};
+  if(kind==='carer')CK.srv=new Set(j.logs.map(x=>x.id));
   db.settings.waBiz=j.waBiz;const iv=localStorage.getItem('ssc_int_'+j.duty.id)||j.duty.interval;
   Object.assign(careUI,{sec:kind==='carer'&&GO==='vitals'?'vitals':'family',date:todayChart(),chart:(kind==='carer'&&localStorage.getItem('ssc_chart_'+j.duty.id))||j.duty.chart||'daily',interval:INTV.includes(String(iv))?String(iv):'2'});careRender();
-  if(kind==='carer'){const g=GO;GO='';if(location.search)history.replaceState(null,'',location.pathname+location.hash);if(g==='profile')setTimeout(carerMe,60);setTimeout(()=>tipsStart('carer'),400)}}
+  if(kind==='carer'){cqInit(link,call);const g=GO;GO='';if(location.search)history.replaceState(null,'',location.pathname+location.hash);if(g==='profile')setTimeout(carerMe,60);setTimeout(()=>tipsStart('carer'),400)}}
  catch(e){$('#view').innerHTML=`<div class="setup"><div class="card"><h3 style="margin-top:0">Cannot open the care chart</h3><p>${esc(e.message)}</p>${APP==='care'&&carerSess()?'<div class="act"><button class="b" data-act="carerOut">Sign out</button></div>':''}</div></div>`}}
 /* ---- carer link for a duty, family link for a customer (office side) ---- */
 const newSecret=()=>(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');
@@ -1946,16 +2025,16 @@ function sessBar(){const s=APP==='care'&&CK&&CK.mode==='carer'&&carerSess();if(!
 const TIPS={
  carer:[
   {sel:'[data-act=lockSet]',t:'Open with your fingerprint',x:'Tap here once. Next time Swayam Care opens with your fingerprint or face, no passkey needed.'},
-  {sel:'[data-act=csec][data-k=family]',t:'Summary',x:"Today at a glance: the patient's status, latest readings and what is due next."},
+  {sel:'[data-act=csec][data-k=family]',t:'Summary',x:"Today at a glance: status and latest readings, then fluids and the handover note, the timeline and trends. Tap a heading to open or close it."},
   {sel:'[data-act=csec][data-k=vitals]',t:'Log readings on time',x:'Add a reading at every due time. Within 15 minutes counts as on time.'},
   {sel:'[data-act=csec][data-k=care]',t:'Hygiene and turns',x:'Tick each hygiene item when done. Log every position change: turns are due every 2 hours.'},
-  {sel:'[data-act=csec][data-k=fluid]',t:'Fluids and handover',x:'Record what goes in and out in ml. Write the handover note before your shift ends.'},
+  {sel:'details.csd[data-k=fluid] summary',t:'Handover before you leave',x:'Under Fluid & handover, write the shift note and tap Save before your shift ends. Intake and urine amounts go in each Vitals reading.'},
   {sel:'[data-act=csec][data-k=report]',t:'Share with the family',x:"Make the day's PDF and send it on WhatsApp. It shows the time it was made."},
   {sel:'[data-act=carerMe]',t:'Your profile',x:'Update your other phone, address, languages, food and photo here.'},
   {sel:'[data-act=tipsReplay]',t:'Need help later?',x:'Tap ? any time to see these tips again.'}],
  sec_vitals:[{sel:'#view .vf',t:'Normal, Watch or Alert',x:'Type the number. Green is normal, amber means watch closely, red is an alert: save it and call the Swayam office.'}],
  sec_care:[{sel:'[data-act=cturn]',t:'Turn the patient',x:'Tap the position the patient is in now. The 2-hour turn timer starts again.'}],
- sec_fluid:[{sel:'#view [data-qv]',t:'Quick amounts',x:'Tap 50 to 300 to fill the ml, or type the exact amount.'}],
+ sec_family:[{sel:'details.csd[data-k=time] summary',t:'Timeline',x:'Open the timeline to see each reading against its due time: on time, late or missed.'}],
  sec_report:[{sel:'#view .b.p',t:'Send the report',x:'Pick the dates, then send. On a phone the PDF goes straight to WhatsApp; on a laptop it downloads first.'}]};
 let tipL=[],tipI=0,tipN='';
 function tipsStart(set,force){if(!force&&localStorage.getItem('ssc_tip_'+set))return;if(set!=='carer'&&!localStorage.getItem('ssc_tip_carer'))return;if($('#tip')||$('#modal.on'))return;
@@ -2045,7 +2124,7 @@ const A={
  pinEdit:d=>{const c=cust(d.id);const t=prompt('Important note (shown at the top of this customer). Leave empty to remove.',c.pinned_note||'');if(t===null)return;save('customers',{...c,pinned_note:t.trim()});openCust(c.id)},
  payOutV:d=>paymentForm('OUT',null,d.id,d.v),
  adminCare:d=>adminCare(d.id),carerLink:d=>linkForm(d.id),
- csec:d=>{careUI.sec=d.k;careUI.edit='';careRender();if(CK.mode==='carer')setTimeout(()=>tipsStart('sec_'+d.k),250)},tipsReplay:()=>{['carer','sec_vitals','sec_care','sec_fluid','sec_report'].forEach(k=>localStorage.removeItem('ssc_tip_'+k));careUI.sec='family';careRender();setTimeout(()=>tipsStart('carer'),200)},cedit:d=>{careUI.edit=d.id||'';careUI.sec='vitals';careRender();const f=$('#cvf');if(f)f.scrollIntoView({block:'center'})},
+ csec:d=>{careUI.sec=d.k;careUI.edit='';careRender();if(CK.mode==='carer')setTimeout(()=>tipsStart('sec_'+d.k),250)},tipsReplay:()=>{['carer','sec_vitals','sec_care','sec_family','sec_report'].forEach(k=>localStorage.removeItem('ssc_tip_'+k));careUI.sec='family';careRender();setTimeout(()=>tipsStart('carer'),200)},cedit:d=>{careUI.edit=d.id||'';careUI.sec='vitals';careRender();const f=$('#cvf');if(f)f.scrollIntoView({block:'center'})},
  cchart:d=>{careUI.chart=d.k;if(CK.mode==='carer')localStorage.setItem('ssc_chart_'+CK.duty.id,d.k);careRender()},
  ctask:(d,el)=>careTask(d.k,el),crep:d=>careReportPdf(d.k),cturn:d=>careTurn(d.k),cundo:d=>careUndo(d.id),cdig:d=>careDigest(d.k),ccsv:()=>careCsv(),famLink:d=>famLinkForm(d.id),cdF:d=>{cdF=d.k;rCare()},cdRefresh:async()=>{try{await loadAll();render();toast('Up to date')}catch(e){toast('Could not refresh: '+e.message)}},ptab:d=>carePatient(d.id,d.k),
  lockSet:async()=>{try{await lockOn();toast('Fingerprint / PIN lock is on for this phone');if(CK&&CK.mode==='carer')careRender();else render()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on: '+e.message)}},
