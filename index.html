@@ -327,7 +327,7 @@ async function retrySync(){const list=failed;failed=[];showFail();setSync('Savin
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
  if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}postLoad();setSync('This device only');return}
- setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=8);store.role=j.role==='care'?'care':'';
+ setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=9);store.role=j.role==='care'?'care':'';
  Object.keys(SCHEMA).forEach(t=>db[t]=(j.data[t]||[]).filter(r=>r.id).map(r=>normalise(t,r)));
  const s=(j.data.settings||[]).find(r=>r.id==='main');db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),s&&s.json?JSON.parse(s.json):{});
  const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
@@ -337,8 +337,8 @@ async function loadAll(){
 function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});
  if(store.mode==='sheet'&&scriptOld)return;
  if(isCareTeam())return;
- // once: every carer gets a Carer ID (used for the Swayam Care sign-in passkey)
- db.staff.filter(x=>!x.carer_id).forEach(x=>save('staff',{...x,carer_id:nextCarerId()}));
+ // Carer ID = prefix-C-<last 4 Aadhaar digits> (used for the Swayam Care sign-in passkey); carers with no Aadhaar get a number until it is added
+ db.staff.forEach(x=>{const id=aadCarerId(x.aadhaar)||x.carer_id||nextCarerId();if(id!==x.carer_id)save('staff',{...x,carer_id:id})});
  // once: each vendor's old per-service rate becomes an offering row
  if(!db.settings.offersMigrated){db.vendors.forEach(v=>Object.keys(SVC).forEach(k=>{const r=v['r_'+k];if(r===''||r==null||db.vendor_offerings.some(o=>o.vendor_id===v.id&&o.service===k))return;
   save('vendor_offerings',{id:uid(),vendor_id:v.id,service:k,name:SVC[k],uom:CARE.includes(k)?'24 hr shift':(SVC_UOM[k]||'Day'),price:r,notes:''})}));db.settings.offersMigrated=true;saveSettings()}
@@ -1057,13 +1057,13 @@ function rStaff(){
  $('#sq').oninput=e=>{filters.sq=e.target.value;const p=e.target.selectionStart;rStaff();const n=$('#sq');n.focus();n.setSelectionRange(p,p)};
  ['sv','stype','sst'].forEach(k=>$('#'+k).onchange=e=>{filters[k]=e.target.value;rStaff()})}
 function staffForm(id,vendorId){
- const x=id?{carer_id:'',...staff(id)}:{carer_id:nextCarerId(),id:uid(),vendor_id:vendorId||'',name:'',type:'GDA',gender:'Female',age:'',phone:'',alt_phone:'',aadhaar:'',address:'',languages:'',religion:'',food:'',exp_years:'',emergency_name:'',emergency_phone:'',status:'Active',joined:'',notes:'',photo:'',id_front:'',id_back:'',prof_link:'',prof_on:''},pend={};
+ const x=id?{carer_id:'',...staff(id)}:{carer_id:'',id:uid(),vendor_id:vendorId||'',name:'',type:'GDA',gender:'Female',age:'',phone:'',alt_phone:'',aadhaar:'',address:'',languages:'',religion:'',food:'',exp_years:'',emergency_name:'',emergency_phone:'',status:'Active',joined:'',notes:'',photo:'',id_front:'',id_back:'',prof_link:'',prof_on:''},pend={};
  modal(id?'Edit staff':'Add staff',`<form id="sf2"><div class="g">
  ${F.s('Vendor','vendor_id',x.vendor_id,[['','Freelancer – no agency (paid directly)'],...db.vendors.map(v=>[v.id,v.company||v.name])],{wide:1,label:1})}
- ${F.t('Full name','name',x.name,{req:1})}${F.t('Carer ID (required)','carer_id',x.carer_id||nextCarerId(),{req:1,ph:'SSC-C-1001'})}${F.s('Staff type','type',x.type,Object.entries(STYPE))}
+ ${F.t('Full name','name',x.name,{req:1})}<label class="f"><span>Carer ID (from Aadhaar)</span><input name="carer_id" id="cid" value="${esc(x.carer_id||'')}" readonly placeholder="Fills in from the Aadhaar number"></label>${F.s('Staff type','type',x.type,Object.entries(STYPE))}
  ${F.s('Gender','gender',x.gender,['Female','Male','Other'])}${F.t('Age','age',x.age,{inp:1})}
  ${F.t('Phone','phone',x.phone,{type:'tel',req:1})}${F.t('Alternate phone','alt_phone',x.alt_phone,{type:'tel'})}
- ${x.aadhaar?`<label class="f"><span>Aadhaar number</span><div class="row" style="gap:6px;flex-wrap:nowrap"><input name="aadhaar" id="aad" value="${esc(maskA(x.aadhaar))}" readonly inputmode="numeric"><button type="button" class="b s" id="aadv">View</button></div></label>`:F.t('Aadhaar number (12 digits)','aadhaar','',{inp:1,ph:'XXXX XXXX XXXX'})}${F.t('Experience (years)','exp_years',x.exp_years,{inp:1})}
+ ${x.aadhaar?`<label class="f"><span>Aadhaar number</span><div class="row" style="gap:6px;flex-wrap:nowrap"><input name="aadhaar" id="aad" value="${esc(maskA(x.aadhaar))}" readonly inputmode="numeric"><button type="button" class="b s" id="aadv">View</button></div></label>`:F.t('Aadhaar number (12 digits, required)','aadhaar','',{inp:1,req:1,ph:'XXXX XXXX XXXX'})}${F.t('Experience (years)','exp_years',x.exp_years,{inp:1})}
  ${F.t('Address','address',x.address,{wide:1})}
  <div id="islots" style="grid-column:1/-1"></div>
  ${F.t('Languages known','languages',x.languages,{ph:'e.g. Kannada, Hindi'})}${F.t('Religion','religion',x.religion)}
@@ -1073,12 +1073,11 @@ function staffForm(id,vendorId){
  <p class="hint">The full Aadhaar number is stored in your Google Sheet; the app shows only the last 4 digits until you click View. Keep that Sheet private.</p>
  <div class="act">${id?'<button type="button" class="b d" id="sdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
  {mount:()=>{mountSlots(x,pend);const av=$('#aadv');if(av)av.onclick=()=>{const i=$('#aad');if(i.readOnly){i.value=x.aadhaar;i.readOnly=false;av.textContent='Hide'}else{i.value=maskA(i.value);i.readOnly=true;av.textContent='View'}};
-  $('#sf2').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target);f.carer_id=String(f.carer_id||'').trim().toUpperCase();
-   if((f.carer_id.match(/\d/g)||[]).length<4){toast('Carer ID needs at least 4 digits (e.g. SSC-C-1001)');return}
-   if(db.staff.some(s=>s.id!==x.id&&String(s.carer_id).toUpperCase()===f.carer_id)){toast('Another staff member already has Carer ID '+f.carer_id);return}
+  {const ai=$('#sf2').aadhaar,ci=$('#cid');if(ai)ai.addEventListener('input',()=>{ci.value=aadCarerId(ai.value)||x.carer_id||''})}
+  $('#sf2').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target);
    const ph=String(f.phone||'').replace(/\D/g,'').slice(-10);if(ph.length<10){toast('Enter the 10-digit mobile number');return}
    const dup=db.staff.find(s=>s.id!==x.id&&s.status!=='Inactive'&&String(s.phone).replace(/\D/g,'').slice(-10)===ph);if(dup&&!confirm(`${dup.name} has the same mobile number. Sign-in uses the mobile number, so each carer should have their own. Save anyway?`))return;const ai=$('#aad');if(ai&&ai.readOnly)f.aadhaar=x.aadhaar;
-   if(f.aadhaar){const dg=f.aadhaar.replace(/\D/g,'');if(dg.length!==12){toast('Aadhaar must be 12 digits');return}f.aadhaar=dg.replace(/(\d{4})(?=\d)/g,'$1 ')}
+   {const dg=String(f.aadhaar||'').replace(/\D/g,'');if(dg.length!==12){toast('Enter the 12-digit Aadhaar number: the Carer ID and sign-in passkey use its last 4 digits');return}f.aadhaar=dg.replace(/(\d{4})(?=\d)/g,'$1 ');f.carer_id=aadCarerId(dg)}
    if(Object.keys(pend).length){if(store.mode!=='sheet'){toast('Photos and ID images need the Google Sheet connection');return}
     const sb=e.target.querySelector('button.p');sb.disabled=true;sb.textContent='Uploading…';
     try{Object.assign(f,await saveSlots(x,f.name||x.name,pend))}catch(err){sb.disabled=false;sb.textContent='Save';toast('Upload failed: '+err.message);return}}
@@ -1754,7 +1753,7 @@ function profLinkForm(sid){const s=staff(sid);
  if(store.mode!=='sheet'){toast('Profile links need the Google Sheet connection');return}
  if(!s.prof_link){s.prof_link=newSecret();s.prof_on='Yes';save('staff',{...s})}
  const od=onDuty(sid),c=od?cust(od.customer_id):null,N=c?nokOf(c):{},url=profUrl(s),up=p=>{Object.assign(s,p);save('staff',{...s});profLinkForm(sid)};
- linkModal({title:`Profile link – ${esc(s.name)}`,intro:`A view-only profile of <b>${esc(s.name)}</b> for the customer and family: photo, type, gender, age, experience, languages, food preference, masked Aadhaar and the ID images you uploaded. The phone number and address are not shown.${s.photo||s.id_front||s.id_back?'':' <b>No photo or ID images yet</b>: add them with Edit.'}`,
+ linkModal({title:`Profile link – ${esc(s.name)}`,intro:`A view-only profile of <b>${esc(s.name)}</b> for the customer and family: photo, type, gender, age, experience, languages, food preference and the ID images you uploaded. The phone number and address are not shown.${s.photo||s.id_front||s.id_back?'':' <b>No photo or ID images yet</b>: add them with Edit.'}`,
   url,phone:N.phone||'',pname:N.name||'',msg:`Hi ${N.name||''}, here is the profile of ${s.name}, your ${STYPE[s.type]||'carer'} from ${db.settings.company||'Swayam Senior Care'}${c?' for '+c.name:''}, with photo and ID.\n\n${url}`,sendLbl:`Send to ${N.name||'NOK'}`,on:s.prof_on==='Yes',
   warn:"Anyone with this link can see this carer's photo and ID images. Share it only with the customer or family, and switch it off when it is no longer needed.",
   onOff:v=>up({prof_on:v?'Yes':'No'}),onNew:()=>up({prof_link:newSecret(),prof_on:'Yes'})})}
@@ -1763,7 +1762,7 @@ async function profileBoot(link,url){document.body.classList.add('carer');$('#ap
   const kv=(k,v)=>v?`<div class="r"><span class="m">${k}</span><b>${esc(v)}</b></div>`:'';
   $('#view').innerHTML=`<div class="prof"><div class="phd">${j.logo?`<img src="${j.logo}" alt="" style="height:34px">`:''}<b>${esc(co)}</b><span class="m">· carer profile</span></div>
   <div class="card" style="text-align:center">${j.photo?`<img class="pphoto" src="${j.photo}" alt="Photo of ${esc(s.name)}">`:avatar(s.name)}<h2 style="margin:8px 0 2px">${esc(s.name)}</h2><div class="m">${esc(STYPE[s.type]||s.type||'')}</div></div>
-  <div class="card"><div class="slist">${kv('Gender',s.gender)}${kv('Age',s.age?s.age+' yrs':'')}${kv('Experience',s.exp_years!==''&&s.exp_years!=null?s.exp_years+' yrs':'')}${kv('Languages',s.languages)}${kv('Food preference',s.food)}${kv('Aadhaar',s.aadhaar)}</div></div>
+  <div class="card"><div class="slist">${kv('Gender',s.gender)}${kv('Age',s.age?s.age+' yrs':'')}${kv('Experience',s.exp_years!==''&&s.exp_years!=null?s.exp_years+' yrs':'')}${kv('Languages',s.languages)}${kv('Food preference',s.food)}</div></div>
   ${j.id_front||j.id_back?`<div class="card"><h4 style="margin-top:0">ID proof</h4><div class="pids">${[j.id_front,j.id_back].filter(Boolean).map(u=>`<img src="${u}" alt="ID image">`).join('')}</div></div>`:''}
   <p class="m" style="text-align:center;font-size:12px">Shared by ${esc(co)} for your family only. Please do not forward.</p></div>`}
  catch(e){$('#view').innerHTML=`<div class="setup"><div class="card"><h3 style="margin-top:0">Cannot open the profile</h3><p>${esc(e.message)}</p></div></div>`}}
@@ -1794,6 +1793,7 @@ const APP=new URLSearchParams(location.search).get('app')||window.SSC_APP||'offi
 const isCareTeam=()=>store.role==='care';
 const CARE_TL={customers:'Patients',staff:'Carers'};
 const tl=k=>(isCareTeam()&&CARE_TL[k])||TL[k];
+const aadCarerId=a=>{const d=String(a||'').replace(/\D/g,'');return d.length===12?`${db.settings.prefix||'SSC'}-C-${d.slice(-4)}`:''};
 const nextCarerId=()=>{const n=Math.max(1000,...db.staff.map(s=>+((String(s.carer_id||'').match(/(\d+)\D*$/)||[])[1]||0)))+1;return `${db.settings.prefix||'SSC'}-C-${n}`};
 const minsAgo=ts=>{const m=Math.round((Date.now()-new Date(ts))/6e4);return m<1?'just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h '+(m%60)+'m ago':Math.floor(m/1440)+'d ago'};
 
@@ -1869,7 +1869,7 @@ function careSignIn(err,mode,keep={}){mode=mode||window._siMode||'carer';window.
  <form id="si" class="card" autocomplete="on"><div class="g" style="grid-template-columns:1fr">${url?'':F.t('Apps Script web app URL','url',keep.url||(carerSess()||store).url||'',{req:1,ph:'https://script.google.com/macros/s/…/exec'})}
  ${mode==='carer'?`<label class="f"><span>Your mobile number</span><input name="phone" value="${esc(keep.phone||'')}" type="tel" inputmode="numeric" autocomplete="username" required placeholder="10-digit mobile number" enterkeyhint="next"></label>
  <label class="f"><span>Passkey (8 digits)</span><input name="pass" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="current-password" required placeholder="••••••••" enterkeyhint="go"></label>
- <p class="hint" style="margin:0">Passkey = last 4 digits of your Carer ID, then the last 4 digits of your patient's mobile number. Ask the Swayam office for your Carer ID.</p>`
+ <p class="hint" style="margin:0">Passkey = last 4 digits of your Aadhaar, then the last 4 digits of your patient's mobile number.</p>`
  :`${F.t('Care team passcode','token','',{type:'password',req:1})}`}</div>
  <div class="act"><button class="b p" style="width:100%;justify-content:center">Sign in</button></div></form></div>`;
  document.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>careSignIn('',b.dataset.si));

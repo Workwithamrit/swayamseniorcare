@@ -17,7 +17,7 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 8;
+var API_VERSION = 9;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
@@ -478,10 +478,10 @@ function profile_(req) {
   if (link.length < 20) return { ok: false, error: 'This link is not valid' };
   var s = readAll_('staff').filter(function (x) { return x.prof_link === link; })[0];
   if (!s || s.prof_on !== 'Yes') return { ok: false, error: 'This profile link has been switched off. Please contact Swayam Senior Care.' };
-  var cfg = cfg_(), d = String(s.aadhaar || '').replace(/\D/g, '');
+  var cfg = cfg_();
   return { ok: true, version: API_VERSION, company: cfg.company || '', logo: logo_(),
     staff: { name: s.name, type: s.type, gender: s.gender, age: s.age, languages: s.languages, religion: s.religion, food: s.food,
-      exp_years: s.exp_years, joined: s.joined, aadhaar: d ? 'XXXX XXXX ' + d.slice(-4) : '' },
+      exp_years: s.exp_years, joined: s.joined },
     photo: dataUrl_(s.photo), id_front: dataUrl_(s.id_front), id_back: dataUrl_(s.id_back) };
 }
 
