@@ -9,3 +9,4 @@ apps-script/Private.gs
 .env*
 .DS_Store
 Thumbs.db
+dist-care/

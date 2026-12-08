@@ -1,7 +1,7 @@
 /* Service worker: lets the app install and open offline. Only the app's own files are cached.
    Data calls to the Google Apps Script are never cached, so the Sheet stays the source of truth. */
-const CACHE = 'swayam-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'swayam-v2';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './manifest-care.webmanifest', './app-mode.js', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -17,7 +17,7 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 7;
+var API_VERSION = 8;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
@@ -26,7 +26,7 @@ var SCHEMA = {
   deliveries: ['id','customer_id','date','shifts','assignment_id'],
   invoices: ['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
   payments: ['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
-  staff: ['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on'],
+  staff: ['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on','carer_id'],
   assignments: ['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes','link','link_on','interval','chart'],
   feedback: ['id','customer_id','date','source','stage','staff_id','vendor_id','r1','r2','r3','r4','r5','overall','decision','comment','action'],
   sources: ['id','created','name','channel','org','contact','phone','email','area','notes','active'],
@@ -125,8 +125,11 @@ function doPost(e) {
     if (req.action && String(req.action).indexOf('carer') === 0) return out_(carer_(req));
     if (req.action === 'family') return out_(family_(req));
     if (req.action === 'profile') return out_(profile_(req));
-    var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
-    if (!token || req.token !== token) return out_({ ok: false, error: 'Wrong passcode' });
+    if (req.action === 'login') return out_(login_(req));
+    var props = PropertiesService.getScriptProperties(), token = props.getProperty('TOKEN'), careToken = props.getProperty('CARE_TOKEN');
+    var role = token && req.token === token ? 'admin' : careToken && req.token === careToken ? 'care' : '';
+    if (!role) return out_({ ok: false, error: 'Wrong passcode' });
+    if (role === 'care') return out_(care_(req));
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
@@ -149,6 +152,101 @@ function doPost(e) {
       return out_({ ok: false, error: 'Unknown action' });
     } finally { lock.releaseLock(); }
   } catch (err) { return out_({ ok: false, error: String(err) }); }
+}
+
+/* ---------- care team (CARE_TOKEN) ----------
+ * The Swayam Care app's care-team sign-in uses a second passcode, the CARE_TOKEN script property.
+ * With it the script sends only care data (no orders, invoices, payments, rates, bank details or
+ * leads that are not customers) and accepts only care changes.
+ */
+var CARE_CUST_EDIT = ['phone', 'address', 'nok_name', 'nok_relation', 'nok_phone', 'pinned_note', 'age', 'gender', 'fam_link', 'fam_on'];
+var CARE_SETTINGS = ['company', 'prefix', 'chartStart', 'ranges', 'icuLines', 'waBiz', 'waMsg', 'yearStart'];
+function pick_(o, keys) { var r = {}; keys.forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
+function careData_() {
+  var cs = readAll_('customers').map(function (c) { var x = {}; Object.keys(c).forEach(function (k) { if (k !== 'rate_customer' && k !== 'rate_vendor') x[k] = c[k]; }); return x; });
+  var lids = {}; cs.forEach(function (c) { if (c.lead_id) lids[c.lead_id] = 1; });
+  var cfg = cfg_(), data = {};
+  Object.keys(SCHEMA).forEach(function (t) { data[t] = []; });
+  data.customers = cs;
+  data.leads = readAll_('leads').filter(function (l) { return lids[l.id]; });
+  data.staff = readAll_('staff');
+  data.assignments = readAll_('assignments').map(function (a) { a.rate_vendor = ''; return a; });
+  data.care_logs = logsAll_();
+  data.files = readAll_('files');
+  data.vendors = readAll_('vendors').map(function (v) { return { id: v.id, name: v.name, company: v.company, active: v.active }; });
+  data.settings = [{ id: 'main', json: JSON.stringify(pick_(cfg, CARE_SETTINGS)) }].concat(readAll_('settings').filter(function (r) { return String(r.id).indexOf('asset:logo:') === 0; }));
+  return data;
+}
+function care_(req) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (req.action === 'all') { moveLogs_(); return { ok: true, version: API_VERSION, role: 'care', data: careData_() }; }
+    if (req.action === 'upload') return upload_(req);
+    if (req.action === 'file') return fileGet_(req.id);
+    if (req.action === 'trash') return trash_(req.id);
+    var t = req.table, row = req.row || {};
+    if (req.action === 'upsert') {
+      if (t === 'care_logs') { logSave_(row, null, 'Care team'); return { ok: true }; }
+      if (t === 'staff' || t === 'files') { upsert_(t, row); return { ok: true }; }
+      if (t === 'customers') {
+        var c = readAll_('customers').filter(function (x) { return x.id === row.id; })[0];
+        if (!c) return { ok: false, error: 'The care team cannot add customers' };
+        CARE_CUST_EDIT.forEach(function (k) { if (row[k] !== undefined) c[k] = row[k]; });
+        upsert_('customers', c); return { ok: true };
+      }
+      if (t === 'assignments') {
+        var cur = readAll_('assignments').filter(function (x) { return x.id === row.id; })[0];
+        var merged = {}; Object.keys(cur || {}).forEach(function (k) { merged[k] = cur[k]; });
+        Object.keys(row).forEach(function (k) { merged[k] = row[k]; });
+        merged.rate_vendor = cur ? cur.rate_vendor : ''; // a blank rate falls back to the customer's vendor rate
+        upsert_('assignments', merged); return { ok: true };
+      }
+    }
+    if (req.action === 'delete') {
+      if (t === 'care_logs') { logDelete_(req.id, req.cid, 'Care team'); return { ok: true }; }
+      if (t === 'files') { delete_('files', req.id); return { ok: true }; }
+    }
+    return { ok: false, error: 'Not allowed for the care team' };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- carer sign-in (Swayam Care app) ----------
+ * Username: the carer's mobile number. Passkey: the last 4 digits of their Carer ID followed by
+ * the last 4 digits of the patient's mobile number. A match opens that duty's carer chart (the
+ * same secret as the duty's carer link, so switching the link off also stops the sign-in).
+ * Five wrong tries lock that mobile number for 15 minutes.
+ */
+function digits_(s) { return String(s || '').replace(/\D/g, ''); }
+function login_(req) {
+  var ph = digits_(req.phone).slice(-10), pass = digits_(req.pass);
+  if (ph.length !== 10 || pass.length !== 8) return { ok: false, error: 'Enter your 10-digit mobile number and the 8-digit passkey' };
+  var cache = CacheService.getScriptCache(), key = 'login_' + ph, tries = +(cache.get(key) || 0);
+  if (tries >= 5) return { ok: false, error: 'Too many wrong tries. Please wait 15 minutes, or call the Swayam office.' };
+  var wrong = function () { cache.put(key, String(tries + 1), 900); return { ok: false, error: 'Mobile number or passkey is wrong' + (tries + 1 >= 5 ? '. Sign-in is now locked for 15 minutes.' : ' (' + (4 - tries) + ' tries left)') }; };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    var sts = readAll_('staff').filter(function (s) { return s.status !== 'Inactive' && digits_(s.phone).slice(-10) === ph && digits_(s.carer_id).length >= 4; });
+    var cs = {}; readAll_('customers').forEach(function (c) { cs[c.id] = c; });
+    var duties = [], off = false;
+    readAll_('assignments').forEach(function (a) {
+      if (a.end_date && a.end_date < today) return;
+      var st = sts.filter(function (s) { return s.id === a.staff_id; })[0], c = cs[a.customer_id];
+      if (!st || !c || digits_(c.phone).length < 4) return;
+      if (digits_(st.carer_id).slice(-4) + digits_(c.phone).slice(-4) !== pass) return;
+      if (a.link && a.link_on !== 'Yes') { off = true; return; }
+      if (!a.link) { a.link = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); a.link_on = 'Yes'; a.interval = a.interval || '2'; a.chart = a.chart || 'daily'; upsert_('assignments', a); }
+      duties.push({ link: a.link, patient: c.name || '', shift: a.shift || '', start_date: a.start_date || '', carer: st.name || '' });
+    });
+    if (!duties.length) {
+      if (off) return { ok: false, error: 'Your access to this patient has been switched off. Please call the Swayam office.' };
+      return wrong();
+    }
+    cache.remove(key);
+    return { ok: true, duties: duties };
+  } finally { lock.releaseLock(); }
 }
 
 /* ---------- carer links ----------

@@ -39,7 +39,12 @@ The app can run in two modes:
 - **Care audit log**: every create, edit and delete of a care entry adds a row to an **Audit** tab in the Sheet that holds that customer's logs: time, customer, entry type, action, who did it (the carer's name, or Office) and what changed (old → new). Deleted entries stay in the customer's tab with a deleted time; the app hides them.
 - **Staff photo and ID**: add a photo and ID images (front and back) when you add or edit staff. They are saved in a private folder in your Google Drive, *Swayam Senior Care – Files › Staff*. The full Aadhaar number is stored, and the app shows only the last 4 digits until you click **View**.
 - **Carer profile link**: *Profile link* on a staff card makes a view-only page for the customer and family with the photo, type, gender, age, experience, languages, food preference, masked Aadhaar and the ID images. It never shows the phone or address. Switch it off, or make a new link, at any time.
-- **Customer files**: the customer's *Files* tab uploads prescriptions, reports and agreements (up to 10 MB each) to *Swayam Senior Care – Files › Customers* in your Drive. Office only. Delete moves a file to the Drive trash.
+- **Customer files**: the customer's *Files* tab uploads prescriptions, reports and agreements (up to 10 MB each) to *Swayam Senior Care – Files › Customers* in your Drive. Office and care team only (never on the family link). Delete moves a file to the Drive trash.
+- **Care dashboard**: one screen for all patients in care: alerts, patients that need watching, readings and turns overdue, and punctuality today, then a tile per patient with the latest vitals and what needs attention. It refreshes every 3 minutes. The office sees it under *Care dashboard*.
+- **Carer ID and mobile**: every carer gets a Carer ID (for example `SSC-C-1001`, made automatically, editable, must be unique) and a 10-digit mobile number. Customers need a 10-digit mobile number too. Both are needed for carer sign-in.
+- **Swayam Care app (separate)**: a second website, built from the same code, for carers and the care team. It has no billing at all: no orders, invoices, payments, rates, vendors' prices or bank details, and the backend never sends them to it.
+  - **Carers** sign in with their mobile number and an 8-digit passkey: the last 4 digits of their Carer ID, then the last 4 digits of their patient's mobile number (Carer ID `SSC-C-1001` and patient `98765 01234` give `10011234`). After signing in they can turn on fingerprint / face unlock for that phone. A carer with two patients signs in once per patient and switches with *+ Patient*. 5 wrong passkeys lock that mobile number for 15 minutes. A duty whose carer link is switched off cannot sign in.
+  - **The care team** signs in with the `CARE_TOKEN` passcode and gets the Care dashboard, Patients (care charts, contact details, files), Carers (add, edit, Carer IDs, assign duties) and Account. They can edit patients' contact details but not add customers or change rates.
 - **Save errors are visible**: if a change does not reach the Google Sheet, a red banner says why, with a *Retry now* button.
 
 ## Quickest setup: upload the ready-made sheet
@@ -91,7 +96,18 @@ To disconnect a device, use **Settings > Disconnect**. Data in the Sheet is not 
 1. In Vercel: **Add New > Project** > import this GitHub repo. Framework preset: **Other**. No build command, no output directory.
 2. Deploy, then open the Vercel URL and connect it as in step 2.
 
-Only `index.html` and `vercel.json` are needed for hosting. The `apps-script/` folder holds no secrets but is not used by the website.
+Only `index.html`, `app-mode.js`, `sw.js`, the icons and `vercel.json` are needed for hosting. The `apps-script/` folder holds no secrets but is not used by the website.
+
+## 4. The Swayam Care app (carers and care team)
+
+1. In Apps Script, **Project Settings > Script properties** > add `CARE_TOKEN` = a second long passcode for the care team (different from `TOKEN`). Paste the new `Code.gs`, run **seed**, and deploy a **New version** (see *Updating the backend later*).
+2. In Vercel: **Add New > Project** > import this same GitHub repo a second time, named for example `swayam-care`. Framework preset: **Other**.
+   - Build Command: `node scripts/build-care.mjs`
+   - Output Directory: `dist-care`
+   - Environment variable: `SSC_URL` = the Apps Script `/exec` URL
+3. Deploy. Send carers the new URL. They do not need the `/exec` URL or any passcode, only their mobile number and passkey.
+
+The build copies only the app files (`index.html`, `sw.js`, icons, manifest) and writes `app-mode.js` so the page opens as Swayam Care. `apps-script/`, `private/` and `sheet/` are never part of it. Fingerprint unlock needs the real https address; it does not work on `127.0.0.1`.
 
 ## Run it locally
 

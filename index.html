@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Swayam Care">
 <title>Swayam Senior Care – Operations</title>
+<script src="app-mode.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
 :root{--pri:#2563eb;--pri2:#1d4ed8;--bg:#f4f6fb;--card:#fff;--ink:#111827;--mut:#6b7280;--line:#e5e7eb;--warn:#b45309;--bad:#dc2626;--ok:#15803d;--soft:#eaf1ff;--side:248px;--sh:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06)}
@@ -76,6 +77,16 @@ input:focus,select:focus,textarea:focus{outline:2px solid #bfdbfe;border-color:v
 .panel h4{margin:0 0 10px;font-size:15px}
 .leg{display:flex;gap:14px;font-size:12.5px;color:var(--mut);margin-top:6px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .slist{display:flex;flex-direction:column;gap:8px}
+.f.vf .lvb{font-style:normal;font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;margin-left:4px}.f.vf.l0 .lvb{background:#dcfce7;color:#166534}.f.vf.l0 .lvb::after{content:'Normal'}.f.vf.l1 .lvb{background:#fef3c7;color:#92400e}.f.vf.l1 .lvb::after{content:'Watch'}.f.vf.l2 .lvb{background:#fee2e2;color:#991b1b}.f.vf.l2 .lvb::after{content:'Alert'}
+.f.vf.l1 input{border-color:#f59e0b}.f.vf.l2 input{border-color:var(--bad);background:#fff7f7}
+.bp2{display:flex;gap:6px;align-items:center}.bp2 input{min-width:0}.qcs{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.qc{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}.qc.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+#cvf .g{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}#cvf input,#cvf select{font-size:18px;padding:11px 12px}#cvf .act{position:sticky;bottom:0;background:#fff;padding:10px 0 6px;margin-bottom:0;border-top:1px solid var(--line);z-index:3}#cvf .act .b.p{min-width:160px;justify-content:center;font-size:16px;padding:11px 18px}
+@media (max-width:600px){#cvf .g{grid-template-columns:repeat(2,minmax(0,1fr))}#cvf .act .b.p{flex:1}}
+.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.ptile{background:#fff;border:1px solid var(--line);border-left:5px solid #cbd5e1;border-radius:14px;padding:12px 14px;box-shadow:var(--sh);min-width:0}.ptile.n{border-left-color:var(--ok)}.ptile.w{border-left-color:#f59e0b}.ptile.a{border-left-color:var(--bad);background:#fff7f7}
+.pt-h{display:flex;align-items:center;gap:8px;justify-content:space-between}.pt-h b{font-size:16px}.pt-h .tag{margin:0}.vts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0}.vt{background:#f8fafc;border-radius:8px;padding:5px 4px;text-align:center;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vt small{display:block;font-weight:400;color:var(--mut);font-size:11px}.vt.n{background:#ecfdf5;color:#065f46}.vt.w{background:#fffbeb;color:#92400e}.vt.a{background:#fef2f2;color:#991b1b}.pt-c{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}.pt-c .tag{margin:0}
+.cdk{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.kpi.bad b{color:var(--bad)}.kpi.warn b{color:var(--warn)}
+.signin{max-width:440px}.brandc{text-align:center;margin-top:10px}.brandc img{width:64px;height:64px;border-radius:16px}.signin .seg{display:flex}.signin .seg button{flex:1}.pick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;cursor:pointer;margin:8px 0;font:inherit}.pick:hover{border-color:var(--pri)}
+.sessbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0 10px;border-bottom:1px solid var(--line);margin-bottom:10px}
 .imgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.imgslot{border:1px dashed #cbd5e1;border-radius:10px;padding:8px;text-align:center;font-size:12px}.imgslot .ph{height:96px;display:flex;align-items:center;justify-content:center;color:var(--mut)}.imgslot img{max-width:100%;max-height:96px;object-fit:contain;border-radius:6px}
 .prof{max-width:560px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}.prof .phd{display:flex;gap:8px;align-items:center}.pphoto{width:140px;height:140px;object-fit:cover;border-radius:50%;border:3px solid var(--soft)}.prof .av{width:96px;height:96px;font-size:34px}.pids{display:grid;gap:10px}.pids img{width:100%;border-radius:10px;border:1px solid var(--line)}
 .slist .r{display:flex;align-items:center;gap:10px}.slist .r span{flex:1}
@@ -155,7 +166,8 @@ body.carer #app.in{margin-left:0}body.carer .topbar,body.carer #bnav,body.carer 
 .olt input,.olt select{min-width:70px}.olt td{vertical-align:top}.olt td:first-child{min-width:170px}.olt td:nth-child(2) select{min-width:110px}
 .x{border:0;background:#f3f4f6;width:34px;height:34px;border-radius:10px;font-size:16px;cursor:pointer}
 form .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-label.f{display:block}label.f span{display:block;font-size:12.5px;color:#374151;font-weight:500;margin-bottom:4px}
+label.f{display:block}label.f>span{display:block;font-size:12.5px;color:#374151;font-weight:500;margin-bottom:4px}
+div.f>span{display:block;font-size:12.5px;color:#374151;font-weight:500;margin-bottom:4px}
 label.f.wide{grid-column:1/-1}
 form .act{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;position:sticky;bottom:0;background:#fff;padding:12px 0 4px}
 .hint{font-size:12.5px;color:var(--mut);margin:6px 0}
@@ -266,7 +278,7 @@ const SCHEMA={
  deliveries:['id','customer_id','date','shifts','assignment_id'],
  invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
  payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
- staff:['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on'],
+ staff:['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on','carer_id'],
  assignments:['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes','link','link_on','interval','chart'],
  feedback:['id','customer_id','date','source','stage','staff_id','vendor_id','r1','r2','r3','r4','r5','overall','decision','comment','action'],
  sources:['id','created','name','channel','org','contact','phone','email','area','notes','active'],
@@ -315,7 +327,7 @@ async function retrySync(){const list=failed;failed=[];showFail();setSync('Savin
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
  if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}postLoad();setSync('This device only');return}
- setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=7);
+ setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=8);store.role=j.role==='care'?'care':'';
  Object.keys(SCHEMA).forEach(t=>db[t]=(j.data[t]||[]).filter(r=>r.id).map(r=>normalise(t,r)));
  const s=(j.data.settings||[]).find(r=>r.id==='main');db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),s&&s.json?JSON.parse(s.json):{});
  const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
@@ -324,6 +336,9 @@ async function loadAll(){
 // old stage name; and once: each existing customer becomes one order with one service line, its invoices linked to it
 function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});
  if(store.mode==='sheet'&&scriptOld)return;
+ if(isCareTeam())return;
+ // once: every carer gets a Carer ID (used for the Swayam Care sign-in passkey)
+ db.staff.filter(x=>!x.carer_id).forEach(x=>save('staff',{...x,carer_id:nextCarerId()}));
  // once: each vendor's old per-service rate becomes an offering row
  if(!db.settings.offersMigrated){db.vendors.forEach(v=>Object.keys(SVC).forEach(k=>{const r=v['r_'+k];if(r===''||r==null||db.vendor_offerings.some(o=>o.vendor_id===v.id&&o.service===k))return;
   save('vendor_offerings',{id:uid(),vendor_id:v.id,service:k,name:SVC[k],uom:CARE.includes(k)?'24 hr shift':(SVC_UOM[k]||'Day'),price:r,notes:''})}));db.settings.offersMigrated=true;saveSettings()}
@@ -441,20 +456,22 @@ const IC={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',leads:'<pat
  contacts:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3"/>',staff:'<circle cx="12" cy="7" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
  invoices:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',ledger:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',feedback:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
  vendors:'<path d="M3 9l2-5h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
- menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',care:'<path d="M3 12h4l2-5 4 10 2-5h6"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 3.5-6 7-6s6 2 7 6"/><path d="M17 4l2 2 3-3"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
-const TABS=[['home','Dashboard'],['leads','Leads'],['sources','Sources'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Staff'],['feedback','Feedback'],['settings','Settings']];
-const NAVG=[['Work',['home','leads','orders','customers','contacts','sources']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
+const TABS=[['home','Dashboard'],['care','Care dashboard'],['me','Account'],['leads','Leads'],['sources','Sources'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Staff'],['feedback','Feedback'],['settings','Settings']];
+const NAVG=[['Work',['home','care','leads','orders','customers','contacts','sources']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
 const TL=Object.fromEntries(TABS);
 function shell(){document.body.classList.add('in');showFail();$('#app').classList.add('in');$('#menuBtn').style.visibility='visible';
- $('#brand').innerHTML='<img src="icons/icon-192.png" alt="" onerror="this.remove()"><span>Swayam Senior Care</span>';
- $('#nav').innerHTML=NAVG.map(([g,ks])=>(g?`<div class="grp">${g}</div>`:'<div style="height:10px"></div>')+ks.map(k=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${TL[k]}</span></button>`).join('')).join('');
- $('#bnav').innerHTML=[['home','Home'],['leads','Leads'],['orders','Orders'],['customers','Customers'],['contacts','Contacts']].map(([k,l])=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${l}</span></button>`).join('');
+ const CT=isCareTeam(),NG=CT?[['Care',['care','customers','staff']],['',['me']]]:NAVG;
+ $('#brand').innerHTML=`<img src="icons/icon-192.png" alt="" onerror="this.remove()"><span>${CT?'Swayam Care':'Swayam Senior Care'}</span>`;
+ if(CT&&!['care','customers','staff','me'].includes(tab))tab='care';
+ $('#nav').innerHTML=NG.map(([g,ks])=>(g?`<div class="grp">${g}</div>`:'<div style="height:10px"></div>')+ks.map(k=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${tl(k)}</span></button>`).join('')).join('');
+ $('#bnav').innerHTML=(CT?[['care','Dashboard'],['customers','Patients'],['staff','Carers'],['me','Account']]:[['home','Home'],['leads','Leads'],['orders','Orders'],['customers','Customers'],['contacts','Contacts']]).map(([k,l])=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${l}</span></button>`).join('');
  $('#lockBtn').style.display=lockCfg()?'':'none';
  render()}
 function render(){document.body.classList.remove('drawer');
- document.querySelectorAll('#nav button,#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#ttl').textContent=TL[tab]||'Swayam Senior Care';
- ({home:rHome,leads:rLeads,sources:rSources,orders:rOrders,customers:rCustomers,contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,settings:rSettings})[tab]();labelTables($('#view'))}
+ document.querySelectorAll('#nav button,#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#ttl').textContent=tl(tab)||'Swayam Senior Care';
+ ({care:rCare,me:rMe,home:rHome,leads:rLeads,sources:rSources,orders:rOrders,customers:()=>isCareTeam()?rPatients():rCustomers(),contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,settings:rSettings})[tab]();labelTables($('#view'))}
 /* phones: tables turn into cards; each cell gets its column name */
 function labelTables(root){root.querySelectorAll('table').forEach(t=>{if(t.closest('.paper'))return;t.classList.add('rt');
  const hr=[...t.rows].find(r=>r.querySelector('th'));if(!hr)return;hr.classList.add('thr');const H=[];[...hr.cells].forEach(c=>{for(let i=0;i<(c.colSpan||1);i++)H.push(i?'':c.textContent.trim())});
@@ -918,7 +935,7 @@ let cal={y:0,m:0,cid:'',asg:''},pendingAsg='';
 const asgLabel=a=>{const st=staff(a.staff_id);return `${st?st.name:'Staff'} · ${a.shift} · ${fmtD(a.start_date)}–${a.end_date?fmtD(a.end_date):'ongoing'}`};
 let custTab='overview';
 const CTABS=[['overview','Overview'],['orders','Orders'],['care','Care & duty'],['money','Invoices & payments'],['notes','Notes'],['files','Files']];
-function openCust(id,tk){
+function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
  const c=cust(id);if(!c)return;const s=stats(c),v=vend(c.vendor_id),L=lead(c.lead_id),S=srcOf(c),N=nokOf(c);
  const asgs=db.assignments.filter(a=>a.customer_id===id).sort((a,b)=>a.start_date<b.start_date?1:-1);
  if(cal.cid!==id){const b=parseD(today());const act=activeAsg(id)[0];cal={y:b.getFullYear(),m:b.getMonth(),cid:id,asg:act?act.id:''};custTab='overview'}
@@ -975,13 +992,12 @@ function openCust(id,tk){
  else body=filesPanel(c);
  modal(esc(c.name),head+`<div style="margin-top:12px">${body}</div>`,{wide:1,mount:m=>{const ca=$('#calAsg');if(ca)ca.onchange=e=>{cal.asg=e.target.value;openCust(id)};bindActForms(m,()=>openCust(id))}})}
 function custDetails(id){const c=cust(id),N=nokOf(c),L=lead(c.lead_id);
- modal('Edit customer details',`<form id="cdf"><div class="g">${F.t('Name','name',c.name,{req:1})}${F.t('Phone','phone',c.phone,{type:'tel'})}
+ modal('Edit customer details',`<form id="cdf"><div class="g">${isCareTeam()?'':F.t('Name','name',c.name,{req:1})}${F.t('Mobile number (required)','phone',c.phone,{type:'tel',req:1})}
  ${F.t('Age','age',c.age||(L&&L.age)||'',{inp:1})}${F.s('Gender','gender',c.gender||(L&&L.gender)||'',['','Female','Male','Other'].map(x=>[x,x||'–']))}
- ${F.t('Address','address',c.address,{wide:1})}${F.t('Email','email',c.email||(L&&L.email)||'',{type:'email'})}${srcInput(srcOf(c))}
+ ${F.t('Address','address',c.address,{wide:1})}${isCareTeam()?'':F.t('Email','email',c.email||(L&&L.email)||'',{type:'email'})+srcInput(srcOf(c))}
  ${F.t('Next of kin name','nok_name',N.name)}${F.t('Relationship','nok_relation',N.rel)}${F.t('Next of kin phone','nok_phone',N.phone,{type:'tel'})}
- ${F.t("Care log Sheet (optional – leave blank to use the Care logs Sheet in Settings)",'logs_sheet',c.logs_sheet||'',{wide:1,ph:'https://docs.google.com/spreadsheets/d/…'})}
- ${F.a('Notes','notes',c.notes)}</div><div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
- {mount:()=>{$('#cdf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);const row={...c,...f,id:c.id,source_id:srcByName(f.src_name)};delete row.src_name;save('customers',row);closeModal();render();openCust(id);toast('Saved')}}})}
+ ${isCareTeam()?'':F.t("Care log Sheet (optional – leave blank to use the Care logs Sheet in Settings)",'logs_sheet',c.logs_sheet||'',{wide:1,ph:'https://docs.google.com/spreadsheets/d/…'})+F.a('Notes','notes',c.notes)}</div><div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{$('#cdf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(String(f.phone||'').replace(/\D/g,'').length<10){toast('Enter the 10-digit mobile number');return}const row={...c,...f,id:c.id,source_id:'src_name' in f?srcByName(f.src_name):c.source_id};delete row.src_name;save('customers',row);closeModal();render();openCust(id);toast('Saved')}}})}
 function toggleDay(cid,ds){const ex=db.deliveries.find(d=>d.customer_id===cid&&d.date===ds&&(d.assignment_id||'')===cal.asg);if(ex)remove('deliveries',ex.id);else save('deliveries',{id:uid(),customer_id:cid,date:ds,shifts:1,assignment_id:cal.asg})}
 
 /* ---- staff assignment ---- */
@@ -1000,7 +1016,7 @@ function assignForm(cid,staffId,editId){
  modal(E?'Edit duty assignment':'Assign staff to duty',`<form id="af"><div class="g">
  ${F.s('Customer','customer_id',d.customer_id,pool.map(c=>[c.id,c.name]),{id:'a_c',wide:1})}
  <label class="f wide"><span>Staff</span><select name="staff_id" id="a_s" required></select></label>
- ${F.s('Shift','shift',d.shift,SHIFTS)}${F.t('Vendor rate per day/shift (₹)','rate_vendor',d.rate_vendor,{inp:1,id:'a_r'})}
+ ${F.s('Shift','shift',d.shift,SHIFTS)}${isCareTeam()?'<input type="hidden" name="rate_vendor" id="a_r">':F.t('Vendor rate per day/shift (₹)','rate_vendor',d.rate_vendor,{inp:1,id:'a_r'})}
  ${F.t('Duty starts','start_date',d.start_date,{type:'date',req:1,id:'a_sd'})}${F.t('Duty ends (blank = ongoing)','end_date',d.end_date,{type:'date'})}
  ${E?'':`<label class="f wide"><span>This replaces (optional – ends that duty the day before)</span><select name="replacing" id="a_rep"></select></label>`}
  ${F.a('Notes','notes',d.notes)}</div><div class="hint" id="a_h"></div>
@@ -1033,7 +1049,7 @@ function rStaff(){
  <select id="sst">${['Active','Available now','On duty','Inactive','All'].map(c=>`<option ${filters.sst===c?'selected':''}>${c}</option>`).join('')}</select>
  <span class="sp"></span><button class="b p" data-act="addStaff">+ Add staff</button></div>
  <div class="cards">${list.map(x=>{const v=vend(x.vendor_id),od=onDuty(x.id),r=ratingOf(f=>f.staff_id===x.id&&f.source!=='Vendor');return `<div class="card"><h4>${esc(x.name)} <span class="tag">${esc(STYPE[x.type]||x.type)}</span>${x.status==='Inactive'?'<span class="tag r">Inactive</span>':od?'<span class="tag w">On duty</span>':'<span class="tag g">Available</span>'}</h4>
- <div class="m">${esc(v?(v.company||v.name):'Freelancer')}${x.gender?' · '+esc(x.gender):''}${x.age?' · '+esc(x.age)+' yrs':''}${x.exp_years!==''?' · '+x.exp_years+' yrs exp':''}</div>
+ <div class="m">${x.carer_id?'<b>'+esc(x.carer_id)+'</b> · ':''}${esc(v?(v.company||v.name):'Freelancer')}${x.gender?' · '+esc(x.gender):''}${x.age?' · '+esc(x.age)+' yrs':''}${x.exp_years!==''?' · '+x.exp_years+' yrs exp':''}</div>
  <div style="margin-top:6px">${[x.languages,x.religion,x.food].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
  ${x.address?`<div class="m">📍 ${esc(x.address)}</div>`:''}${x.aadhaar?`<div class="m">Aadhaar: <span id="aad_${x.id}">${esc(maskA(x.aadhaar))}</span> <button class="b s lk" data-act="aadView" data-id="${x.id}">View</button></div>`:''}${x.photo||x.id_front||x.id_back?`<div class="m">${x.photo?'📷 Photo':''}${x.photo&&(x.id_front||x.id_back)?' · ':''}${x.id_front||x.id_back?'🪪 ID images':''}</div>`:''}
  ${od?`<div class="m">On duty with <b>${esc((cust(od.customer_id)||{}).name||'')}</b> (${esc(od.shift)})</div>`:''}${r?`<div class="m">${r} feedback</div>`:''}
@@ -1041,10 +1057,10 @@ function rStaff(){
  $('#sq').oninput=e=>{filters.sq=e.target.value;const p=e.target.selectionStart;rStaff();const n=$('#sq');n.focus();n.setSelectionRange(p,p)};
  ['sv','stype','sst'].forEach(k=>$('#'+k).onchange=e=>{filters[k]=e.target.value;rStaff()})}
 function staffForm(id,vendorId){
- const x=id?staff(id):{id:uid(),vendor_id:vendorId||'',name:'',type:'GDA',gender:'Female',age:'',phone:'',alt_phone:'',aadhaar:'',address:'',languages:'',religion:'',food:'',exp_years:'',emergency_name:'',emergency_phone:'',status:'Active',joined:'',notes:'',photo:'',id_front:'',id_back:'',prof_link:'',prof_on:''},pend={};
+ const x=id?{carer_id:'',...staff(id)}:{carer_id:nextCarerId(),id:uid(),vendor_id:vendorId||'',name:'',type:'GDA',gender:'Female',age:'',phone:'',alt_phone:'',aadhaar:'',address:'',languages:'',religion:'',food:'',exp_years:'',emergency_name:'',emergency_phone:'',status:'Active',joined:'',notes:'',photo:'',id_front:'',id_back:'',prof_link:'',prof_on:''},pend={};
  modal(id?'Edit staff':'Add staff',`<form id="sf2"><div class="g">
  ${F.s('Vendor','vendor_id',x.vendor_id,[['','Freelancer – no agency (paid directly)'],...db.vendors.map(v=>[v.id,v.company||v.name])],{wide:1,label:1})}
- ${F.t('Full name','name',x.name,{req:1})}${F.s('Staff type','type',x.type,Object.entries(STYPE))}
+ ${F.t('Full name','name',x.name,{req:1})}${F.t('Carer ID (required)','carer_id',x.carer_id||nextCarerId(),{req:1,ph:'SSC-C-1001'})}${F.s('Staff type','type',x.type,Object.entries(STYPE))}
  ${F.s('Gender','gender',x.gender,['Female','Male','Other'])}${F.t('Age','age',x.age,{inp:1})}
  ${F.t('Phone','phone',x.phone,{type:'tel',req:1})}${F.t('Alternate phone','alt_phone',x.alt_phone,{type:'tel'})}
  ${x.aadhaar?`<label class="f"><span>Aadhaar number</span><div class="row" style="gap:6px;flex-wrap:nowrap"><input name="aadhaar" id="aad" value="${esc(maskA(x.aadhaar))}" readonly inputmode="numeric"><button type="button" class="b s" id="aadv">View</button></div></label>`:F.t('Aadhaar number (12 digits)','aadhaar','',{inp:1,ph:'XXXX XXXX XXXX'})}${F.t('Experience (years)','exp_years',x.exp_years,{inp:1})}
@@ -1057,13 +1073,17 @@ function staffForm(id,vendorId){
  <p class="hint">The full Aadhaar number is stored in your Google Sheet; the app shows only the last 4 digits until you click View. Keep that Sheet private.</p>
  <div class="act">${id?'<button type="button" class="b d" id="sdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
  {mount:()=>{mountSlots(x,pend);const av=$('#aadv');if(av)av.onclick=()=>{const i=$('#aad');if(i.readOnly){i.value=x.aadhaar;i.readOnly=false;av.textContent='Hide'}else{i.value=maskA(i.value);i.readOnly=true;av.textContent='View'}};
-  $('#sf2').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target);const ai=$('#aad');if(ai&&ai.readOnly)f.aadhaar=x.aadhaar;
+  $('#sf2').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target);f.carer_id=String(f.carer_id||'').trim().toUpperCase();
+   if((f.carer_id.match(/\d/g)||[]).length<4){toast('Carer ID needs at least 4 digits (e.g. SSC-C-1001)');return}
+   if(db.staff.some(s=>s.id!==x.id&&String(s.carer_id).toUpperCase()===f.carer_id)){toast('Another staff member already has Carer ID '+f.carer_id);return}
+   const ph=String(f.phone||'').replace(/\D/g,'').slice(-10);if(ph.length<10){toast('Enter the 10-digit mobile number');return}
+   const dup=db.staff.find(s=>s.id!==x.id&&s.status!=='Inactive'&&String(s.phone).replace(/\D/g,'').slice(-10)===ph);if(dup&&!confirm(`${dup.name} has the same mobile number. Sign-in uses the mobile number, so each carer should have their own. Save anyway?`))return;const ai=$('#aad');if(ai&&ai.readOnly)f.aadhaar=x.aadhaar;
    if(f.aadhaar){const dg=f.aadhaar.replace(/\D/g,'');if(dg.length!==12){toast('Aadhaar must be 12 digits');return}f.aadhaar=dg.replace(/(\d{4})(?=\d)/g,'$1 ')}
    if(Object.keys(pend).length){if(store.mode!=='sheet'){toast('Photos and ID images need the Google Sheet connection');return}
     const sb=e.target.querySelector('button.p');sb.disabled=true;sb.textContent='Uploading…';
     try{Object.assign(f,await saveSlots(x,f.name||x.name,pend))}catch(err){sb.disabled=false;sb.textContent='Save';toast('Upload failed: '+err.message);return}}
    save('staff',{...x,...f,id:x.id});closeModal();render();toast('Staff saved')};
-  const d=$('#sdel');if(d)d.onclick=()=>confirmDo('Delete this staff member?',()=>{if(db.assignments.some(a=>a.staff_id===x.id)){toast('Has duty history – mark Inactive instead');return}remove('staff',x.id);closeModal();render()})}})}
+  const d=isCareTeam()?null:$('#sdel');if(d)d.onclick=()=>confirmDo('Delete this staff member?',()=>{if(db.assignments.some(a=>a.staff_id===x.id)){toast('Has duty history – mark Inactive instead');return}remove('staff',x.id);closeModal();render()})}})}
 
 /* ---- feedback ---- */
 const fbOpts=[['','–'],['1','1 – Poor'],['2','2'],['3','3 – OK'],['4','4'],['5','5 – Excellent']];
@@ -1463,12 +1483,30 @@ function careHead(){const P=CK.patient,day=careUI.date,s=dayStats(day),sc=schedu
  <label class="f" style="min-width:120px"><span>Readings every</span><select id="cint">${INTV.map(n=>`<option value="${n}" ${String(careUI.interval)===n?'selected':''}>${n} hour${n==='1'?'':'s'}</option>`).join('')}</select></label>`}</div></div>
  <div style="margin:8px 0"><span class="tag vd">${MODE_L[careUI.chart]} · every ${careUI.interval} h</span><span class="tag ${s.worst>=1?LVC[s.worst]:'g'}">${esc(statusTitle(s))}</span><span class="tag">${sc.on}/${sc.due} on time (±15m)</span>${sc.late?`<span class="tag w">${sc.late} late</span>`:''}<span class="tag">Hygiene ${s.done.size}/${HYG.length}</span><span class="tag ${s.bal<0?'w':''}">Balance ${s.bal>0?'+':''}${s.bal} ml</span></div>
  <div class="tabs">${secs.map(([k,l])=>`<button class="${careUI.sec===k?'on':''}" data-act="csec" data-k="${k}">${l}</button>`).join('')}</div>`}
+// entry form fields: number keypad, live Normal / Watch / Alert colour, quick-pick chips
+const VKV={temp:'temp',pulse:'pulse',spo2:'spo2',cbg:'cbg'},QML=['po','iv','rt','urine','drain'];
+const qChips=(k,opts,v)=>`<input type="hidden" name="${k}" value="${esc(v)}"><div class="qcs" data-qg="${k}">${opts.map(o=>`<button type="button" class="qc ${String(o)===String(v)?'on':''}" data-qo="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
 const fieldIn=([k,l,ph,ty],d)=>{const v=d[k]||'';
- if(k==='temp')return `<label class="f"><span>Temp</span><div style="display:flex;gap:6px"><input name="temp" value="${esc(v)}" inputmode="decimal" placeholder="${d.temp_unit==='C'?'36.8':'98.4'}"><select name="temp_unit" style="width:76px"><option value="F" ${d.temp_unit!=='C'?'selected':''}>°F</option><option value="C" ${d.temp_unit==='C'?'selected':''}>°C</option></select></div></label>`;
- if(ty==='s')return `<label class="f"><span>${l}</span><select name="${k}"><option value="">–</option>${[...new Set([...lineVals(),...(v?[v]:[])])].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
- if(ty==='y')return `<label class="f"><span>${l}</span><select name="${k}"><option value="">–</option>${['Yes','No'].map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select></label>`;
- return F.t(l,k,v,{inp:ty!=='t',ph:ph||''})};
-function careVitals(){const day=careUI.date,cols=VCOLS[careUI.chart],v=logsOn(day,'vitals'),E=careUI.edit?CK.logs.find(l=>l.id===careUI.edit):null,d=E||{temp_unit:CK.lastUnit||'F'};
+ if(k==='temp')return `<label class="f vf" data-vk="temp"><span>Temp <i class="lvb"></i></span><div style="display:flex;gap:6px"><input name="temp" value="${esc(v)}" inputmode="decimal" enterkeyhint="next" placeholder="${d.temp_unit==='C'?'36.8':'98.4'}"><select name="temp_unit" style="width:76px"><option value="F" ${d.temp_unit!=='C'?'selected':''}>°F</option><option value="C" ${d.temp_unit==='C'?'selected':''}>°C</option></select></div></label>`;
+ if(k==='bp'){const [a,b]=String(v).split('/');return `<label class="f vf" data-vk="sys"><span>BP (mmHg) <i class="lvb"></i></span><div class="bp2"><input name="bp_s" value="${esc(a||'')}" inputmode="numeric" enterkeyhint="next" placeholder="120" aria-label="Systolic"><b>/</b><input name="bp_d" value="${esc(b||'')}" inputmode="numeric" enterkeyhint="next" placeholder="80" aria-label="Diastolic"></div></label>`}
+ if(ty==='s')return `<div class="f"><span>${l}</span>${qChips(k,[...new Set([...lineVals(),...(v?[v]:[])])],v)}</div>`;
+ if(ty==='y')return `<div class="f"><span>${l}</span>${qChips(k,['Yes','No'],v)}</div>`;
+ if(VKV[k])return `<label class="f vf" data-vk="${VKV[k]}"><span>${l} <i class="lvb"></i></span><input name="${k}" value="${esc(v)}" inputmode="decimal" enterkeyhint="next" placeholder="${esc(ph||'')}"></label>`;
+ if(QML.includes(k))return `<label class="f"><span>${l}</span><input name="${k}" value="${esc(v)}" inputmode="numeric" enterkeyhint="next"><div class="qcs">${[50,100,150,200,300].map(n=>`<button type="button" class="qc" data-qv="${n}">${n}</button>`).join('')}</div></label>`;
+ return `<label class="f"><span>${l}</span><input name="${k}" value="${esc(v)}" ${ty!=='t'?'inputmode="decimal"':''} enterkeyhint="next" placeholder="${esc(ph||'')}"></label>`};
+// last line / tube status carries over to the next ICU reading
+const lastLines=()=>{const v=CK.logs.filter(l=>l.kind==='vitals'&&(l.cline||l.foley||l.ettt)).sort((a,b)=>a.created<b.created?1:-1)[0];return v?{cline:v.cline,foley:v.foley,ettt:v.ettt}:{}};
+function wireEntry(form){if(!form)return;
+ const lv=lab=>{const k=lab.dataset.vk;let x;if(k==='sys')x=num(lab.querySelector('[name=bp_s]').value);else if(k==='temp'){const i=lab.querySelector('[name=temp]'),u=form.querySelector('[name=temp_unit]');x=tempF({temp:i.value,temp_unit:u?u.value:'F'})}else x=num(lab.querySelector('input').value);
+  const L=x==null?-1:lvl(k,x);lab.classList.remove('l0','l1','l2');if(L>=0)lab.classList.add('l'+L)};
+ form.querySelectorAll('[data-vk]').forEach(lab=>{lab.querySelectorAll('input,select').forEach(i=>i.addEventListener('input',()=>lv(lab)));lv(lab)});
+ form.querySelectorAll('[data-qv]').forEach(b=>b.onclick=()=>{const i=b.closest('label').querySelector('input');i.value=b.dataset.qv;i.dispatchEvent(new Event('input'))});
+ form.querySelectorAll('[data-qg]').forEach(g=>{const h=form.querySelector(`input[type=hidden][name="${g.dataset.qg}"]`);g.querySelectorAll('[data-qo]').forEach(b=>b.onclick=()=>{const on=!b.classList.contains('on');g.querySelectorAll('.qc').forEach(x=>x.classList.remove('on'));if(on)b.classList.add('on');h.value=on?b.dataset.qo:''})});
+ // Enter moves to the next box instead of saving half a form
+ const ins=[...form.querySelectorAll('input:not([type=hidden]),select')];ins.forEach((i,n)=>i.addEventListener('keydown',e=>{if(e.key==='Enter'&&ins[n+1]){e.preventDefault();ins[n+1].focus()}}));
+ form.querySelectorAll('[name=bp_s]').forEach(i=>i.addEventListener('input',()=>{if(i.value.replace(/\D/g,'').length===3)i.closest('.bp2').querySelector('[name=bp_d]').focus()}))}
+
+function careVitals(){const day=careUI.date,cols=VCOLS[careUI.chart],v=logsOn(day,'vitals'),E=careUI.edit?CK.logs.find(l=>l.id===careUI.edit):null,d=E||{temp_unit:CK.lastUnit||'F',...(careUI.chart==='critical'?lastLines():{})};
  const showCols=cols.filter(([k])=>careUI.chart==='critical'||!['rr','o2','ettt','cline','foley','insulin','iv','rt','drain'].includes(k)||v.some(l=>l[k]));
  return `${isTodayC()||E?`<form id="cvf" class="card" style="margin:12px 0"><h4 style="margin-top:0">${E?'Edit reading from '+fmtTS(E.created):'Add a reading'} <span class="m">${E?'':'(time is recorded automatically when you save)'}</span></h4><div class="g">
  ${cols.map(c=>fieldIn(c,d)).join('')}
@@ -1608,13 +1646,14 @@ async function careReportPdf(how){const from=$('#rfrom').value,to=$('#rto').valu
   if(intlNum(P.nok_phone)){window.open(waLink(P.nok_phone,P.nok_name,msg),'_blank');toast('PDF downloaded – attach it in the WhatsApp chat')}else toast('PDF downloaded – no NOK number saved')}
  catch(e){if(e.name!=='AbortError')toast('Could not create PDF: '+e.message)}finally{setTimeout(()=>host.remove(),30000)}}
 /* ---- page ---- */
-function careBody(){return careHead()+`<div>${({vitals:careVitals,care:careCare,fluid:careFluid,time:careTime,family:()=>familyView(careUI.date),report:careReport})[careUI.sec]()}</div>`}
+function careBody(){return sessBar()+careHead()+`<div>${({vitals:careVitals,care:careCare,fluid:careFluid,time:careTime,family:()=>familyView(careUI.date),report:careReport})[careUI.sec]()}</div>`}
 function careRender(){if(CK.mode==='family'){const v=logsOn(careUI.date,'vitals'),l=v[v.length-1];careUI.chart=dayChart(careUI.date);if(l&&l.intv)careUI.interval=String(l.intv)}
  if(CK.mode!=='admin'){$('#view').innerHTML=careBody();careMount($('#view'))}else modal(`Care charts – ${esc(CK.patient.name)}`,careBody(),{wide:1,mount:careMount})}
 function careMount(root){labelTables(root);
  const cd=$('#cdate');if(cd)cd.onchange=()=>{careUI.date=cd.value||careUI.date;careUI.edit='';careRender()};
  const ci=$('#cint');if(ci)ci.onchange=()=>{careUI.interval=ci.value;if(CK.mode==='carer')localStorage.setItem('ssc_int_'+CK.duty.id,ci.value);careRender()};
- const vf=$('#cvf');if(vf)vf.onsubmit=async e=>{e.preventDefault();const f=fdata(vf),E=careUI.edit?CK.logs.find(l=>l.id===careUI.edit):null;
+ const vf=$('#cvf');wireEntry(vf);if(vf)vf.onsubmit=async e=>{e.preventDefault();const f=fdata(vf),E=careUI.edit?CK.logs.find(l=>l.id===careUI.edit):null;
+  if('bp_s' in f){const a=f.bp_s.replace(/\D/g,''),b=f.bp_d.replace(/\D/g,'');if((a||b)&&!(a&&b)){toast('Enter both BP numbers, e.g. 120 / 80');return}f.bp=a&&b?a+'/'+b:'';delete f.bp_s;delete f.bp_d}
   if(!VCOLS[careUI.chart].some(([k])=>String(f[k]||'').trim())&&!String(f.notes||'').trim()){toast('Enter at least one reading or a note');return}
   CK.lastUnit=f.temp_unit;await CK.save({...(E||{id:uid(),kind:'vitals'}),...f,chart:careUI.chart,intv:careUI.interval});careUI.edit='';careRender();toast(E?'Reading updated':'Reading saved')};
  root.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
@@ -1644,7 +1683,7 @@ async function careBoot(kind,link,url){document.body.classList.add('carer');$('#
    del:async id=>{try{await call('carerDelete',{id});CK.logs=CK.logs.filter(x=>x.id!==id)}catch(e){toast('Not removed: '+e.message)}}};
   db.settings.waBiz=j.waBiz;const iv=localStorage.getItem('ssc_int_'+j.duty.id)||j.duty.interval;
   Object.assign(careUI,{sec:kind==='family'?'family':'vitals',date:todayChart(),chart:(kind==='carer'&&localStorage.getItem('ssc_chart_'+j.duty.id))||j.duty.chart||'daily',interval:INTV.includes(String(iv))?String(iv):'2'});careRender()}
- catch(e){$('#view').innerHTML=`<div class="setup"><div class="card"><h3 style="margin-top:0">Cannot open the care chart</h3><p>${esc(e.message)}</p></div></div>`}}
+ catch(e){$('#view').innerHTML=`<div class="setup"><div class="card"><h3 style="margin-top:0">Cannot open the care chart</h3><p>${esc(e.message)}</p>${APP==='care'&&carerSess()?'<div class="act"><button class="b" data-act="carerOut">Sign out</button></div>':''}</div></div>`}}
 /* ---- carer link for a duty, family link for a customer (office side) ---- */
 const newSecret=()=>(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');
 const carerUrl=a=>`${location.origin}${location.pathname}#carer=${a.link}&u=${encodeURIComponent(store.url)}`;
@@ -1749,6 +1788,108 @@ function fileDel(id){const f=db.files.find(x=>x.id===id);if(!f)return;
   try{await remote('trash',{id:f.drive_id})}catch(e){toast('Not deleted: '+e.message);return}
   remove('files',f.id);openCust(f.owner_id,'files');toast('File deleted')})}
 
+/* ============ Swayam Care app: care dashboard, patients, carers (no billing) ============ */
+// APP is 'care' on the separate Swayam Care deployment (app-mode.js), or with ?app=care for testing
+const APP=new URLSearchParams(location.search).get('app')||window.SSC_APP||'office';
+const isCareTeam=()=>store.role==='care';
+const CARE_TL={customers:'Patients',staff:'Carers'};
+const tl=k=>(isCareTeam()&&CARE_TL[k])||TL[k];
+const nextCarerId=()=>{const n=Math.max(1000,...db.staff.map(s=>+((String(s.carer_id||'').match(/(\d+)\D*$/)||[])[1]||0)))+1;return `${db.settings.prefix||'SSC'}-C-${n}`};
+const minsAgo=ts=>{const m=Math.round((Date.now()-new Date(ts))/6e4);return m<1?'just now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h '+(m%60)+'m ago':Math.floor(m/1440)+'d ago'};
+
+/* one patient's care picture for today, using the same rules as the carer chart */
+function patientCare(c){const a=activeAsg(c.id)[0],st=a?staff(a.staff_id):null,logs=db.care_logs.filter(l=>l.customer_id===c.id);
+ const keepCK=CK,keepUI={...careUI},vs=logs.filter(l=>l.kind==='vitals').sort((x,y)=>x.created<y.created?-1:1),lastV=vs[vs.length-1];
+ CK={mode:'admin',logs,chartStart:db.settings.chartStart||9,ranges:db.settings.ranges,icuLines:db.settings.icuLines};
+ const day=todayChart();careUI.date=day;careUI.chart=(lastV&&lastV.chart)||(a&&a.chart)||'daily';careUI.interval=String((lastV&&lastV.intv)||(a&&a.interval)||'2');
+ try{const s=dayStats(day),sc=schedule(day),T=turns(day),ivMs=(+careUI.interval||2)*36e5,now=Date.now();
+  const lastAll=[...logs].sort((x,y)=>x.created<y.created?1:-1)[0];
+  const readOver=a&&lastV?now-new Date(lastV.created).getTime()-ivMs-15*6e4:0,noRead=!!a&&!s.v.length;
+  const turnOver=T.last&&now-new Date(T.last.created).getTime()<24*36e5?now-T.next:0;
+  return {c,a,st,s,sc,T,lastV,lastAll,chart:careUI.chart,interval:careUI.interval,noRead,readOver:readOver>0?readOver:0,turnOver:turnOver>0?turnOver:0,noPhone:String(c.phone||'').replace(/\D/g,'').length<10}}
+ finally{CK=keepCK;Object.assign(careUI,keepUI)}}
+let cdF='attn',cdTimer=0;
+function rCare(){const pc=db.customers.filter(c=>c.status!=='Closed').map(patientCare);
+ const score=p=>(p.s.worst===2?100:0)+(p.readOver?40:0)+(p.noRead?10:0)+(p.turnOver?30:0)+(p.s.worst===1?20:0)+(p.noPhone?5:0)+(p.a?1:0);
+ pc.sort((x,y)=>score(y)-score(x)||String(x.c.name).localeCompare(String(y.c.name)));
+ const attn=pc.filter(p=>score(p)>=5),list=cdF==='attn'?attn:cdF==='duty'?pc.filter(p=>p.a):pc;
+ const k=(l,n,cl='',sub='')=>`<div class="kpi ${cl}"><small>${l}</small><b>${n}</b>${sub?`<div class="m" style="font-size:12px">${sub}</div>`:''}</div>`;
+ const pd=pc.filter(p=>p.a),due=pd.reduce((t,p)=>t+p.sc.due,0),ok=pd.reduce((t,p)=>t+p.sc.on+p.sc.late,0),onT=pd.reduce((t,p)=>t+p.sc.on,0);
+ const vit=(p,key,lab,val)=>{const L=p.s.lv[key];return `<span class="vt ${L===2?'a':L===1?'w':L===0?'n':''}"><small>${lab}</small>${val??'–'}</span>`};
+ const tile=p=>{const c=p.c,s=p.s,L=s.lv,lv=s.v.length?s.v[s.v.length-1]:p.lastV,col=s.worst===2?'a':s.worst===1?'w':s.v.length?'n':'';
+  const bp=lv&&lv.bp?esc(lv.bp):null,tv=lv&&lv.temp?esc(tStr(lv)):null;
+  return `<div class="ptile ${col}"><div class="pt-h"><b>${esc(c.name)}</b><span class="tag ${col==='a'?'r':col==='w'?'w':col==='n'?'g':''}">${esc(statusTitle(s))}</span></div>
+  <div class="m">${p.st?`${esc(p.st.name)} · ${esc(p.a.shift)}`:'<span style="color:var(--bad)">No carer on duty</span>'} · ${p.chart==='critical'?'ICU':'Simple'} · every ${p.interval} h</div>
+  <div class="vts">${vit(p,'temp','Temp',tv)}${vit(p,'pulse','Pulse',lv&&lv.pulse?esc(lv.pulse):null)}${vit(p,'sys','BP',bp)}${vit(p,'spo2','SpO₂',lv&&lv.spo2?esc(lv.spo2)+'%':null)}${vit(p,'cbg','Sugar',lv&&lv.cbg?esc(lv.cbg):null)}</div>
+  <div class="pt-c">${p.readOver?`<span class="tag r">Reading overdue ${durTxt(p.readOver)}</span>`:''}${p.noRead?'<span class="tag w">No readings this chart day</span>':''}${p.turnOver?`<span class="tag r">Turn overdue ${durTxt(p.turnOver)}</span>`:''}
+  <span class="tag ${s.done.size===HYG.length?'g':''}">Hygiene ${s.done.size}/${HYG.length}</span><span class="tag ${s.bal<0?'w':''}">Balance ${s.bal>0?'+':''}${s.bal} ml</span>${p.a&&p.sc.due?`<span class="tag">${p.sc.on}/${p.sc.due} on time</span>`:''}${p.noPhone?'<span class="tag w">Add patient mobile</span>':''}</div>
+  <div class="m" style="font-size:12px">${p.lastAll?`Last entry ${fmtT(p.lastAll.created)} (${minsAgo(p.lastAll.created)})${p.lastAll.carer?' · '+esc(p.lastAll.carer):''}`:'No entries yet'}</div>
+  <div class="row" style="gap:6px;margin-top:8px"><button class="b s p" data-act="adminCare" data-id="${c.id}">📈 Chart</button><button class="b s" data-act="openCust" data-id="${c.id}">${isCareTeam()?'Patient':'Customer'}</button>${p.st&&p.st.phone?`<a class="b s" href="tel:${esc(intlNum(p.st.phone)?'+'+intlNum(p.st.phone):p.st.phone)}">📞 Carer</a>`:''}</div></div>`};
+ $('#view').innerHTML=`<div class="bar" style="margin-bottom:6px"><div style="flex:1;min-width:0"><h2 style="margin:0">Care dashboard</h2><div class="m" style="font-size:13px">Chart day ${fmtD(todayChart())} · from ${String(db.settings.chartStart||9).padStart(2,'0')}:00 · refreshes every 3 min</div></div><button class="b s" data-act="cdRefresh">↻ Refresh</button></div>
+ <div class="grid cdk">${k('Patients in care',pc.length,'',`${pc.filter(p=>p.a).length} with a carer on duty`)}${k('Alerts',pc.filter(p=>p.s.worst===2).length,pc.some(p=>p.s.worst===2)?'bad':'')}${k('Needs watching',pc.filter(p=>p.s.worst===1).length,pc.some(p=>p.s.worst===1)?'warn':'')}
+ ${k('Readings overdue',pc.filter(p=>p.readOver).length,pc.some(p=>p.readOver)?'bad':'')}${k('Turns overdue',pc.filter(p=>p.turnOver).length,pc.some(p=>p.turnOver)?'bad':'')}${k('Punctuality today',due?Math.round(onT/due*100)+'%':'–','',due?`${onT} on time · ${ok-onT} late · ${due-ok} missed`:'no readings due yet')}</div>
+ <div class="chips" style="margin:12px 0">${[['attn',`Needs attention (${attn.length})`],['duty','On duty'],['all','All patients']].map(([x,l])=>`<button class="${cdF===x?'on':''}" data-act="cdF" data-k="${x}">${l}</button>`).join('')}</div>
+ <div class="ptiles">${list.map(tile).join('')||`<p class="m">${cdF==='attn'?'Nothing needs attention right now.':'No patients in care.'}</p>`}</div>`;
+ clearInterval(cdTimer);cdTimer=setInterval(async()=>{if(tab!=='care'||document.hidden||$('#modal.on')){if(tab!=='care')clearInterval(cdTimer);return}try{await loadAll();if(tab==='care'&&!$('#modal.on'))rCare()}catch(e){}},180000)}
+
+/* care team: patient list and patient page (care only) */
+function rPatients(){const list=db.customers.filter(c=>filters.cst==='All'||(filters.cst==='Open'?c.status!=='Closed':c.status===filters.cst)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+ $('#view').innerHTML=`<h2>Patients <span class="m">(${list.length})</span></h2><div class="bar"><select id="cst">${['Open','All',...CUST_ST].map(c=>`<option ${filters.cst===c?'selected':''}>${c}</option>`).join('')}</select></div>
+ <div class="cards">${list.map(c=>{const a=activeAsg(c.id)[0],st=a?staff(a.staff_id):null,N=nokOf(c);return `<div class="card"><h4>${esc(c.name)} <span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span></h4>
+ <div class="m">${st?'Carer: '+esc(st.name)+' · '+esc(a.shift):'No carer on duty'}</div><div class="m">${N.name?'NOK '+esc(N.name)+(N.rel?' ('+esc(N.rel)+')':''):'No NOK added'}</div>
+ <div class="m">📞 ${c.phone?esc(c.phone):'<b style="color:var(--warn)">add mobile number</b>'}</div>
+ <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button><button class="b s" data-act="adminCare" data-id="${c.id}">📈 Chart</button>${callWa(c.phone,c.name,true,'cust',c.id)}</div></div>`}).join('')||'<p class="m">No patients.</p>'}</div>`;
+ $('#cst').onchange=e=>{filters.cst=e.target.value;rPatients()}}
+function carePatient(id,tk){const c=cust(id);if(!c)return;const L=lead(c.lead_id),N=nokOf(c),asgs=db.assignments.filter(a=>a.customer_id===id).sort((a,b)=>a.start_date<b.start_date?1:-1);
+ const ptab=tk||(window._ptab&&window._ptab.id===id?window._ptab.k:'care');window._ptab={id,k:ptab};
+ const kv=(k,x)=>x?`<div class="r"><span class="m">${k}</span><span>${x}</span></div>`:'';
+ let body='';
+ if(ptab==='care')body=`<div class="bar"><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button></div>
+  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Shift</th><th>Dates</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id);return `<tr><td>${esc(st?st.name:'?')}<div class="m">${st?esc((st.carer_id?st.carer_id+' · ':'')+(STYPE[st.type]||'')):''}</div></td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n" style="white-space:nowrap"><button class="b s" data-act="carerLink" data-id="${a.id}">Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> <button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No carer assigned yet.</p>'}`;
+ else if(ptab==='details')body=`<div class="dash d2"><div class="panel"><h4>Patient</h4><div class="slist">${kv('Mobile',c.phone?esc(c.phone):'<b style="color:var(--warn)">not added – needed for carer sign-in</b>')}${kv('Age',esc(c.age||(L&&L.age)||''))}${kv('Gender',esc(c.gender||(L&&L.gender)||''))}${kv('Address',esc(c.address))}</div><div class="row">${callWa(c.phone,c.name,true,'cust',id)}</div>
+  <h4 style="margin-top:14px">Next of kin</h4>${N.name||N.phone?`<div class="slist">${kv('Name',esc(N.name))}${kv('Relationship',esc(N.rel))}${kv('Phone',esc(N.phone))}</div><div class="row">${callWa(N.phone,N.name,true,'cust',id)}</div>`:'<p class="m">Not added.</p>'}
+  <div class="row" style="margin-top:10px"><button class="b s" data-act="custDetails" data-id="${id}">Edit contact details</button></div></div>
+  <div class="panel"><h4>Care profile</h4>${L&&careSummary(L)?careSummary(L):'<p class="m">No clinical details yet.</p>'}${L?`<div class="m" style="margin-top:6px">Preferences: ${[L.gender_pref!=='No preference'&&L.gender_pref,L.language,L.religion,L.food].filter(Boolean).map(esc).join(' · ')||'none'}</div>`:''}</div></div>`;
+ else body=filesPanel(c);
+ modal(esc(c.name),`<div class="chips2"><span><small>Status</small><b>${esc(c.status)}</b></span><span><small>Carer on duty</small><b>${esc(activeAsg(id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean).join(', ')||'none')}</b></span><span><small>Since</small><b>${fmtD(c.start_date)||'–'}</b></span></div>
+ ${c.pinned_note?`<div class="pin"><div style="flex:1"><b>★ Important note</b><div>${esc(c.pinned_note)}</div></div><button class="b s" data-act="pinEdit" data-id="${id}" title="Edit">✎</button></div>`:`<div style="margin-top:8px"><button class="b s" data-act="pinEdit" data-id="${id}">☆ Add important note</button></div>`}
+ <div class="tabs">${[['care','Care & duty'],['details','Details'],['files','Files']].map(([k,l])=>`<button class="${ptab===k?'on':''}" data-act="ptab" data-k="${k}" data-id="${id}">${l}</button>`).join('')}</div>${body}`,{wide:1})}
+
+/* account page for the care team: device lock, refresh, sign out */
+function rMe(){const lk=!!lockCfg();
+ $('#view').innerHTML=`<h2>Account</h2><div class="card" style="max-width:560px"><h4 style="margin-top:0">Signed in as care team</h4><p class="m">You see patients, carers, duties, care charts and files. Billing stays in the office app.</p>
+ <div class="row"><button class="b" data-act="cdRefresh">↻ Refresh data</button>${lk?'<button class="b" data-act="lockOff">Turn off fingerprint lock</button>':'<button class="b p" data-act="lockSet">🔒 Use fingerprint / PIN to open</button>'}<button class="b d" data-act="signout">Sign out</button></div></div>`}
+
+/* ---- carer sign-in (Swayam Care app) ---- */
+const carerSess=()=>{try{return JSON.parse(localStorage.getItem('ssc_carer')||'null')}catch(e){return null}};
+function careSignIn(err,mode,keep={}){mode=mode||window._siMode||'carer';window._siMode=mode;const url=window.SSC_URL||'';document.body.classList.add('carer');$('#app').classList.add('in');
+ $('#view').innerHTML=`<div class="setup signin"><div class="brandc"><img src="icons/icon-192.png" alt="" onerror="this.remove()"><h2 style="margin:6px 0 2px">Swayam Care</h2><p class="m" style="margin:0">Care charts for carers and the care team</p></div>
+ <div class="seg" style="margin:14px 0 10px"><button type="button" class="${mode==='carer'?'on':''}" data-si="carer">I'm a carer</button><button type="button" class="${mode==='team'?'on':''}" data-si="team">Care team</button></div>
+ ${err?`<p class="hint w" role="alert">${esc(err)}</p>`:''}
+ <form id="si" class="card" autocomplete="on"><div class="g" style="grid-template-columns:1fr">${url?'':F.t('Apps Script web app URL','url',keep.url||(carerSess()||store).url||'',{req:1,ph:'https://script.google.com/macros/s/…/exec'})}
+ ${mode==='carer'?`<label class="f"><span>Your mobile number</span><input name="phone" value="${esc(keep.phone||'')}" type="tel" inputmode="numeric" autocomplete="username" required placeholder="10-digit mobile number" enterkeyhint="next"></label>
+ <label class="f"><span>Passkey (8 digits)</span><input name="pass" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="current-password" required placeholder="••••••••" enterkeyhint="go"></label>
+ <p class="hint" style="margin:0">Passkey = last 4 digits of your Carer ID, then the last 4 digits of your patient's mobile number. Ask the Swayam office for your Carer ID.</p>`
+ :`${F.t('Care team passcode','token','',{type:'password',req:1})}`}</div>
+ <div class="act"><button class="b p" style="width:100%;justify-content:center">Sign in</button></div></form></div>`;
+ document.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>careSignIn('',b.dataset.si));
+ $('#si').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target),u=(url||f.url||'').trim(),btn=e.target.querySelector('button.p');btn.disabled=true;btn.textContent='Signing in…';
+  try{if(mode==='carer'){const r=await fetch(u,{method:'POST',body:JSON.stringify({action:'login',phone:f.phone,pass:f.pass})});let j;try{j=JSON.parse(await r.text())}catch(x){throw new Error('Cannot reach Swayam Care right now. Check your internet.')}
+    if(!j.ok)throw new Error(j.error||'Sign-in failed');const old=carerSess(),same=old&&String(old.phone).replace(/\D/g,'').slice(-10)===String(f.phone).replace(/\D/g,'').slice(-10);
+    const duties=[...j.duties,...(same?old.duties.filter(d=>!j.duties.some(x=>x.link===d.link)):[])];localStorage.setItem('ssc_carer',JSON.stringify({url:u,phone:f.phone,duties}));window._pickAll=false;window._duty=j.duties[0];careBoot('carer',j.duties[0].link,u)}
+   else{Object.assign(store,{mode:'sheet',url:u,token:f.token,role:'care'});await loadAll();if(!isCareTeam())throw new Error('This passcode is not the care team passcode');localStorage.setItem('ssc_cfg',JSON.stringify(store));document.body.classList.remove('carer');tab='care';shell()}}
+  catch(x){if(mode==='team'){store.token='';store.role=''}careSignIn(x.message,mode,{url:u,phone:f.phone});const pi=$('#si [name=pass]')||$('#si [name=token]');if(pi)pi.focus()}}}
+function carerHome(){const s=carerSess();if(!s){careSignIn();return}
+ if(!window._pickAll&&(s.duties.length===1||window._duty)){const d=s.duties.find(x=>window._duty&&x.link===window._duty.link)||s.duties[0];window._duty=d;careBoot('carer',d.link,s.url);return}
+ document.body.classList.add('carer');$('#app').classList.add('in');
+ $('#view').innerHTML=`<div class="setup signin"><h2>Choose your patient</h2><p class="m">Hello ${esc(s.duties[0].carer||'')}, you are on duty with:</p>
+ ${s.duties.map((d,i)=>`<button class="card pick" data-pk="${i}"><b>${esc(d.patient)}</b><span class="m">${esc(d.shift)} · from ${fmtD(d.start_date)}</span></button>`).join('')}
+ <div class="act"><button class="b d" data-act="carerOut">Sign out</button></div></div>`;
+ document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{window._pickAll=false;window._duty=s.duties[+b.dataset.pk];careBoot('carer',window._duty.link,s.url)})}
+// bar on top of the carer chart inside the Swayam Care app
+function sessBar(){const s=APP==='care'&&CK&&CK.mode==='carer'&&carerSess();if(!s)return '';
+ return `<div class="sessbar"><span class="m">Signed in · ${esc(s.phone)}</span><span class="sp"></span>${!lockCfg()&&window.PublicKeyCredential?'<button class="b s" data-act="lockSet">🔒 Use fingerprint</button>':''}${s.duties.length>1?'<button class="b s" data-act="carerSwitch">Switch patient</button>':''}<button class="b s" data-act="carerAdd" title="Sign in for another patient you care for">+ Patient</button><button class="b s" data-act="carerOut">Sign out</button></div>`}
+
 /* ============ actions ============ */
 const A={
  tab:d=>{tab=d.t;render();window.scrollTo(0,0)},
@@ -1758,7 +1899,7 @@ const A={
  lockOn:async()=>{try{await lockOn();toast('Lock turned on for this device');shell()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on lock: '+e.message)}},
  lockOff:async()=>{try{if(!await verifyUser())return;localStorage.removeItem('ssc_lock');toast('Lock turned off');shell()}catch(e){toast('Not verified')}},
  lockNow:()=>lockScreen(),unlock:()=>tryUnlock(),
- lockReset:()=>{if(confirm('Disconnect this device? You will need the Apps Script URL and passcode to connect again. Data in the Google Sheet is not touched.')){localStorage.removeItem('ssc_lock');localStorage.removeItem('ssc_cfg');location.reload()}},
+ lockReset:()=>{if(confirm('Disconnect this device? You will need to sign in again. Data in the Google Sheet is not touched.')){localStorage.removeItem('ssc_lock');localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');location.reload()}},
  addVendor:()=>vendorForm(),editVendor:d=>vendorForm(d.id),
  addLead:()=>leadForm(),editLead:d=>leadForm(d.id),
  onboard:d=>onboardLead(d.id),editCust:d=>onboardForm(null,d.id),openLead:d=>openLead(d.id),
@@ -1771,7 +1912,11 @@ const A={
  adminCare:d=>adminCare(d.id),carerLink:d=>linkForm(d.id),
  csec:d=>{careUI.sec=d.k;careUI.edit='';careRender()},cedit:d=>{careUI.edit=d.id||'';careUI.sec='vitals';careRender();const f=$('#cvf');if(f)f.scrollIntoView({block:'center'})},
  cchart:d=>{careUI.chart=d.k;if(CK.mode==='carer')localStorage.setItem('ssc_chart_'+CK.duty.id,d.k);careRender()},
- ctask:(d,el)=>careTask(d.k,el),crep:d=>careReportPdf(d.k),cturn:d=>careTurn(d.k),cundo:d=>careUndo(d.id),cdig:d=>careDigest(d.k),ccsv:()=>careCsv(),famLink:d=>famLinkForm(d.id),profLink:d=>profLinkForm(d.id),fileAdd:d=>fileAdd(d.id),fileDel:d=>fileDel(d.id),fileOpen:d=>{const f=db.files.find(x=>x.id===d.id);if(f)openFile(f.drive_id,f.name)},
+ ctask:(d,el)=>careTask(d.k,el),crep:d=>careReportPdf(d.k),cturn:d=>careTurn(d.k),cundo:d=>careUndo(d.id),cdig:d=>careDigest(d.k),ccsv:()=>careCsv(),famLink:d=>famLinkForm(d.id),cdF:d=>{cdF=d.k;rCare()},cdRefresh:async()=>{try{await loadAll();render();toast('Up to date')}catch(e){toast('Could not refresh: '+e.message)}},ptab:d=>carePatient(d.id,d.k),
+ lockSet:async()=>{try{await lockOn();toast('Fingerprint / PIN lock is on for this phone');if(CK&&CK.mode==='carer')careRender();else render()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on: '+e.message)}},
+ lockOff:async()=>{try{if(await verifyUser()){localStorage.removeItem('ssc_lock');render();toast('Lock turned off')}}catch(e){}},
+ carerOut:()=>{if(confirm('Sign out of Swayam Care on this phone?')){localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');location.hash='';location.reload()}},
+ carerSwitch:()=>{window._pickAll=true;carerHome()},carerAdd:()=>{const s=carerSess();careSignIn('Enter the passkey for your other patient.','carer',{url:s.url,phone:s.phone});const b=document.createElement('button');b.className='b';b.type='button';b.textContent='Back to my chart';b.style.marginTop='10px';b.onclick=()=>carerHome();$('#si').after(b)},profLink:d=>profLinkForm(d.id),fileAdd:d=>fileAdd(d.id),fileDel:d=>fileDel(d.id),fileOpen:d=>{const f=db.files.find(x=>x.id===d.id);if(f)openFile(f.drive_id,f.name)},
  aadView:(d,el)=>{const s=staff(d.id),sp=$('#aad_'+d.id);if(!s||!sp)return;const show=el.textContent==='View';sp.textContent=show?s.aadhaar:maskA(s.aadhaar);el.textContent=show?'Hide':'View'},
  catDel:d=>{const c=[...(db.settings.catalog||[])];c.splice(+d.i,1);db.settings.catalog=c;saveSettings();render()},
  uomDel:d=>{db.settings.uoms=(db.settings.uoms||[]).filter(u=>u!==d.u);saveSettings();render()},
@@ -1834,6 +1979,10 @@ function setupScreen(err){
 (async function(){
  const hp=new URLSearchParams(location.hash.slice(1));if(hp.get('u')&&hp.get('profile')){profileBoot(hp.get('profile'),hp.get('u'));return}
  if(hp.get('u')&&(hp.get('carer')||hp.get('family'))){careBoot(hp.get('carer')?'carer':'family',hp.get('carer')||hp.get('family'),hp.get('u'));return}
+ if(APP==='care'){document.title='Swayam Care';const ml=document.querySelector('link[rel=manifest]');if(ml)ml.href='manifest-care.webmanifest';
+  const cs=carerSess(),cf=JSON.parse(localStorage.getItem('ssc_cfg')||'null');
+  if(cs){if(lockCfg()){lockScreen(async()=>carerHome());tryUnlock()}else carerHome();return}
+  if(!cf||cf.role!=='care'){careSignIn();return}}
  const cfg=JSON.parse(localStorage.getItem('ssc_cfg')||'null');
  if(!cfg){setupScreen();return}
  Object.assign(store,cfg);
