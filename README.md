@@ -128,7 +128,11 @@ The build copies only the app files (`index.html`, `sw.js`, icons, manifest) and
 - **Carer photos**: the *Photo* uploaded on a carer (not the ID images) is the round picture on carer cards, duty rows, patient tiles, contacts and the carer's own sign-in bar.
 - **Home-screen shortcuts**: long-press the installed app icon. Swayam Office: New lead, Customers, Invoices, Care dashboard. Swayam Care: Care dashboard, Patients, Log vitals, My profile.
 - **Carer tips**: the first time a carer signs in, short tips point at each part of the chart one at a time (Skip / Next / Got it), plus one tip the first time each section opens. *?* on the carer bar shows them again.
-- **Saving (v13)**: every change shows at once and goes into a save queue kept on the device (it survives a reload or no signal). Changes are sent in order, up to 20 per request; repeated saves of the same record are merged. A pill shows *Saving 3… / No signal · waiting / Saved ✓*. Carer entries keep the time of the tap when it is within 10 minutes of the script's clock (otherwise the script's time). Unticking a hygiene item or removing a turn shows a 5-second *Undo* bar instead of a confirm box. The Logs Sheet copies (Patients, Carers, Duties) are rewritten at most once a minute.
+- **Saving (v13)**: every change shows at once and goes into a save queue kept on the device (it survives a reload or no signal). Changes are sent in order, up to 20 per request; repeated saves of the same record are merged. A pill shows *Saving 3… / No signal · waiting / Saved ✓*. Carer entries keep the time of the tap when it is within 10 minutes of the script's clock (otherwise the script's time). Unticking a hygiene item or removing a turn shows a 3-second *Undo* bar instead of a confirm box. Since v14 the pill reads *Saving 3 changes… keep the app open* with a spinner, and Sign out waits until everything is saved. The Logs Sheet copies (Patients, Carers, Duties) are rewritten at most once a minute.
+- **Share sign-in (v14)**: office and Master see *📤 Share sign-in* on a carer on duty (carer card and duty rows). It opens a ready message with the Swayam Care link, the username (the carer's mobile) and the passkey for that patient, with *Send on WhatsApp* and *Copy*. If the carer has a reset passkey (stored scrambled, cannot be shown), it offers *Make a new passkey* instead.
+- **Install prompt (v14)**: both apps show an *Install* card at the bottom each time they open in a browser, until installed. Android and desktop Chrome/Edge: *Install* opens the browser's install box. iPhone/iPad: it shows *Share > Add to Home Screen*. *Later* hides it for that visit.
+- **Fingerprint lock for carers (v14)**: after signing in, a carer must turn on the phone's fingerprint, face or PIN lock before the chart opens (skipped only on phones without one).
+- **Reminders (v14)**: 15 minutes before each due vitals reading the carer gets a phone notification (Firebase Cloud Messaging, free), also when Swayam Care is closed. Tapping it opens Swayam Care on that patient's *Vitals log*, after the fingerprint lock (or sign-in). While the app is open, a banner and a short sound also appear. iPhone: reminders work only in the app added to the Home Screen (iOS 16.4 or later). One-time set-up below.
 - **Carer chart tabs**: Summary (status and readings, then folds for Fluid & handover, Timeline, Trends), Vitals log, Hygiene & turns, Share PDF. The family link shows Overview and Daily report.
 - **Sign out all devices** (Master only: Swayam Office > Settings > Data, or Swayam Care > Account): every office, care team and carer device must sign in again the next time it opens. Passcodes and passkeys do not change; carer links sent by WhatsApp keep working (switch a link off to stop it). Stored in the `SESSION_EPOCH` script property, set by the app.
 - **Connecting Swayam Office**: use the Web app URL that starts with `https://script.google.com/macros/s/` and ends with `/exec`. The `script.googleusercontent.com/macros/echo…` address seen after opening the link in a browser does not work; the Welcome screen says so.
@@ -148,6 +152,21 @@ Any static file server works, for example from this folder:
 ```powershell
 npx serve .
 ```
+
+## Reminders set-up (once, about 15 minutes)
+
+1. Open https://console.firebase.google.com and **Create a project** (any name, for example *swayam-care*; Google Analytics can be off).
+2. **Project settings** (gear) > *General* > *Your apps* > web icon **</>** > nickname *Swayam Care* > **Register app** (no Hosting). Copy the `firebaseConfig` values and write them as JSON, for example `{"apiKey":"…","authDomain":"…","projectId":"…","storageBucket":"…","messagingSenderId":"…","appId":"…"}`.
+3. **Project settings** > *Cloud Messaging*: check that *Firebase Cloud Messaging API (V1)* is enabled. Under *Web configuration* > *Web Push certificates* click **Generate key pair** and copy the key.
+4. **Project settings** > *Service accounts* > **Generate new private key** > **Generate key**. A JSON file downloads. It is a secret: never commit or share it.
+5. Apps Script > **Project Settings** > *Script properties* > add three properties, then **Save script properties**:
+   - `FCM_WEB_CONFIG`: the JSON from step 2.
+   - `FCM_VAPID`: the key from step 3.
+   - `FCM_SERVICE_ACCOUNT`: the whole content of the file from step 4 (open it in Notepad, select all, copy). Then delete the downloaded file.
+6. In the Apps Script editor pick **installReminders** in the function list > **Run** > allow the new permissions (connect to an external service, run when you are not there). It checks every 5 minutes.
+7. On a carer's phone: sign in to Swayam Care > **Turn on reminders** > Allow. Back in the editor run **testReminder**: every phone that turned reminders on gets a test notification.
+
+Only the time, the patient's name and a link are sent through Firebase; no readings. Turning reminders off: delete the trigger in Apps Script > *Triggers*.
 
 ## Updating the backend later
 

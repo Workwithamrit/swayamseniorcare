@@ -104,7 +104,10 @@ html,body{overflow-x:hidden}
 .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px;overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}.av.sm{width:26px;height:26px;font-size:10px}.avn{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
 .tipx{position:fixed;z-index:300;width:min(300px,calc(100vw - 24px))}.tip-b{background:#111827;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 10px 28px rgba(0,0,0,.28)}.tip-b b{font-size:15px}.tip-b p{margin:4px 0 10px;font-size:14px;line-height:1.45;color:#e5e7eb}.tip-f{display:flex;align-items:center;gap:6px}.tip-f .m{color:#9ca3af;font-size:12px;flex:1}.tip-a{position:absolute;width:12px;height:12px;background:#111827;transform:rotate(45deg)}.tip-on{outline:3px solid #f59e0b!important;outline-offset:2px;border-radius:8px}
 .undob{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:250;background:#111827;color:#fff;border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 20px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 24px)}
-.cqs{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:240;background:#fef9c3;color:#713f12;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.12)}.cqs.ok{background:#dcfce7;color:#14532d}.cqs.warn{background:#ffedd5;color:#7c2d12}.cqs.bad{background:#fee2e2;color:#7f1d1d}
+.cqs{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:240;background:#fef9c3;color:#713f12;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.12)}.spn{display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:6px;vertical-align:-1px;animation:spn .7s linear infinite}@keyframes spn{to{transform:rotate(360deg)}}button.busy{opacity:.5}
+.almb{position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:260;background:#1e3a8a;color:#fff;border-radius:12px;padding:8px 8px 8px 14px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25);font-weight:600;max-width:94vw}
+.instb{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:245;background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.18);width:min(520px,94vw)}.instb img{border-radius:10px}
+.cqs.ok{background:#dcfce7;color:#14532d}.cqs.warn{background:#ffedd5;color:#7c2d12}.cqs.bad{background:#fee2e2;color:#7f1d1d}
 .csd{background:#fff;border:1px solid var(--line);border-radius:12px;margin-top:12px;padding:0 12px}.csd>summary{cursor:pointer;padding:12px 0;font-weight:600;list-style:none;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.csd>summary::-webkit-details-marker{display:none}.csd>summary::before{content:'▸';color:var(--mut)}.csd[open]>summary::before{content:'▾'}.csd[open]>summary{border-bottom:1px solid var(--line);margin-bottom:4px}.csd>summary .m{font-weight:400}
 .rpl{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}.rpc{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px}
 .ccard .ln{font-size:13.5px;color:#374151;display:flex;gap:7px;align-items:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -316,8 +319,13 @@ Object.assign(DEFAULT_SETTINGS,{careUrl:'https://carerwithswayam.vercel.app/',of
 const store={mode:'',url:'',token:''};let cfgGap=false;
 let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],vendor_offerings:[],files:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
 let queue=Promise.resolve();
-const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.textContent=t;e.style.background=c||''}})};
-let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=13;
+const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.innerHTML=(/^Saving/.test(t)?'<i class="spn"></i>':'')+esc(t);e.style.background=c||''}});soLock()};
+// while changes are still being saved, sign out is held so nothing is lost
+const saving=()=>(typeof obq!=='undefined'&&obq.length)||(typeof cq!=='undefined'&&cq.length);
+const nCh=n=>n+(n>1?' changes':' change');
+function soLock(){const b=!!saving();document.querySelectorAll('[data-act=signout],[data-act=carerOut],[data-act=lockReset]').forEach(x=>{x.classList.toggle('busy',b);x.title=b?'Saving, please wait':''})}
+function holdOut(){if(!saving())return false;toast('Saving, please wait. Sign out works once everything is saved.');return true}
+let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=14;
 // Master signed out every device: drop this device's sign-in and start again
 function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
 const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
@@ -344,7 +352,7 @@ const obPut=()=>{try{localStorage.setItem('ssc_outbox',JSON.stringify(obq))}catc
 function enqueue(action,payload){
  if(scriptVer&&scriptVer<NEED_VER)return enqueueOne(action,payload);
  const k=action==='upsert'?payload.table+':'+payload.row.id:'',i=k?obq.findIndex(o=>!o.s&&o.k===k):-1,op={k,action,...payload};
- if(i>=0)obq[i]=op;else obq.push(op);obPut();setSync(`Saving ${obq.length}…`,'#fef9c3');clearTimeout(obT);obT=setTimeout(obFlush,350)}
+ if(i>=0)obq[i]=op;else obq.push(op);obPut();setSync(`Saving ${nCh(obq.length)}… keep the app open`,'#fef9c3');clearTimeout(obT);obT=setTimeout(obFlush,350)}
 async function obFlush(){clearTimeout(obT);if(obBusy||!obq.length)return;obBusy=true;
  const b=[];let size=0;for(const o of obq){const n=JSON.stringify(o).length;if(b.length>=20||(b.length&&size+n>400000))break;b.push(o);size+=n}
  b.forEach(o=>o.s=1);
@@ -519,7 +527,7 @@ function shell(){document.body.classList.add('in');showFail();$('#app').classLis
  $('#lockBtn').style.display=lockCfg()?'':'none';$('#soBtn').style.display=store.mode==='sheet'?'':'none';
  render();applyGo()}
 // home-screen shortcuts (manifest "shortcuts") open the app with ?go=…
-let GO=new URLSearchParams(location.search).get('go')||'';
+let GO=new URLSearchParams(location.search).get('go')||'';let GODUTY=new URLSearchParams(location.search).get('duty')||'';
 function applyGo(){const g=GO;GO='';if(!g)return;if(location.search)history.replaceState(null,'',location.pathname+location.hash);
  const m={lead:'leads',customers:'customers',patients:'customers',invoices:'invoices',care:'care'};
  if(!m[g]||(g==='invoices'&&isCareTeam())||(g==='lead'&&isCareTeam()))return;tab=m[g];render();if(g==='lead')leadForm()}
@@ -1730,13 +1738,13 @@ function careMount(root){labelTables(root);
  const hf=$('#chf');if(hf)hf.onsubmit=async e=>{e.preventDefault();const tags=[...hf.querySelectorAll('[data-tag].on')].map(b=>b.dataset.tag).join(', ');await CK.save({id:uid(),kind:'handover',...fdata(hf),tags});careRender();if(CK.mode!=='carer')toast('Handover saved')};
  clearInterval(window._turnTick);if($('#turnT'))window._turnTick=setInterval(()=>{const e=$('#turnT');if(!e){clearInterval(window._turnTick);return}e.innerHTML=turnTimer()},30000)}
 async function careTask(k,el){const es=logsOn(careUI.date,'task').filter(x=>hygName(x.task)===k);
- if(el&&el.type==='checkbox'&&!el.checked&&es.length){const gone=es.map(e=>({...e}));gone.forEach(e=>CK.del(e.id,5000));careRender();undoBar(`"${k}" unticked`,()=>{gone.forEach(e=>CK.restore(e));careRender()});return}
+ if(el&&el.type==='checkbox'&&!el.checked&&es.length){const gone=es.map(e=>({...e}));gone.forEach(e=>CK.del(e.id,3000));careRender();undoBar(`"${k}" unticked`,()=>{gone.forEach(e=>CK.restore(e));careRender()});return}
  if(es.length){careRender();return}
  CK.save({id:uid(),kind:'task',task:k});careRender()}
 function careTurn(p){CK.save({id:uid(),kind:'turn',pos:p});careRender()}
-function careUndo(id){const e=CK.logs.find(x=>x.id===id);if(!e)return;const row={...e};CK.del(id,5000);careRender();undoBar('Turn removed',()=>{CK.restore(row);careRender()})}
+function careUndo(id){const e=CK.logs.find(x=>x.id===id);if(!e)return;const row={...e};CK.del(id,3000);careRender();undoBar('Turn removed',()=>{CK.restore(row);careRender()})}
 /* bar at the bottom with Undo, instead of a confirm box */
-function undoBar(msg,fn,ms=5000){let b=$('#undoB');if(b)b.remove();b=document.createElement('div');b.id='undoB';b.className='undob';b.setAttribute('role','status');
+function undoBar(msg,fn,ms=3000){let b=$('#undoB');if(b)b.remove();b=document.createElement('div');b.id='undoB';b.className='undob';b.setAttribute('role','status');
  b.innerHTML=`<span>${esc(msg)}</span><button class="b s">Undo</button>`;document.body.appendChild(b);const t=setTimeout(()=>b.remove(),ms);
  b.querySelector('button').onclick=()=>{clearTimeout(t);b.remove();fn()}}
 /* carer save queue: each tap shows at once, is kept on the phone (survives a reload or no signal) and is sent
@@ -1774,7 +1782,7 @@ async function cqFlush(){clearTimeout(cqT);if(cqBusy||!cq.length||!cqCall){cqSta
  cqBusy=false;if(cq.some(o=>!o.nb||o.nb<=Date.now()))cqFlush();else{cqStatus();if(cq.length){const nb=Math.min(...cq.map(o=>o.nb||0));cqT=setTimeout(cqFlush,Math.max(200,nb-Date.now()+50))}}}
 function cqStatus(err){let p=$('#cqs');if(!p){p=document.createElement('div');p.id='cqs';p.className='cqs';p.setAttribute('role','status');document.body.appendChild(p)}
  const n=cq.length;p.className='cqs'+(err?' bad':cqWait&&n?' warn':n?'':' ok');
- p.textContent=err?err:n?(cqWait?`No signal · ${n} waiting, will send`:`Saving ${n}…`):'Saved ✓';
+ p.innerHTML=err?esc(err):n?(cqWait?`No signal · ${nCh(n)} waiting, will send`:`<i class="spn"></i>Saving ${nCh(n)}… keep the app open`):'Saved ✓';soLock();
  p.style.display=err||n||Date.now()-cqDone<1800?'':'none';if(!n&&!err)setTimeout(()=>{if(!cq.length&&$('#cqs'))$('#cqs').style.display='none'},1900)}
 // admin view of a customer's charts (same screens; entries saved from the office)
 function adminCare(cid){const c=cust(cid),L=lead(c.lead_id)||{},N=nokOf(c),a=activeAsg(cid)[0]||db.assignments.filter(x=>x.customer_id===cid).sort((x,y)=>x.start_date<y.start_date?1:-1)[0];
@@ -1796,7 +1804,7 @@ async function careBoot(kind,link,url){document.body.classList.add('carer');$('#
   if(kind==='carer')CK.srv=new Set(j.logs.map(x=>x.id));
   db.settings.waBiz=j.waBiz;const iv=localStorage.getItem('ssc_int_'+j.duty.id)||j.duty.interval;
   Object.assign(careUI,{sec:kind==='carer'&&GO==='vitals'?'vitals':'family',date:todayChart(),chart:(kind==='carer'&&localStorage.getItem('ssc_chart_'+j.duty.id))||j.duty.chart||'daily',interval:INTV.includes(String(iv))?String(iv):'2'});careRender();
-  if(kind==='carer'){cqInit(link,call);const g=GO;GO='';if(location.search)history.replaceState(null,'',location.pathname+location.hash);if(g==='profile')setTimeout(carerMe,60);setTimeout(()=>tipsStart('carer'),400)}}
+  if(kind==='carer'){CK.call=call;cqInit(link,call);carerPost(j,link);setTimeout(alarmTick,2000);const g=GO;GO='';if(location.search)history.replaceState(null,'',location.pathname+location.hash);if(g==='profile')setTimeout(carerMe,60);setTimeout(()=>carerSetup(j).catch(()=>{}).then(()=>tipsStart('carer')),400)}}
  catch(e){$('#view').innerHTML=`<div class="setup"><div class="card"><h3 style="margin-top:0">Cannot open the care chart</h3><p>${esc(e.message)}</p>${APP==='care'&&carerSess()?'<div class="act"><button class="b" data-act="carerOut">Sign out</button></div>':''}</div></div>`}}
 /* ---- carer link for a duty, family link for a customer (office side) ---- */
 const newSecret=()=>(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');
@@ -2012,6 +2020,7 @@ function careSignIn(err,mode,keep={}){err=err||outMsg();mode=mode||window._siMod
    else{Object.assign(store,{mode:'sheet',url:u,token:f.token,role:'care'});await loadAll();if(!isCareTeam()&&!isMaster())throw new Error('This passcode is not the care team or Master passcode');localStorage.setItem('ssc_cfg',JSON.stringify(store));document.body.classList.remove('carer');tab='care';shell()}}
   catch(x){if(mode==='team'){store.token='';store.role=''}careSignIn(x.message,mode,{url:u,phone:f.phone});const pi=$('#si [name=pass]')||$('#si [name=token]');if(pi)pi.focus()}}}
 function carerHome(){const s=carerSess();if(!s){careSignIn();return}
+ if(GODUTY){const d=s.duties.find(x=>x.id===GODUTY);GODUTY='';if(d){window._pickAll=false;window._duty=d}}
  if(!window._pickAll&&(s.duties.length===1||window._duty)){const d=s.duties.find(x=>window._duty&&x.link===window._duty.link)||s.duties[0];window._duty=d;careBoot('carer',d.link,s.url);return}
  document.body.classList.add('carer');$('#app').classList.add('in');
  $('#view').innerHTML=`<div class="setup signin"><h2>Choose your patient</h2><p class="m">Hello ${esc(s.duties[0].carer||'')}, you are on duty with:</p>
@@ -2055,7 +2064,19 @@ addEventListener('resize',()=>{if($('#tip'))tipShow()});
 
 /* ============ actions ============ */
 /* duty: remove a carer, or replace them with another carer */
-const dutyBtns=a=>(!a.end_date||a.end_date>=today())?` <button class="b s d" data-act="dutyRemove" data-id="${a.id}">Remove from duty</button> <button class="b s" data-act="dutyReplace" data-id="${a.id}">Replace</button>`:'';
+const dutyBtns=a=>(!a.end_date||a.end_date>=today())?` <button class="b s d" data-act="dutyRemove" data-id="${a.id}">Remove from duty</button> <button class="b s" data-act="dutyReplace" data-id="${a.id}">Replace</button>${store.mode==='sheet'&&store.role!=='care'?` <button class="b s" data-act="shareSignIn" data-id="${a.id}">📤 Share sign-in</button>`:''}`:'';
+/* share sign-in (office and Master): WhatsApp the carer the Swayam Care link, username and passkey for this duty */
+function shareSignIn(aid){const a=asg(aid);if(!a)return;const s=staff(a.staff_id),c=cust(a.customer_id)||{};if(!s)return;
+ if(s.passkey){modal(`Share sign-in – ${esc(s.name)}`,`<p>${esc(s.name)} has a <b>reset passkey</b>. It is stored scrambled, so it cannot be shown again.</p><p>Make a new passkey: it is shown once with a WhatsApp button to send it, together with the link and username.</p><div class="row"><button class="b p" data-act="pkMenu" data-id="${s.id}">🔑 Make a new passkey</button></div>`);return}
+ const a4=String(s.aadhaar||'').replace(/\D/g,'').slice(-4),p4=String(c.phone||'').replace(/\D/g,'').slice(-4);
+ if(a4.length<4){toast('Add the carer\'s 12-digit Aadhaar first (Edit carer)');return}
+ if(p4.length<4){toast('Add the patient\'s mobile number first');return}
+ const pass=a4+p4,msg=`Hi ${s.name}, please install the Swayam Care app for ${c.name||'your patient'}:\n${careBase()}\nUsername: your mobile number ${s.phone}\nPasskey: ${pass}\nAfter signing in, turn on fingerprint lock. Please do not share this passkey.`;
+ modal(`Share sign-in – ${esc(s.name)}`,`<p class="m">For the duty with <b>${esc(c.name||'')}</b>${a.link&&a.link_on!=='Yes'?' · <b style="color:#b91c1c">the carer link is switched off, so sign-in will not work until it is on</b>':''}</p>
+ <pre style="white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;font-size:13px">${esc(msg)}</pre>
+ <div class="row" style="gap:8px">${intlNum(s.phone)?`<a class="b p wa" href="${esc(waLink(s.phone,s.name,msg))}" target="_blank" rel="noopener">💬 Send on WhatsApp</a>`:''}<button class="b" id="shCopy">Copy</button><button class="b" data-act="pkMenu" data-id="${s.id}">🔑 Make a new passkey instead</button></div>
+ <p class="hint">The passkey holds the last 4 digits of the carer's Aadhaar. Send it only to the carer's own number.</p>`,
+ {mount:()=>{$('#shCopy').onclick=async()=>{try{await navigator.clipboard.writeText(msg);toast('Copied')}catch(e){toast('Copy not allowed here')}}}})}
 function dutyRemove(aid){const a=asg(aid);if(!a)return;const st=staff(a.staff_id),c=cust(a.customer_id)||{};
  const others=db.assignments.filter(x=>x.id!==a.id&&x.customer_id===a.customer_id&&(!x.end_date||x.end_date>=today()));
  const ords=others.length?[]:db.orders.filter(o=>o.customer_id===a.customer_id&&o.closed!=='Yes'&&(!o.end_date||o.end_date>=today()));
@@ -2090,7 +2111,11 @@ async function pkSet(sid,mode){const s=staff(sid),mine=mode==='choose'?String(($
  if(mode!=='rule'&&!confirm(`${mode==='choose'?'Set this passkey':'Make a new passkey'} for ${s.name}? Their current passkey stops working.`))return;
  try{const j=await remote('passkeySet',{staff_id:sid,mode:mode==='rule'?'rule':mode==='choose'?'choose':'new',...(mine?{pass:mine}:{})});if(mode==='choose')j.pass=mine;s.passkey=j.pass?'set':'';
   if(!j.pass){closeModal();render();toast('Back to the Aadhaar rule');return}
-  const msg=`Hi ${s.name}, your new Swayam Care passkey is ${j.pass}. Sign in at ${careBase()} with your mobile number ${s.phone} and this passkey. Please do not share it.`;
+  const msg=`Hi ${s.name}, your new Swayam Care passkey is ${j.pass}.
+App: ${careBase()}
+Username: your mobile number ${s.phone}
+Passkey: ${j.pass}
+After signing in, turn on fingerprint lock. Please do not share this passkey.`;
   $('#pkOut').innerHTML=`<div class="card" style="margin-top:10px"><div class="m">New passkey (shown once)</div><div style="font-size:28px;font-weight:700;letter-spacing:3px">${j.pass}</div>
   <div class="row" style="margin-top:8px">${intlNum(s.phone)?`<a class="b p wa" href="${esc(waLink(s.phone,s.name,msg))}" target="_blank" rel="noopener">💬 Send to ${esc(s.name)} on WhatsApp</a>`:''}</div></div>`;render()}
  catch(e){toast('Not changed: '+e.message)}}
@@ -2113,7 +2138,7 @@ const A={
  lockOn:async()=>{try{await lockOn();toast('Lock turned on for this device');shell()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on lock: '+e.message)}},
  lockOff:async()=>{try{if(!await verifyUser())return;localStorage.removeItem('ssc_lock');toast('Lock turned off');shell()}catch(e){toast('Not verified')}},
  lockNow:()=>lockScreen(),unlock:()=>tryUnlock(),
- lockReset:()=>{if(confirm('Disconnect this device? You will need to sign in again. Data in the Google Sheet is not touched.')){localStorage.removeItem('ssc_lock');localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');location.reload()}},
+ lockReset:()=>{if(holdOut())return;if(confirm('Disconnect this device? You will need to sign in again. Data in the Google Sheet is not touched.')){localStorage.removeItem('ssc_lock');localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');location.reload()}},
  addVendor:()=>vendorForm(),editVendor:d=>vendorForm(d.id),
  addLead:()=>leadForm(),editLead:d=>leadForm(d.id),
  onboard:d=>onboardLead(d.id),editCust:d=>onboardForm(null,d.id),openLead:d=>openLead(d.id),
@@ -2129,9 +2154,9 @@ const A={
  ctask:(d,el)=>careTask(d.k,el),crep:d=>careReportPdf(d.k),cturn:d=>careTurn(d.k),cundo:d=>careUndo(d.id),cdig:d=>careDigest(d.k),ccsv:()=>careCsv(),famLink:d=>famLinkForm(d.id),cdF:d=>{cdF=d.k;rCare()},cdRefresh:async()=>{try{await loadAll();render();toast('Up to date')}catch(e){toast('Could not refresh: '+e.message)}},ptab:d=>carePatient(d.id,d.k),
  lockSet:async()=>{try{await lockOn();toast('Fingerprint / PIN lock is on for this phone');if(CK&&CK.mode==='carer')careRender();else render()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on: '+e.message)}},
  lockOff:async()=>{try{if(await verifyUser()){localStorage.removeItem('ssc_lock');render();toast('Lock turned off')}}catch(e){}},
- carerOut:()=>{if(confirm('Sign out of Swayam Care on this phone?')){localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');location.hash='';location.reload()}},
+ carerOut:()=>{if(holdOut())return;if(confirm('Sign out of Swayam Care on this phone?')){localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');location.hash='';location.reload()}},
  dutyRemove:d=>dutyRemove(d.id),dutyReplace:d=>dutyReplace(d.id),repPick:d=>assignForm(null,d.k,null,{from:d.id}),repNew:d=>{window._afterStaff=sid=>assignForm(null,sid,null,{from:d.id});staffForm(null)},
- pkMenu:d=>pkMenu(d.id),pkSet:d=>pkSet(d.id,d.k),pkUnlock:async d=>{try{await remote('passkeyUnlock',{staff_id:d.id});toast('Sign-in unlocked')}catch(e){toast(e.message)}},carerMe:()=>carerMe(),
+ pkMenu:d=>pkMenu(d.id),shareSignIn:d=>shareSignIn(d.id),pkSet:d=>pkSet(d.id,d.k),pkUnlock:async d=>{try{await remote('passkeyUnlock',{staff_id:d.id});toast('Sign-in unlocked')}catch(e){toast(e.message)}},carerMe:()=>carerMe(),
  cpSum:d=>{adminCare(d.id);careUI.sec=d.k;careRender()},
  carerSwitch:()=>{window._pickAll=true;carerHome()},carerAdd:()=>{const s=carerSess();careSignIn('Enter the passkey for your other patient.','carer',{url:s.url,phone:s.phone});const b=document.createElement('button');b.className='b';b.type='button';b.textContent='Back to my chart';b.style.marginTop='10px';b.onclick=()=>carerHome();$('#si').after(b)},profLink:d=>profLinkForm(d.id),fileAdd:d=>fileAdd(d.id),fileDel:d=>fileDel(d.id),fileOpen:d=>{const f=db.files.find(x=>x.id===d.id);if(f)openFile(f.drive_id,f.name)},
  aadView:(d,el)=>{const s=staff(d.id),sp=$('#aad_'+d.id);if(!s||!sp)return;const show=el.textContent==='View';sp.textContent=show?s.aadhaar:maskA(s.aadhaar);el.textContent=show?'Hide':'View'},
@@ -2160,7 +2185,7 @@ const A={
  backup:()=>{const b=new Blob([JSON.stringify(db,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`swayam-backup-${today()}.json`;a.click()},
  restore:()=>{const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{});persist();render();toast('Backup restored')}catch(e){toast('Invalid backup file')}};i.click()},
  signoutAll:()=>confirmDo('Sign out ALL devices? Every office, care team and carer phone or laptop must sign in again the next time it opens. Passcodes and passkeys stay the same.',async()=>{try{const j=await remote('signoutAll');store.epoch=String(j.epoch);localStorage.setItem('ssc_cfg',JSON.stringify(store));toast('All other devices are signed out')}catch(e){toast('Not done: '+e.message)}}),
- signout:()=>confirmDo(store.mode==='sheet'?'Sign out of this device? You will need the passcode to sign in again. Data in the Google Sheet is not touched.':'Disconnect this device? (In "this device only" mode the local data is kept in this browser.)',()=>{localStorage.removeItem('ssc_cfg');location.reload()}),
+ signout:()=>holdOut()||confirmDo(store.mode==='sheet'?'Sign out of this device? You will need the passcode to sign in again. Data in the Google Sheet is not touched.':'Disconnect this device? (In "this device only" mode the local data is kept in this browser.)',()=>{localStorage.removeItem('ssc_cfg');location.reload()}),
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||!A[el.dataset.act])return;if(el.tagName==='A')e.preventDefault();A[el.dataset.act](el.dataset,el)});
 
@@ -2184,6 +2209,59 @@ async function tryUnlock(){try{if(await verifyUser()){locked=false;$('#lock').cl
  catch(e){$('#lockMsg').textContent=e.name==='NotAllowedError'?'Cancelled. Tap Unlock to try again.':'Could not unlock: '+e.message}}
 document.addEventListener('visibilitychange',()=>{const c=lockCfg();if(!c||locked)return;
  if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>(c.mins||5)*6e4)lockScreen();});
+
+/* ===== v14: carer set-up (fingerprint lock required), reminders (push + in-app alarm), install prompt ===== */
+function carerPost(j,link){const s=carerSess();if(!s)return;const d=s.duties.find(x=>x.link===link);if(d&&d.id!==j.duty.id){d.id=j.duty.id;localStorage.setItem('ssc_carer',JSON.stringify(s))}}
+const pushOk=()=>'Notification' in window&&'serviceWorker' in navigator&&'PushManager' in window;
+function hardModal(title,body,mount){modal(title,body,{mount:m=>{m.onclick=null;const x=m.querySelector('[data-close]');if(x)x.remove();mount&&mount(m)}})}
+async function carerSetup(j){if(APP!=='care'||!CK||CK.mode!=='carer')return;
+ // 1. the fingerprint / face / PIN lock is required for carers, on every phone that has one
+ if(!lockCfg()&&window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(()=>false))
+  await new Promise(done=>hardModal('Turn on fingerprint lock',`<p>Swayam Care holds your patient's health details. Turn on this phone's fingerprint, face or PIN lock to continue.</p><div class="act"><button class="b p" id="fpGo">🔒 Turn on fingerprint lock</button></div><p class="hint" id="fpMsg"></p>`,()=>{
+   $('#fpGo').onclick=async()=>{try{await lockOn();closeModal();careRender();done()}catch(e){$('#fpMsg').textContent=e.name==='NotAllowedError'?'Cancelled. Tap the button and use your fingerprint, face or PIN.':'Could not turn on: '+e.message}}}));
+ // 2. reminders 15 minutes before each reading
+ const P=j&&j.push;if(!P||!pushOk())return;
+ if(Notification.permission==='granted'){pushReg(P).catch(e=>clog('push',e.message));return}
+ if(Notification.permission==='denied'||sessionStorage.getItem('ssc_nopush'))return;
+ await new Promise(done=>modal('Reminders for readings',`<p>Get a reminder 15 minutes before each reading is due, even when Swayam Care is closed. Tapping it opens this patient's Vitals.</p><div class="act"><button class="b" id="rmNo">Not now</button><button class="b p" id="rmGo">🔔 Turn on reminders</button></div>`,{mount:m=>{
+  const fin=()=>{closeModal();done()};m.onclick=e=>{if(e.target===m||e.target.closest('[data-close]')){sessionStorage.setItem('ssc_nopush','1');fin()}};
+  $('#rmNo').onclick=()=>{sessionStorage.setItem('ssc_nopush','1');fin()};
+  $('#rmGo').onclick=async()=>{try{if(await Notification.requestPermission()==='granted'){await pushReg(P);toast('Reminders are on')}else toast('Reminders are off. You can allow notifications in the phone settings.')}catch(e){toast('Could not turn on reminders: '+e.message)}fin()}}}))}
+const FBV='13.2.0';
+async function pushReg(P){const reg=await navigator.serviceWorker.ready;
+ const [fa,fm]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-app.js`),import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-messaging.js`)]);
+ const app=fa.getApps()[0]||fa.initializeApp(P.cfg);
+ const tk=await fm.getToken(fm.getMessaging(app),{vapidKey:P.vapid,serviceWorkerRegistration:reg});
+ if(!tk)throw new Error('No push address');
+ const k='ssc_push_'+CK.duty.id,v=tk.slice(-24)+'|'+today();if(localStorage.getItem(k)===v)return; // sent again once a day
+ await CK.call('carerPush',{token:tk});localStorage.setItem(k,v)}
+// in-app alarm while Swayam Care is open: banner and sound 15 minutes before a reading is due
+const alarmed=new Set();
+function alarmTick(){if(!CK||CK.mode!=='carer'||document.hidden||locked)return;let sc;try{sc=schedule(todayChart())}catch(e){return}
+ const now=Date.now(),r=sc.rows.find(r=>(r.st==='next'||r.st==='due')&&r.s-now<=15*6e4&&r.s-now>-15*6e4);
+ if(!r||alarmed.has(CK.duty.id+':'+r.s))return;alarmed.add(CK.duty.id+':'+r.s);beep();
+ const at=new Date(r.s).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ let b=$('#almB');if(b)b.remove();b=document.createElement('div');b.id='almB';b.className='almb';b.setAttribute('role','alert');
+ b.innerHTML=`<span>⏰ Vitals due at ${esc(at)}</span><button class="b s p">Log now</button><button class="b s" aria-label="Close">✕</button>`;document.body.appendChild(b);
+ const [go,x]=b.querySelectorAll('button');go.onclick=()=>{b.remove();careUI.sec='vitals';careRender();scrollTo(0,0)};x.onclick=()=>b.remove()}
+function beep(){try{const A=window.AudioContext||window.webkitAudioContext;const c=beep.c||(beep.c=new A());c.resume&&c.resume();
+ [0,.35,.7].forEach(t=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,c.currentTime+t);g.gain.exponentialRampToValueAtTime(.3,c.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+t+.25);o.connect(g).connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+.3)});
+ navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+setInterval(alarmTick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(alarmTick,800)});
+// install prompt: shown each time the app opens in a browser until it is installed; Later hides it for this visit
+let bip=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;instShow()});
+addEventListener('appinstalled',()=>{bip=null;const b=$('#instB');if(b)b.remove();toast('Installed. Open it from your home screen.')});
+function instShow(){if(isStandalone()||sessionStorage.getItem('ssc_instlater')||$('#instB'))return;
+ const ios=isIOS();if(!bip&&!ios)return;const name=APP==='care'?'Swayam Care':'Swayam Office';
+ const b=document.createElement('div');b.id='instB';b.className='instb';b.setAttribute('role','dialog');b.setAttribute('aria-label','Install '+name);
+ b.innerHTML=`<img src="icons/icon-192.png" alt="" width="40" height="40"><div style="flex:1;min-width:0"><b>Install ${name}</b><div class="m" style="font-size:13px">${ios?'In Safari tap <b>Share</b> (square with arrow), then <b>Add to Home Screen</b>.':'Opens like an app, faster'+(APP==='care'?', with reminders':'')+'.'}</div></div>${ios?'':'<button class="b s p" id="instGo">Install</button>'}<button class="b s" id="instLater">Later</button>`;
+ document.body.appendChild(b);
+ if(!ios)$('#instGo').onclick=async()=>{const e=bip;if(!e)return;bip=null;b.remove();e.prompt();try{await e.userChoice}catch(x){}};
+ $('#instLater').onclick=()=>{sessionStorage.setItem('ssc_instlater','1');b.remove()}}
+setTimeout(instShow,1500);
 
 /* ============ start-up ============ */
 function setupScreen(err,keepUrl){err=err||outMsg();

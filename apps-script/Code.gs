@@ -17,7 +17,7 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 13;
+var API_VERSION = 14;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
@@ -337,7 +337,7 @@ function login_(req) {
       if (st.passkey ? st.passkey !== hashKey_(st.id, pass) : key4_(st) + digits_(c.phone).slice(-4) !== pass) return;
       if (a.link && a.link_on !== 'Yes') { off = true; return; }
       if (!a.link) { a.link = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); a.link_on = 'Yes'; a.interval = a.interval || '2'; a.chart = a.chart || 'daily'; upsert_('assignments', a); }
-      duties.push({ link: a.link, patient: c.name || '', shift: a.shift || '', start_date: a.start_date || '', carer: st.name || '' });
+      duties.push({ id: a.id, link: a.link, patient: c.name || '', shift: a.shift || '', start_date: a.start_date || '', carer: st.name || '' });
     });
     if (!duties.length) {
       if (off) return { ok: false, error: 'Your access to this patient has been switched off. Please call the Swayam office.' };
@@ -403,7 +403,17 @@ function carer_(req) {
         carer: { name: st.name || '', type: st.type || '' },
         profile: carerProfileOut_(st),
         duty: { id: a.id, shift: a.shift, interval: a.interval || '2', chart: a.chart || 'daily', start_date: a.start_date, end_date: a.end_date },
-        company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo, logs: logs };
+        company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo, logs: logs, push: pushWeb_() };
+    }
+    // reminders: this phone's push address for this duty (at most 3 phones per duty)
+    if (req.action === 'carerPush') {
+      var tk = String(req.token || '').slice(0, 400);
+      if (tk.length < 20) return { ok: false, error: 'No push address' };
+      var pk = 'PUSH_' + a.id, P = PropertiesService.getScriptProperties(), list = [];
+      try { list = JSON.parse(P.getProperty(pk) || '[]'); } catch (e) { }
+      list = [tk].concat(list.filter(function (x) { return x !== tk; })).slice(0, 3);
+      P.setProperty(pk, JSON.stringify(list));
+      return { ok: true };
     }
     if (req.action === 'carerSave') return carerSaveOne_(req.row || {}, '', a, c, st, logsOf_(c));
     // the app's save queue: several entries in one request, in the order they were made
@@ -788,4 +798,99 @@ function checkSetup() {
   Logger.log('TOKEN passcode set: ' + (token ? 'yes (' + token.length + ' characters' + (token.length < 12 ? ', use 12 or more' : '') + ')' : 'NO - add it in Project Settings > Script properties'));
   Logger.log('Private.gs found: ' + (typeof PRIVATE_VENDORS !== 'undefined' ? 'yes, ' + s.vendors.length + ' vendors' : 'no (fine, you can add vendors in the app)'));
   Logger.log('Logo / QR in Private.gs: ' + (s.assets.logo ? 'logo ' : '') + (s.assets.qr ? 'qr' : '') + (!s.assets.logo && !s.assets.qr ? 'none (upload them later in Settings)' : ''));
+}
+
+
+/* ============ Reminders (v14) ============
+ * 15 minutes before each due vitals reading, the carer's phone gets a push notification through
+ * Firebase Cloud Messaging (free). Set up once (see README section 5):
+ *   Script properties  FCM_SERVICE_ACCOUNT  the service account JSON from Firebase (kept private here)
+ *                      FCM_WEB_CONFIG       the web app config JSON from Firebase
+ *                      FCM_VAPID            the Web Push certificate public key
+ *   then run installReminders once from the editor. testReminder sends a test to every signed-up phone. */
+function pushWeb_() {
+  var P = PropertiesService.getScriptProperties(), c = P.getProperty('FCM_WEB_CONFIG'), v = P.getProperty('FCM_VAPID');
+  if (!c || !v) return null;
+  try { return { cfg: JSON.parse(c), vapid: v }; } catch (e) { return null; }
+}
+function fcmAuth_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('fcm_at');
+  var sa = JSON.parse(PropertiesService.getScriptProperties().getProperty('FCM_SERVICE_ACCOUNT') || 'null');
+  if (!sa || !sa.private_key) throw new Error('FCM_SERVICE_ACCOUNT is not set');
+  if (hit) return { token: hit, project: sa.project_id };
+  var b64 = function (x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); };
+  var now = Math.floor(Date.now() / 1000);
+  var head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' })), body = b64(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  var sig = b64(Utilities.computeRsaSha256Signature(head + '.' + body, sa.private_key));
+  var r = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: head + '.' + body + '.' + sig }, muteHttpExceptions: true });
+  var j = JSON.parse(r.getContentText());
+  if (!j.access_token) throw new Error('Firebase sign-in failed: ' + r.getContentText().slice(0, 200));
+  cache.put('fcm_at', j.access_token, 3000);
+  return { token: j.access_token, project: sa.project_id };
+}
+// sends to every phone of one duty; drops phones that uninstalled or turned reminders off
+function pushDuty_(aid, data) {
+  var P = PropertiesService.getScriptProperties(), pk = 'PUSH_' + aid, list = [];
+  try { list = JSON.parse(P.getProperty(pk) || '[]'); } catch (e) { }
+  if (!list.length) return 0;
+  var au = fcmAuth_(), keep = [], sent = 0;
+  list.forEach(function (tk) {
+    var r = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + au.project + '/messages:send', {
+      method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + au.token }, muteHttpExceptions: true,
+      payload: JSON.stringify({ message: { token: tk, data: data, webpush: { headers: { Urgency: 'high', TTL: '900' } } } })
+    });
+    var code = r.getResponseCode(), txt = r.getContentText();
+    if (code === 200) { sent++; keep.push(tk); }
+    else if (code === 404 || /UNREGISTERED/.test(txt)) console.warn('reminder: phone removed for ' + aid);
+    else { keep.push(tk); console.warn('reminder: ' + code + ' ' + txt.slice(0, 200)); }
+  });
+  if (keep.length !== list.length) { if (keep.length) P.setProperty(pk, JSON.stringify(keep)); else P.deleteProperty(pk); }
+  return sent;
+}
+// due readings: every <interval> hours from the care chart day start, in the script's time zone
+function dueSlots_(chartStart, ivHours, nowMs) {
+  var z = Utilities.formatDate(new Date(nowMs), Session.getScriptTimeZone(), 'Z'), off = (z[0] === '-' ? -1 : 1) * (+z.substr(1, 2) * 60 + +z.substr(3, 2)) * 6e4;
+  var local = nowMs + off, start = Math.floor(local / 864e5) * 864e5 + (+chartStart || 0) * 36e5;
+  if (local < start) start -= 864e5;
+  var out = [], iv = (+ivHours || 2) * 36e5;
+  for (var t = start; t < start + 2 * 864e5; t += iv) out.push(t - off);
+  return out;
+}
+/** Runs every 5 minutes (installReminders). */
+function remindersTick() {
+  if (!PropertiesService.getScriptProperties().getProperty('FCM_SERVICE_ACCOUNT')) return;
+  var now = Date.now(), cfg = cfg_(), cache = CacheService.getScriptCache(), keys = PropertiesService.getScriptProperties().getKeys();
+  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  var cs = {}; readAll_('customers').forEach(function (c) { cs[c.id] = c; });
+  readAll_('assignments').forEach(function (a) {
+    if (keys.indexOf('PUSH_' + a.id) < 0 || a.link_on !== 'Yes' || (a.end_date && a.end_date < today) || (a.start_date && a.start_date > today)) return;
+    var c = cs[a.customer_id]; if (!c) return;
+    var v = logsOf_(c, cfg).filter(function (x) { return x.kind === 'vitals' && x.assignment_id === a.id; }).sort(function (x, y) { return x.created < y.created ? 1 : -1; });
+    var iv = (v[0] && v[0].intv) || a.interval || '2';
+    dueSlots_(cfg.chartStart || 9, iv, now).forEach(function (s) {
+      var lead = s - now;
+      if (lead < 9 * 6e4 || lead > 16 * 6e4) return;
+      var ck = 'rem_' + a.id + '_' + s;
+      if (cache.get(ck)) return;
+      cache.put(ck, '1', 3600);
+      var at = Utilities.formatDate(new Date(s), Session.getScriptTimeZone(), 'h:mm a');
+      try { pushDuty_(a.id, { title: 'Vitals due at ' + at, body: (c.name || 'Your patient') + ': please take and log the reading.', url: './?go=vitals&duty=' + a.id, tag: 'vit-' + a.id }); }
+      catch (e) { console.warn('reminder failed: ' + e.message); }
+    });
+  });
+}
+/** Run once from the editor: turns on the 5-minute reminder check. Running it again does no harm. */
+function installReminders() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'remindersTick') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('remindersTick').timeBased().everyMinutes(5).create();
+  Logger.log('Reminders on. Firebase keys set: ' + (pushWeb_() && PropertiesService.getScriptProperties().getProperty('FCM_SERVICE_ACCOUNT') ? 'yes' : 'NO - add FCM_SERVICE_ACCOUNT, FCM_WEB_CONFIG and FCM_VAPID'));
+}
+/** Run from the editor: sends a test reminder to every phone that turned reminders on. */
+function testReminder() {
+  var n = 0, cs = {}; readAll_('customers').forEach(function (c) { cs[c.id] = c; });
+  PropertiesService.getScriptProperties().getKeys().filter(function (k) { return k.indexOf('PUSH_') === 0; }).forEach(function (k) {
+    var aid = k.slice(5), a = readAll_('assignments').filter(function (x) { return x.id === aid; })[0];
+    n += pushDuty_(aid, { title: 'Test reminder', body: 'Swayam Care reminders are working' + (a && cs[a.customer_id] ? ' for ' + cs[a.customer_id].name : '') + '.', url: './?go=vitals&duty=' + aid, tag: 'test' });
+  });
+  Logger.log('Test reminders sent: ' + n);
 }
