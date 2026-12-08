@@ -121,6 +121,9 @@ The build copies only the app files (`index.html`, `sw.js`, icons, manifest) and
   - *Make a new passkey*: an 8-digit passkey, shown once, with a WhatsApp button to send it. It opens all the carer's duties. Only a one-way hash is stored.
   - *Go back to the Aadhaar rule*: removes the custom passkey.
   - *Unlock sign-in*: clears the 5-try lock for that mobile.
+  - *Set a passkey you choose*: type 8 digits (avoid the carer's own mobile number or birth date).
+- **Sign out all devices** (Master only: Swayam Office > Settings > Data, or Swayam Care > Account): every office, care team and carer device must sign in again the next time it opens. Passcodes and passkeys do not change; carer links sent by WhatsApp keep working (switch a link off to stop it). Stored in the `SESSION_EPOCH` script property, set by the app.
+- **Connecting Swayam Office**: use the Web app URL that starts with `https://script.google.com/macros/s/` and ends with `/exec`. The `script.googleusercontent.com/macros/echo…` address seen after opening the link in a browser does not work; the Welcome screen says so.
 - **Passcodes** (Apps Script > Project Settings > Script properties; edit the value and click *Save script properties*, no redeploy needed):
   - `TOKEN`: office.
   - `CARE_TOKEN`: care team (Swayam Care, no billing).

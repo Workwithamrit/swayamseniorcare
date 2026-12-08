@@ -17,7 +17,7 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 11;
+var API_VERSION = 12;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
@@ -145,6 +145,9 @@ function clientLog_(req) {
 
 /* Passcodes: TOKEN (office), CARE_TOKEN (care team), MASTER_TOKEN (owner, everything in both apps).
  * After 30 wrong passcodes in 15 minutes, every passcode sign-in pauses for 15 minutes. */
+/* Sign out all devices: the Master bumps SESSION_EPOCH. Every app keeps the epoch it signed in with and
+ * sends it on each request; a different epoch means that device must sign in again. */
+function epoch_() { return PropertiesService.getScriptProperties().getProperty('SESSION_EPOCH') || '1'; }
 function roleOf_(tok) {
   var props = PropertiesService.getScriptProperties(), m = props.getProperty('MASTER_TOKEN'), a = props.getProperty('TOKEN'), c = props.getProperty('CARE_TOKEN');
   tok = String(tok || '');
@@ -162,6 +165,14 @@ function route_(req, meta) {
   var role = roleOf_(req.token);
   meta.role = role;
   if (!role) { cache.put('bad_token', String(bad + 1), 900); return { ok: false, error: 'Wrong passcode' }; }
+  if (req.epoch && String(req.epoch) !== epoch_()) return { ok: false, signedOut: true, error: 'This device was signed out by the Master. Please sign in again.' };
+  if (req.action === 'signoutAll') {
+    if (role !== 'master') return { ok: false, error: 'Only the Master can sign out all devices' };
+    var ep = String(Date.now());
+    PropertiesService.getScriptProperties().setProperty('SESSION_EPOCH', ep);
+    console.log(JSON.stringify({ app: 'swayam', action: 'signoutAll' }));
+    return { ok: true, epoch: ep };
+  }
   if (role === 'care') return care_(req);
   var by = role === 'master' ? 'Master' : 'Office';
   var lock = LockService.getScriptLock();
@@ -172,7 +183,7 @@ function route_(req, meta) {
       configIn_();
       moveLogs_();
       Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : t === 'staff' ? staffOut_() : readAll_(t); });
-      return { ok: true, version: API_VERSION, role: role, data: data };
+      return { ok: true, version: API_VERSION, role: role, epoch: epoch_(), data: data };
     }
     if (req.action === 'upload') return upload_(req);
     if (req.action === 'file') return fileGet_(req.id);
@@ -226,7 +237,7 @@ function care_(req) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    if (req.action === 'all') { configIn_(); moveLogs_(); return { ok: true, version: API_VERSION, role: 'care', data: careData_() }; }
+    if (req.action === 'all') { configIn_(); moveLogs_(); return { ok: true, version: API_VERSION, role: 'care', epoch: epoch_(), data: careData_() }; }
     if (req.action === 'upload') return upload_(req);
     if (req.action === 'file') return fileGet_(req.id);
     if (req.action === 'trash') return trash_(req.id);
@@ -272,13 +283,17 @@ function staffOut_() { return readAll_('staff').map(function (s) { s.passkey = s
 function keepPasskey_(row) { var cur = row && row.id ? readAll_('staff').filter(function (x) { return x.id === row.id; })[0] : null; row.passkey = cur ? cur.passkey : ''; }
 
 /* Office or Master only: give a carer a new random 8-digit passkey (shown once, to send to the carer),
- * or go back to the Aadhaar + patient mobile rule. Either way the 15-minute lock on their mobile is cleared. */
+ * set a passkey the office chooses (mode 'choose', 8 digits), or go back to the Aadhaar + patient mobile rule. Either way the 15-minute lock on their mobile is cleared. */
 function passkeySet_(req) {
   var st = readAll_('staff').filter(function (x) { return x.id === req.staff_id; })[0];
   if (!st) return { ok: false, error: 'Carer not found' };
   var pass = '';
   if (req.mode === 'rule') st.passkey = '';
-  else { pass = String(10000000 + Math.floor(Math.random() * 90000000)); st.passkey = hashKey_(st.id, pass); }
+  else if (req.mode === 'choose') {
+    pass = digits_(req.pass);
+    if (pass.length !== 8 || String(req.pass).trim() !== pass) return { ok: false, error: 'The passkey must be exactly 8 digits' };
+    st.passkey = hashKey_(st.id, pass);
+  } else { pass = String(10000000 + Math.floor(Math.random() * 90000000)); st.passkey = hashKey_(st.id, pass); }
   upsert_('staff', st);
   CacheService.getScriptCache().remove('login_' + digits_(st.phone).slice(-10));
   return { ok: true, pass: pass };
@@ -316,7 +331,7 @@ function login_(req) {
       return wrong();
     }
     cache.remove(key);
-    return { ok: true, duties: duties };
+    return { ok: true, epoch: epoch_(), duties: duties };
   } finally { lock.releaseLock(); }
 }
 
@@ -329,6 +344,7 @@ function login_(req) {
 function carer_(req) {
   var link = String(req.link || '');
   if (link.length < 20) return { ok: false, error: 'This link is not valid' };
+  if (req.epoch && String(req.epoch) !== epoch_()) return { ok: false, signedOut: true, error: 'You were signed out by the Swayam office. Please sign in again.' };
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -342,7 +358,7 @@ function carer_(req) {
       var since = new Date(Date.now() - 62 * 864e5).toISOString();
       var logs = logsOf_(c).filter(function (x) { return x.created >= since; });
       var cfg = cfg_(), logo = logo_();
-      return { ok: true, version: API_VERSION, now: now, ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
+      return { ok: true, version: API_VERSION, epoch: epoch_(), now: now, ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
         patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', clinical: l.clinical || '' },
         carer: { name: st.name || '', type: st.type || '' },
         profile: carerProfileOut_(st),

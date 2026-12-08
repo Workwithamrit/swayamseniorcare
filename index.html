@@ -312,7 +312,10 @@ const store={mode:'',url:'',token:''};let cfgGap=false;
 let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],vendor_offerings:[],files:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
 let queue=Promise.resolve();
 const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.textContent=t;e.style.background=c||''}})};
-let failed=[],scriptOld=false;
+let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=12;
+// Master signed out every device: drop this device's sign-in and start again
+function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
+const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
 /* app errors go to the Apps Script log (Executions), a few at a time; nothing is written to the Sheet */
 const CLOG=[];let clogT=0;
 function clog(kind,msg){try{if(CLOG.length>=40)return;CLOG.push({app:typeof APP!=='undefined'?APP:'',kind,msg:String(msg||'').slice(0,500),at:new Date().toISOString()});
@@ -322,13 +325,13 @@ function clogFlush(){const u=store.url||window.SSC_URL||'';if(!u||!CLOG.length)r
 addEventListener('error',e=>clog('error',`${e.message} @${(e.filename||'').split('/').pop()}:${e.lineno}`));
 addEventListener('unhandledrejection',e=>clog('promise',e.reason&&e.reason.message||e.reason));
 addEventListener('pagehide',()=>{const u=store.url||window.SSC_URL||'';if(u&&CLOG.length&&navigator.sendBeacon)navigator.sendBeacon(u,JSON.stringify({action:'clientlog',entries:CLOG.splice(0,20)}))});
-function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML='<b>Update the Google script.</b> Staff photos and ID, customer files, profile links, the care audit log, Care logs Sheet, family links, vendor offerings, care charts, carer links, orders, sources and new lead / customer details will not be saved until you paste the new Code.gs and deploy a New version. See README > Updating the backend.';b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
+function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML=`<b>Update the Google script.</b> This app needs script version ${NEED_VER}; the deployed one is version ${scriptVer||'1'}. Paste the new Code.gs into the Swayam Senior Care Apps Script project and deploy a New version (same deployment). Until then some changes are not saved.`;b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
 function normalise(t,r){(NUMF[t]||[]).forEach(f=>{r[f]=(r[f]===''||r[f]==null)?(BLANK_OK.has(f)?'':0):Number(r[f])});SCHEMA[t].forEach(f=>{if(r[f]==null)r[f]=''; if(typeof r[f]!=='number')r[f]=String(r[f])});return r}
 const mergeDeep=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))a[k]=mergeDeep(a[k]||{},b[k]);else a[k]=b[k]}return a};
 async function remote(action,payload={}){
- let r;try{r=await fetch(store.url,{method:'POST',body:JSON.stringify({token:store.token,action,...payload})})}catch(e){throw new Error('No connection to the Google Sheet script ('+e.message+')')}
+ let r;try{r=await fetch(store.url,{method:'POST',body:JSON.stringify({token:store.token,epoch:store.epoch||'',action,...payload})})}catch(e){throw new Error('No connection to the Google Sheet script ('+e.message+')')}
  const txt=await r.text();let j;try{j=JSON.parse(txt)}catch(e){throw new Error('The script sent back a web page instead of data. Check the deployment has "Who has access: Anyone" and the URL ends in /exec, then make a New version.')}
- if(!j.ok)throw new Error(j.error||'Request failed');return j}
+ if(!j.ok){if(j.signedOut)forceOut(j.error);throw new Error(j.error||'Request failed')}return j}
 function enqueue(action,payload){
  setSync('Saving…','#fef9c3');
  queue=queue.then(()=>remote(action,payload)).then(()=>{if(!failed.length)setSync('Saved ✓','#dcfce7')},e=>{failed.push({action,payload,err:e.message});clog('save',`${action} ${payload&&payload.table||''}: ${e.message}`);setSync('Not saved','#fee2e2');showFail()})}
@@ -338,7 +341,7 @@ async function retrySync(){const list=failed;failed=[];showFail();setSync('Savin
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
  if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}postLoad();setSync('This device only');return}
- setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=11);store.role=['care','master'].includes(j.role)?j.role:'';
+ setSync('Loading…');const j=await remote('all');scriptVer=+j.version||0;scriptOld=!(scriptVer>=NEED_VER);if(j.epoch&&!store.epoch){store.epoch=String(j.epoch);if(localStorage.getItem('ssc_cfg'))localStorage.setItem('ssc_cfg',JSON.stringify(store))}store.role=['care','master'].includes(j.role)?j.role:'';
  Object.keys(SCHEMA).forEach(t=>db[t]=(j.data[t]||[]).filter(r=>r.id).map(r=>normalise(t,r)));
  const s=(j.data.settings||[]).find(r=>r.id==='main'),sj=s&&s.json?JSON.parse(s.json):{};db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),sj);
  // settings the Sheet does not hold yet (new defaults) are saved once, so the Config tab lists every setting
@@ -1406,7 +1409,7 @@ function rSettings(){
  <form id="catf" class="g" style="margin-top:10px">${F.t('New service','name','',{req:1,ph:'e.g. Care Buddy'})}<label class="f"><span>Unit</span><select name="uom">${allUoms().map(u=>`<option>${esc(u)}</option>`).join('')}</select></label>${F.t('Price (₹)','rate','',{inp:1})}${F.t('Vendor price (₹)','vrate','',{inp:1})}<div class="act wide"><button class="b s">Add service</button></div></form>
  <h4>Units of measure</h4><div>${UOMS.map(u=>`<span class="tag">${esc(u)}</span>`).join('')}${(db.settings.uoms||[]).map(u=>`<span class="tag w">${esc(u)} <a href="#" data-act="uomDel" data-u="${esc(u)}" title="Remove">✕</a></span>`).join('')}</div>
  <form id="uomf" class="bar" style="margin-top:8px"><input name="u" placeholder="New unit, e.g. Week" required style="max-width:220px"><button class="b s">Add unit</button></form></div>
- <h3>Data</h3><div class="bar"><button class="b" data-act="backup">⬇ Download backup (JSON)</button>${store.mode==='local'?'<button class="b" data-act="restore">⬆ Restore backup</button>':''}<button class="b d" data-act="signout">Disconnect this device</button></div>
+ <h3>Data</h3><div class="bar"><button class="b" data-act="backup">⬇ Download backup (JSON)</button>${store.mode==='local'?'<button class="b" data-act="restore">⬆ Restore backup</button>':''}<button class="b d" data-act="signout">Disconnect this device</button>${isMaster()?'<button class="b d" data-act="signoutAll">Sign out all devices</button>':''}</div>
  <p class="m">Mode: ${store.mode==='local'?'data stored only in this browser':'synced to your Google Sheet'}. Vendor phone numbers and customer details are never stored in the website code itself.</p>`;
  $('#sf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
   const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,careUrl:normUrl(f.careUrl,CARE_URL_DEF),officeUrl:normUrl(f.officeUrl,OFFICE_URL_DEF),invMsg:f.invMsg,intakeMsg:f.intakeMsg,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,chartStart:f.chartStart===''?9:+f.chartStart,logsSheet:(f.logsSheet||'').trim(),icuLines:String(f.icuLines||'').split(',').map(x=>x.trim()).filter(Boolean),ranges:Object.fromEntries(Object.keys(RNG_DEF).map(k=>{const g=(x,i,j)=>{const v=String(f[`rg_${k}_${x}`]??'').trim();return v===''||isNaN(+v)?RNG_DEF[k][j][i]:+v};return [k,{n:[g('n0',0,'n'),g('n1',1,'n')],a:[g('a0',0,'a'),g('a1',1,'a')]}]})),
@@ -1692,9 +1695,10 @@ function adminCare(cid){const c=cust(cid),L=lead(c.lead_id)||{},N=nokOf(c),a=act
  Object.assign(careUI,{sec:'family',date:todayChart(),chart:(a&&a.chart)||'daily',interval:INTV.includes(String(a&&a.interval))?String(a.interval):'2',edit:'',from:'',to:''});careRender()}
 // the carer's page (#carer=<secret>&u=<script url>) and the family's read-only page (#family=<secret>&u=…)
 async function careBoot(kind,link,url){document.body.classList.add('carer');$('#app').classList.add('in');
- const call=async(action,p={})=>{const r=await fetch(url,{method:'POST',body:JSON.stringify({action,link,...p})});const j=JSON.parse(await r.text());if(!j.ok)throw new Error(j.error||'Failed');return j};
+ const cs0=kind==='carer'&&APP==='care'?carerSess():null;
+ const call=async(action,p={})=>{const r=await fetch(url,{method:'POST',body:JSON.stringify({action,link,...(cs0&&cs0.epoch?{epoch:cs0.epoch}:{}),...p})});const j=JSON.parse(await r.text());if(!j.ok){if(j.signedOut&&cs0)forceOut(j.error);throw new Error(j.error||'Failed')}return j};
  $('#view').innerHTML='<p class="m" style="padding:20px">Loading…</p>';
- try{const j=await call(kind==='family'?'family':'carer');
+ try{const j=await call(kind==='family'?'family':'carer');if(cs0&&!cs0.epoch&&j.epoch){cs0.epoch=String(j.epoch);localStorage.setItem('ssc_carer',JSON.stringify(cs0))}
   CK={mode:kind,link,profile:j.profile||null,logs:j.logs,patient:j.patient,carer:j.carer,duty:j.duty,company:j.company,logo:j.logo,chartStart:j.chartStart,ranges:j.ranges,icuLines:j.icuLines,
    save:async r=>{try{const k=await call('carerSave',{row:r});const i=CK.logs.findIndex(x=>x.id===k.row.id);if(i<0)CK.logs.push(k.row);else CK.logs[i]=k.row}catch(e){toast('Not saved: '+e.message);throw e}},
    del:async id=>{try{await call('carerDelete',{id});CK.logs=CK.logs.filter(x=>x.id!==id)}catch(e){toast('Not removed: '+e.message)}}};
@@ -1865,7 +1869,7 @@ function rCare(){const pc=db.customers.filter(c=>c.status!=='Closed').map(patien
 
 /* care team: patient list and patient page (care only) */
 function rPatients(){const list=db.customers.filter(c=>filters.cst==='All'||(filters.cst==='Open'?c.status!=='Closed':c.status===filters.cst)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
- $('#view').innerHTML=`<h2>Patients <span class="m">(${list.length})</span></h2><div class="bar"><select id="cst">${['Open','All',...CUST_ST].map(c=>`<option ${filters.cst===c?'selected':''}>${c}</option>`).join('')}</select></div>
+ $('#view').innerHTML=`<div style="display:flex;align-items:center;gap:10px;justify-content:space-between"><h2>Patients <span class="m">(${list.length})</span></h2><button class="b s d" data-act="signout">Sign out</button></div><div class="bar"><select id="cst">${['Open','All',...CUST_ST].map(c=>`<option ${filters.cst===c?'selected':''}>${c}</option>`).join('')}</select></div>
  <div class="cards">${list.map(c=>{const a=activeAsg(c.id)[0],st=a?staff(a.staff_id):null,N=nokOf(c);return `<div class="card"><h4>${esc(c.name)} <span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span></h4>
  <div class="m">${st?esc(sLabel(st))+' · '+esc(a.shift):'No carer on duty'}</div><div class="m">${N.name?'NOK '+esc(N.name)+(N.rel?' ('+esc(N.rel)+')':''):'No NOK added'}</div>
  <div class="m">📞 ${c.phone?esc(c.phone):'<b style="color:var(--warn)">add mobile number</b>'}</div>
@@ -1892,11 +1896,12 @@ function carePatient(id,tk){const c=cust(id);if(!c)return;const L=lead(c.lead_id
 /* account page for the care team: device lock, refresh, sign out */
 function rMe(){const lk=!!lockCfg();
  $('#view').innerHTML=`<h2>Account</h2><div class="card" style="max-width:560px"><h4 style="margin-top:0">Signed in as ${store.role==='master'?'Master':'care team'}</h4><p class="m">You see patients, carers, duties, care charts and files. Billing stays in Swayam Office.</p>
- <div class="row"><button class="b" data-act="cdRefresh">↻ Refresh data</button>${lk?'<button class="b" data-act="lockOff">Turn off fingerprint lock</button>':'<button class="b p" data-act="lockSet">🔒 Use fingerprint / PIN to open</button>'}<button class="b d" data-act="signout">Sign out</button></div></div>`}
+ <div class="row"><button class="b" data-act="cdRefresh">↻ Refresh data</button>${lk?'<button class="b" data-act="lockOff">Turn off fingerprint lock</button>':'<button class="b p" data-act="lockSet">🔒 Use fingerprint / PIN to open</button>'}<button class="b d" data-act="signout">Sign out</button></div></div>${isMaster()?soAllCard():''}`}
+const soAllCard=()=>`<div class="card" style="max-width:560px;margin-top:12px"><h4 style="margin-top:0">Sign out all devices</h4><p class="m">Signs out every office, care team and carer device the next time it opens. Everyone signs in again with their passcode or passkey. Passcodes do not change: to change one, edit it in Apps Script > Project Settings > Script properties.</p><button class="b d" data-act="signoutAll">Sign out all devices</button></div>`;
 
 /* ---- carer sign-in (Swayam Care app) ---- */
 const carerSess=()=>{try{return JSON.parse(localStorage.getItem('ssc_carer')||'null')}catch(e){return null}};
-function careSignIn(err,mode,keep={}){mode=mode||window._siMode||'carer';window._siMode=mode;const url=window.SSC_URL||'';document.body.classList.add('carer');$('#app').classList.add('in');
+function careSignIn(err,mode,keep={}){err=err||outMsg();mode=mode||window._siMode||'carer';window._siMode=mode;const url=window.SSC_URL||'';document.body.classList.add('carer');$('#app').classList.add('in');
  $('#view').innerHTML=`<div class="setup signin"><div class="brandc"><img src="icons/icon-192.png" alt="" onerror="this.remove()"><h2 style="margin:6px 0 2px">Swayam Care</h2><p class="m" style="margin:0">Care charts for carers and the care team</p></div>
  <div class="seg" style="margin:14px 0 10px"><button type="button" class="${mode==='carer'?'on':''}" data-si="carer">I'm a carer</button><button type="button" class="${mode==='team'?'on':''}" data-si="team">Care team / Master</button></div>
  ${err?`<p class="hint w" role="alert">${esc(err)}</p>`:''}
@@ -1910,7 +1915,7 @@ function careSignIn(err,mode,keep={}){mode=mode||window._siMode||'carer';window.
  $('#si').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target),u=(url||f.url||'').trim(),btn=e.target.querySelector('button.p');btn.disabled=true;btn.textContent='Signing in…';
   try{if(mode==='carer'){const r=await fetch(u,{method:'POST',body:JSON.stringify({action:'login',phone:f.phone,pass:f.pass})});let j;try{j=JSON.parse(await r.text())}catch(x){throw new Error('Cannot reach Swayam Care right now. Check your internet.')}
     if(!j.ok)throw new Error(j.error||'Sign-in failed');const old=carerSess(),same=old&&String(old.phone).replace(/\D/g,'').slice(-10)===String(f.phone).replace(/\D/g,'').slice(-10);
-    const duties=[...j.duties,...(same?old.duties.filter(d=>!j.duties.some(x=>x.link===d.link)):[])];localStorage.setItem('ssc_carer',JSON.stringify({url:u,phone:f.phone,duties}));window._pickAll=false;window._duty=j.duties[0];careBoot('carer',j.duties[0].link,u)}
+    const duties=[...j.duties,...(same?old.duties.filter(d=>!j.duties.some(x=>x.link===d.link)):[])];localStorage.setItem('ssc_carer',JSON.stringify({url:u,phone:f.phone,duties,epoch:j.epoch?String(j.epoch):''}));window._pickAll=false;window._duty=j.duties[0];careBoot('carer',j.duties[0].link,u)}
    else{Object.assign(store,{mode:'sheet',url:u,token:f.token,role:'care'});await loadAll();if(!isCareTeam()&&!isMaster())throw new Error('This passcode is not the care team or Master passcode');localStorage.setItem('ssc_cfg',JSON.stringify(store));document.body.classList.remove('carer');tab='care';shell()}}
   catch(x){if(mode==='team'){store.token='';store.role=''}careSignIn(x.message,mode,{url:u,phone:f.phone});const pi=$('#si [name=pass]')||$('#si [name=token]');if(pi)pi.focus()}}}
 function carerHome(){const s=carerSess();if(!s){careSignIn();return}
@@ -1929,9 +1934,12 @@ function sessBar(){const s=APP==='care'&&CK&&CK.mode==='carer'&&carerSess();if(!
 function pkMenu(sid){const s=staff(sid);if(!s)return;const rule=`last 4 digits of the Aadhaar (${s.aadhaar?String(s.aadhaar).replace(/\D/g,'').slice(-4):'not saved'}) + last 4 digits of the patient's mobile`;
  modal(`Passkey – ${esc(sLabel(s))}`,`<p>${s.passkey?'<b>A reset passkey is in use.</b> It works for every patient this carer is on duty with.':`<b>Passkey now:</b> ${rule}.`}</p>
  <div class="row" style="gap:8px"><button class="b p" data-act="pkSet" data-id="${sid}" data-k="new">Make a new passkey</button>${s.passkey?`<button class="b" data-act="pkSet" data-id="${sid}" data-k="rule">Go back to the Aadhaar rule</button>`:''}<button class="b" data-act="pkUnlock" data-id="${sid}">Unlock sign-in</button></div>
- <p class="hint">A new passkey is shown once: send it to the carer. Unlock clears the 15-minute lock after 5 wrong tries.</p><div id="pkOut"></div>`)}
-async function pkSet(sid,mode){const s=staff(sid);if(mode==='new'&&!confirm(`Make a new passkey for ${s.name}? Their current passkey stops working.`))return;
- try{const j=await remote('passkeySet',{staff_id:sid,mode:mode==='rule'?'rule':'new'});s.passkey=j.pass?'set':'';
+ <div class="row" style="gap:8px;margin-top:10px;align-items:flex-end"><label class="f" style="flex:1;margin:0"><span>Or set a passkey you choose (8 digits)</span><input id="pkMine" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" placeholder="8 digits" autocomplete="off"></label><button class="b" data-act="pkSet" data-id="${sid}" data-k="choose">Set this passkey</button></div>
+ <p class="hint">A new passkey is shown once: send it to the carer. A passkey you choose should not be the carer's own mobile number or birth date. Unlock clears the 15-minute lock after 5 wrong tries.</p><div id="pkOut"></div>`)}
+async function pkSet(sid,mode){const s=staff(sid),mine=mode==='choose'?String(($('#pkMine')||{}).value||'').trim():'';
+ if(mode==='choose'&&!/^\d{8}$/.test(mine)){toast('Type exactly 8 digits');return}
+ if(mode!=='rule'&&!confirm(`${mode==='choose'?'Set this passkey':'Make a new passkey'} for ${s.name}? Their current passkey stops working.`))return;
+ try{const j=await remote('passkeySet',{staff_id:sid,mode:mode==='rule'?'rule':mode==='choose'?'choose':'new',...(mine?{pass:mine}:{})});if(mode==='choose')j.pass=mine;s.passkey=j.pass?'set':'';
   if(!j.pass){closeModal();render();toast('Back to the Aadhaar rule');return}
   const msg=`Hi ${s.name}, your new Swayam Care passkey is ${j.pass}. Sign in at ${careBase()} with your mobile number ${s.phone} and this passkey. Please do not share it.`;
   $('#pkOut').innerHTML=`<div class="card" style="margin-top:10px"><div class="m">New passkey (shown once)</div><div style="font-size:28px;font-weight:700;letter-spacing:3px">${j.pass}</div>
@@ -2001,7 +2009,8 @@ const A={
  upLogo:()=>pickAsset('logo'),upQr:()=>pickAsset('qr'),rmLogo:()=>{saveAsset('logo','');render()},rmQr:()=>{saveAsset('qr','');render()},
  backup:()=>{const b=new Blob([JSON.stringify(db,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`swayam-backup-${today()}.json`;a.click()},
  restore:()=>{const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{});persist();render();toast('Backup restored')}catch(e){toast('Invalid backup file')}};i.click()},
- signout:()=>confirmDo('Disconnect this device? Data in Google Sheet is not deleted. (In "this device only" mode the local data is kept in this browser.)',()=>{localStorage.removeItem('ssc_cfg');location.reload()}),
+ signoutAll:()=>confirmDo('Sign out ALL devices? Every office, care team and carer phone or laptop must sign in again the next time it opens. Passcodes and passkeys stay the same.',async()=>{try{const j=await remote('signoutAll');store.epoch=String(j.epoch);localStorage.setItem('ssc_cfg',JSON.stringify(store));toast('All other devices are signed out')}catch(e){toast('Not done: '+e.message)}}),
+ signout:()=>confirmDo(store.mode==='sheet'?'Sign out of this device? You will need the passcode to sign in again. Data in the Google Sheet is not touched.':'Disconnect this device? (In "this device only" mode the local data is kept in this browser.)',()=>{localStorage.removeItem('ssc_cfg');location.reload()}),
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||!A[el.dataset.act])return;if(el.tagName==='A')e.preventDefault();A[el.dataset.act](el.dataset,el)});
 
@@ -2027,13 +2036,16 @@ document.addEventListener('visibilitychange',()=>{const c=lockCfg();if(!c||locke
  if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>(c.mins||5)*6e4)lockScreen();});
 
 /* ============ start-up ============ */
-function setupScreen(err){
+function setupScreen(err,keepUrl){err=err||outMsg();
  $('#view').innerHTML=`<div class="setup"><h2>Welcome</h2>${err?`<p class="hint w">${esc(err)}</p>`:''}
  <form id="gs" class="card"><h3 style="margin-top:0">Connect to Google Sheet (recommended)</h3><div class="g" style="grid-template-columns:1fr">
- ${F.t('Apps Script web app URL','url',new URLSearchParams(location.hash.slice(1)).get('u')||localStorage.getItem('ssc_lasturl')||'',{req:1,ph:'https://script.google.com/macros/s/…/exec'})}${F.t('Passcode','token','',{type:'password',req:1})}</div><div class="act"><button class="b p">Connect</button></div></form>
+ ${F.t('Apps Script web app URL','url',keepUrl||new URLSearchParams(location.hash.slice(1)).get('u')||localStorage.getItem('ssc_lasturl')||'',{req:1,ph:'https://script.google.com/macros/s/…/exec'})}${F.t('Passcode','token','',{type:'password',req:1})}</div><div class="act"><button class="b p">Connect</button></div></form>
  <form id="lo" class="card" style="margin-top:12px"><h3 style="margin-top:0">Try on this device only</h3><p class="m">Data stays in this browser. You can connect to the Google Sheet later; download a backup first.</p><div class="act"><button class="b">Use this device only</button></div></form></div>`;
- $('#gs').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target);Object.assign(store,{mode:'sheet',url:f.url.trim(),token:f.token});localStorage.setItem('ssc_lasturl',store.url);if(location.hash)history.replaceState(null,'',location.pathname);
-  try{await loadAll();localStorage.setItem('ssc_cfg',JSON.stringify(store));shell()}catch(x){setupScreen('Could not connect: '+x.message)}};
+ $('#gs').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target),u=f.url.trim();
+  if(/googleusercontent\.com/i.test(u)){setupScreen('That link is the one-time page Google opens after the script runs (script.googleusercontent.com/…/echo), not the app link. Use the Web app URL from Apps Script > Deploy > Manage deployments: it starts with https://script.google.com/macros/s/ and ends with /exec. Or open Swayam Office from Swayam Care (Master), which fills it in.');return}
+  if(!/^https:\/\/script\.google\.com\/.+\/exec\/?$/i.test(u)&&!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u)){setupScreen('The Apps Script link should start with https://script.google.com/macros/s/ and end with /exec. Copy the Web app URL from Apps Script > Deploy > Manage deployments.');return}
+  Object.assign(store,{mode:'sheet',url:u,token:f.token,epoch:''});if(location.hash)history.replaceState(null,'',location.pathname);
+  try{await loadAll();localStorage.setItem('ssc_cfg',JSON.stringify(store));localStorage.setItem('ssc_lasturl',store.url);shell()}catch(x){setupScreen('Could not connect: '+x.message,u)}};
  $('#lo').onsubmit=async e=>{e.preventDefault();Object.assign(store,{mode:'local'});localStorage.setItem('ssc_cfg',JSON.stringify(store));await loadAll();shell()}}
 (async function(){
  const hp=new URLSearchParams(location.hash.slice(1));if(hp.get('u')&&hp.get('profile')){profileBoot(hp.get('profile'),hp.get('u'));return}
