@@ -101,7 +101,9 @@ html,body{overflow-x:hidden}
 .card .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .ccard{display:flex;flex-direction:column;gap:8px}
 .ccard .hd{display:flex;gap:10px;align-items:center}
-.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px;overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}.av.sm{width:26px;height:26px;font-size:10px}.avn{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
+.tipx{position:fixed;z-index:300;width:min(300px,calc(100vw - 24px))}.tip-b{background:#111827;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 10px 28px rgba(0,0,0,.28)}.tip-b b{font-size:15px}.tip-b p{margin:4px 0 10px;font-size:14px;line-height:1.45;color:#e5e7eb}.tip-f{display:flex;align-items:center;gap:6px}.tip-f .m{color:#9ca3af;font-size:12px;flex:1}.tip-a{position:absolute;width:12px;height:12px;background:#111827;transform:rotate(45deg)}.tip-on{outline:3px solid #f59e0b!important;outline-offset:2px;border-radius:8px}
+.rpl{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}.rpc{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px}
 .ccard .ln{font-size:13.5px;color:#374151;display:flex;gap:7px;align-items:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ccard .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -489,7 +491,12 @@ function shell(){document.body.classList.add('in');showFail();$('#app').classLis
   +(other?`<a class="navx" href="${esc(other[1])}" target="_blank" rel="noopener">↗ <span>Open ${other[0]}</span></a>`:'');
  $('#bnav').innerHTML=(CT?[['care','Dashboard'],['customers','Patients'],['staff','Carers'],['me','Account']]:APP==='care'?[['care','Care'],['customers','Patients'],['staff','Carers'],['home','Business'],['invoices','Invoices']]:[['home','Home'],['leads','Leads'],['orders','Orders'],['customers','Customers'],['contacts','Contacts']]).map(([k,l])=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${l}</span></button>`).join('');
  $('#lockBtn').style.display=lockCfg()?'':'none';$('#soBtn').style.display=store.mode==='sheet'?'':'none';
- render()}
+ render();applyGo()}
+// home-screen shortcuts (manifest "shortcuts") open the app with ?go=…
+let GO=new URLSearchParams(location.search).get('go')||'';
+function applyGo(){const g=GO;GO='';if(!g)return;if(location.search)history.replaceState(null,'',location.pathname+location.hash);
+ const m={lead:'leads',customers:'customers',patients:'customers',invoices:'invoices',care:'care'};
+ if(!m[g]||(g==='invoices'&&isCareTeam())||(g==='lead'&&isCareTeam()))return;tab=m[g];render();if(g==='lead')leadForm()}
 function render(){document.body.classList.remove('drawer');
  document.querySelectorAll('#nav button,#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#ttl').textContent=tl(tab)||'Swayam Senior Care';
  ({care:rCare,me:rMe,home:rHome,leads:rLeads,sources:rSources,orders:rOrders,customers:()=>isCareTeam()?rPatients():rCustomers(),contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,settings:rSettings})[tab]();labelTables($('#view'))}
@@ -705,18 +712,24 @@ function viewOrder(id){const o=ord(id);if(!o)return;const c=cust(o.customer_id)|
 
 /* ============ CONTACTS ============ */
 const AVC=['#2563eb','#7c3aed','#db2777','#ea580c','#0d9488','#4f46e5','#0891b2','#65a30d'];
-const avatar=n=>{const s=String(n||'?').trim(),w=s.split(/\s+/),ini=((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase();let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;return `<span class="av" style="background:${AVC[h%AVC.length]}">${esc(ini)}</span>`};
+const avatar=(n,photo,cls)=>{const s=String(n||'?').trim(),w=s.split(/\s+/),ini=((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase();let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;
+ const src=photo&&/^(data:|https:)/.test(photo)?photo:'',fid=!src&&photo&&store.mode==='sheet'&&store.url?photo:'';
+ return `<span class="av${cls?' '+cls:''}" style="background:${AVC[h%AVC.length]}"${fid?` data-ph="${esc(fid)}"`:''}>${src?`<img src="${esc(src)}" alt="">`:esc(ini)}</span>`};
+// carer face photo: a Drive file id is fetched once through the script, then shown everywhere
+const sAv=(st,cls)=>st?avatar(st.name,st.photo,cls):'';
+function hydratePhotos(root){(root||document).querySelectorAll('[data-ph]:not([data-phd])').forEach(el=>{el.dataset.phd='1';fileUrl(el.dataset.ph).then(u=>{el.innerHTML=`<img src="${u}" alt="">`}).catch(()=>{})})}
+new MutationObserver(()=>hydratePhotos()).observe(document.documentElement,{childList:true,subtree:true});
 function rContacts(){
  const q=filters.cq.toLowerCase(),k=filters.ck;
  const cs=db.customers.map(c=>({kind:'Customer',id:c.id,name:c.name,sub:`${c.status}${nokOf(c).name?' · NOK '+nokOf(c).name:''}`,phone:c.phone,place:c.address,tagc:c.status==='Closed'?'r':c.status==='Active'?'g':'w',open:'openCust',closed:c.status==='Closed',ref:'cust'}));
  const ls=db.leads.filter(l=>!db.customers.some(c=>c.lead_id===l.id)).map(l=>({kind:'Lead',id:l.id,name:l.name,sub:`${l.status}${src(l.source_id)?' · '+src(l.source_id).name:''}`,phone:l.phone||l.nok_phone,place:l.area||l.address,tagc:'w',open:'openLead',closed:l.status==='Lost',ref:'lead'}));
  const ps=db.sources.filter(s=>s.phone||s.contact).map(s=>({kind:'Partner',id:s.id,name:s.contact||s.name,sub:[s.contact?s.name:'',s.channel].filter(Boolean).join(' · '),phone:s.phone,place:s.area,tagc:'src',open:'openSource',closed:s.active==='No',ref:'src'}));
  const vs=db.vendors.map(v=>({kind:'Vendor',id:v.id,name:v.name,sub:v.company&&v.company!==v.name?v.company:v.category,phone:v.phone,place:[v.area,v.city].filter(Boolean).join(', '),tagc:'vd',open:'editVendor',closed:v.active==='No'}));
- const ss=db.staff.map(x=>({kind:'Carer',id:x.id,name:x.name,sub:`${STYPE[x.type]||x.type}${vend(x.vendor_id)?' · '+(vend(x.vendor_id).company||vend(x.vendor_id).name):''}`,phone:x.phone,place:x.languages,tagc:'',open:'editStaff',closed:x.status==='Inactive'}));
+ const ss=db.staff.map(x=>({kind:'Carer',id:x.id,name:x.name,sub:`${STYPE[x.type]||x.type}${vend(x.vendor_id)?' · '+(vend(x.vendor_id).company||vend(x.vendor_id).name):''}`,phone:x.phone,place:x.languages,tagc:'',open:'editStaff',closed:x.status==='Inactive',photo:x.photo}));
  const all=[...cs,...ls,...ps,...vs,...ss].filter(x=>(k==='All'||x.kind+'s'===k)&&(!q||[x.name,x.sub,x.phone,x.place].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.closed-b.closed)||String(a.name).localeCompare(String(b.name)));
  $('#view').innerHTML=`<h2>Contacts <span class="m">(${all.length})</span></h2>
  <div class="bar"><div class="chips">${['All','Customers','Leads','Partners','Vendors','Carers'].map(x=>`<button class="${k===x?'on':''}" data-act="ck" data-k="${x}">${x}</button>`).join('')}</div><span class="sp"></span><input id="cq" placeholder="Search name, phone, area…" value="${esc(filters.cq)}"></div>
- <div class="cards">${all.map(x=>`<div class="card ccard"${x.closed?' style="opacity:.65"':''}><div class="hd">${avatar(x.name)}<div style="flex:1;min-width:0"><h4 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)}</h4><div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.sub)}</div></div><button class="b s" data-act="${x.open}" data-id="${x.id}">Open</button></div>
+ <div class="cards">${all.map(x=>`<div class="card ccard"${x.closed?' style="opacity:.65"':''}><div class="hd">${avatar(x.name,x.photo)}<div style="flex:1;min-width:0"><h4 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)}</h4><div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.sub)}</div></div><button class="b s" data-act="${x.open}" data-id="${x.id}">Open</button></div>
   <div><span class="tag ${x.tagc}">${x.kind}</span></div>
   <div class="ln">📞 ${x.phone?esc(x.phone):'<span class="m">no phone</span>'}</div>${x.place?`<div class="ln">📍 ${esc(x.place)}</div>`:''}
   <div class="two">${x.phone?callWa(x.phone,x.name,false,x.ref,x.id):'<span class="m">Add a phone number to call or message.</span>'}</div></div>`).join('')||'<p class="m">No contacts match.</p>'}</div>`;
@@ -996,7 +1009,7 @@ function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
   for(let d=1;d<=nd;d++){const ds=iso(new Date(cal.y,cal.m,d));cells+=`<div data-act="day" data-d="${ds}" class="${mine.has(ds)?'on':anyd.has(ds)?'any':''} ${ds>=c.eval_start&&ds<=evEnd?'ev':''}">${d}</div>`}
   const fbs=db.feedback.filter(f=>f.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
   body=`<div class="bar"><button class="b s p" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button>${linksOn()?`<button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button>`:`<a class="b s" href="${esc(careBase())}" target="_blank" rel="noopener">↗ Open in Swayam Care</a>`}<button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><span class="sp"></span><span class="m">${s.days} days delivered${s.ubDays?` · ${s.ubDays} not yet billed`:''}</span></div>
-  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td>${esc(st?sLabel(st):'?')}</td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n">${linksOn()?`<button class="b s" data-act="carerLink" data-id="${a.id}">🔗 Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> `:''}<button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
+  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td><span class="avn">${sAv(st,'sm')}${esc(st?sLabel(st):'?')}</span></td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n">${linksOn()?`<button class="b s" data-act="carerLink" data-id="${a.id}">🔗 Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> `:''}<button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${dutyBtns(a)}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
   <h3>Days delivered <span class="m">(tap a day; dashed = evaluation; light green = covered by another duty)</span></h3>
   <label class="f"><span>Marking days for</span><select id="calAsg"><option value="" ${cal.asg===''?'selected':''}>Customer level (no carer)</option>${asgs.map(a=>`<option value="${a.id}" ${cal.asg===a.id?'selected':''}>${esc(asgLabel(a))}</option>`).join('')}</select></label>
   <div class="bar" style="margin-top:8px"><button class="b s" data-act="calnav" data-n="-1">‹</button><b>${MON[cal.m]} ${cal.y}</b><button class="b s" data-act="calnav" data-n="1">›</button><span class="sp"></span><span class="m">Mark range:</span><input type="date" id="rg1" style="width:140px"><input type="date" id="rg2" style="width:140px"><button class="b s" data-act="range">Mark</button></div>
@@ -1027,14 +1040,14 @@ function staffOptions(c,sel){
  const m=ok.filter(x=>x.type===c.service||x.vendor_id===c.vendor_id),r=ok.filter(x=>!m.includes(x));
  const o=x=>{const od=onDuty(x.id),v=vend(x.vendor_id);return `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(sLabel(x))} – ${esc(v?(v.company||v.name):'Freelancer')}${od&&od.customer_id!==c.id?' (on duty: '+esc((cust(od.customer_id)||{}).name||'')+')':''}</option>`};
  return `<option value="">– select carer –</option><optgroup label="Suggested (same service type or vendor)">${m.map(o).join('')}</optgroup><optgroup label="Other carers">${r.map(o).join('')}</optgroup>`}
-function assignForm(cid,staffId,editId){
- const E=editId?asg(editId):null;
+function assignForm(cid,staffId,editId,opt={}){
+ const E=editId?asg(editId):null,FR=opt.from?asg(opt.from):null;if(FR)cid=FR.customer_id;
  const pool=db.customers.filter(c=>c.status!=='Closed'||(E&&E.customer_id===c.id)||c.id===cid);
  if(!pool.length){toast('Confirm a customer onboarding first');return}
  if(!db.staff.length){toast('Add a carer first (Team › Carers)');return}
  const c0=cust(cid||(E&&E.customer_id))||pool[0];
- const d=E||{id:uid(),customer_id:c0.id,staff_id:staffId||'',vendor_id:'',shift:c0.shift==='12'?'12 hr day':'24 hr',start_date:today()<c0.start_date?c0.start_date:today(),end_date:'',rate_vendor:'',notes:''};
- modal(E?'Edit duty assignment':'Assign carer to duty',`<form id="af"><div class="g">
+ const d=E||{id:uid(),customer_id:c0.id,staff_id:staffId||'',vendor_id:'',shift:FR?FR.shift:c0.shift==='12'?'12 hr day':'24 hr',start_date:today()<c0.start_date?c0.start_date:today(),end_date:'',rate_vendor:'',notes:'',...(FR?{interval:FR.interval||'',chart:FR.chart||''}:{})};
+ modal(E?'Edit duty assignment':FR?'Replacement carer':'Assign carer to duty',`<form id="af"><div class="g">
  ${F.s('Customer','customer_id',d.customer_id,pool.map(c=>[c.id,c.name]),{id:'a_c',wide:1})}
  <label class="f wide"><span>Carer</span><select name="staff_id" id="a_s" required></select></label>
  ${F.s('Shift','shift',d.shift,SHIFTS)}${isCareTeam()?'<input type="hidden" name="rate_vendor" id="a_r">':F.t('Vendor rate per day/shift (₹)','rate_vendor',d.rate_vendor,{inp:1,id:'a_r'})}
@@ -1048,13 +1061,13 @@ function assignForm(cid,staffId,editId){
   const fillRep=()=>{const r=$('#a_rep');if(!r)return;r.innerHTML='<option value="">– not a replacement –</option>'+db.assignments.filter(a=>a.customer_id===C().id&&!a.end_date).map(a=>`<option value="${a.id}">${esc(asgLabel(a))}</option>`).join('')};
   const rate=()=>{const st=S(),c=C();if(!st){return}const r=(st.vendor_id===c.vendor_id&&c.rate_vendor!=='')?c.rate_vendor:vendorRate(vend(st.vendor_id),c.service);$('#a_r').value=(r===''||r==null)?c.rate_vendor:r;
    const od=onDuty(st.id);$('#a_h').className='hint'+(od&&od.customer_id!==c.id?' w':'');$('#a_h').textContent=od&&od.customer_id!==c.id?`⚠ ${st.name} is currently on duty with ${(cust(od.customer_id)||{}).name}.`:`${st.name} · ${st.phone}`};
-  fillS();fillRep();if(E){$('#a_s').value=E.staff_id}
+  fillS();fillRep();if(E){$('#a_s').value=E.staff_id}if(FR&&$('#a_rep'))$('#a_rep').value=FR.id;
   $('#a_c').onchange=()=>{d.staff_id='';fillS();fillRep()};$('#a_s').onchange=rate;
   if(d.staff_id&&!E)rate();
   $('#af').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(!f.staff_id){toast('Select staff');return}
    if(f.end_date&&f.end_date<f.start_date){toast('End is before start');return}
    const st=staff(f.staff_id);const rp=f.replacing;delete f.replacing;
-   if(rp){const o=asg(rp);if(o)save('assignments',{...o,end_date:addDays(f.start_date,-1)})}
+   if(rp){const o=asg(rp);if(o){const oe=addDays(f.start_date,-1);save('assignments',{...o,end_date:oe,...(o.link&&oe<today()?{link_on:'No'}:{})});if(store.role!=='care')db.deliveries.filter(x=>x.assignment_id===o.id&&x.date>oe).forEach(x=>remove('deliveries',x.id))}}
    save('assignments',{...d,...f,id:d.id,vendor_id:st.vendor_id||('staff:'+st.id)});if(!E)pendingAsg=d.id;closeModal();render();openCust(f.customer_id);toast('Duty saved')};
   const dl=$('#adel');if(dl)dl.onclick=()=>confirmDo('Delete this duty? Days already marked against it are also removed.',()=>{db.deliveries.filter(x=>x.assignment_id===d.id).forEach(x=>remove('deliveries',x.id));remove('assignments',d.id);closeModal();render();openCust(d.customer_id)})}})}
 
@@ -1069,12 +1082,12 @@ function rStaff(){
  <select id="stype"><option value="">All types</option>${Object.entries(STYPE).map(([k,l])=>`<option value="${k}" ${filters.stype===k?'selected':''}>${l}</option>`).join('')}</select>
  <select id="sst">${['Active','Available now','On duty','Inactive','All'].map(c=>`<option ${filters.sst===c?'selected':''}>${c}</option>`).join('')}</select>
  <span class="sp"></span><button class="b p" data-act="addStaff">+ Add carer</button></div>
- <div class="cards">${list.map(x=>{const v=vend(x.vendor_id),od=onDuty(x.id),r=ratingOf(f=>f.staff_id===x.id&&f.source!=='Vendor');return `<div class="card"><h4>${esc(sLabel(x))}${x.status==='Inactive'?'<span class="tag r">Inactive</span>':od?'<span class="tag w">On duty</span>':'<span class="tag g">Available</span>'}</h4>
+ <div class="cards">${list.map(x=>{const v=vend(x.vendor_id),od=onDuty(x.id),r=ratingOf(f=>f.staff_id===x.id&&f.source!=='Vendor');return `<div class="card"><div style="display:flex;gap:10px;align-items:center">${sAv(x)}<h4 style="margin:0">${esc(sLabel(x))}${x.status==='Inactive'?'<span class="tag r">Inactive</span>':od?'<span class="tag w">On duty</span>':'<span class="tag g">Available</span>'}</h4></div>
  <div class="m">${x.carer_id?'<b>'+esc(x.carer_id)+'</b> · ':''}${esc(v?(v.company||v.name):'Freelancer')}${x.gender?' · '+esc(x.gender):''}${x.age?' · '+esc(x.age)+' yrs':''}${x.exp_years!==''?' · '+x.exp_years+' yrs exp':''}</div>
  <div style="margin-top:6px">${[x.languages,x.religion,x.food].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
  ${x.address?`<div class="m">📍 ${esc(x.address)}</div>`:''}${x.aadhaar?`<div class="m">Aadhaar: <span id="aad_${x.id}">${esc(maskA(x.aadhaar))}</span> <button class="b s lk" data-act="aadView" data-id="${x.id}">View</button></div>`:''}${x.photo||x.id_front||x.id_back?`<div class="m">${x.photo?'📷 Photo':''}${x.photo&&(x.id_front||x.id_back)?' · ':''}${x.id_front||x.id_back?'🪪 ID images':''}</div>`:''}
  ${od?`<div class="m">On duty with <b>${esc((cust(od.customer_id)||{}).name||'')}</b> (${esc(od.shift)})</div>`:''}${r?`<div class="m">${r} feedback</div>`:''}
- <div class="m">📞 ${esc(x.phone)}</div><div class="row">${callWa(x.phone,x.name)}<button class="b s p" data-act="assignStaff" data-id="${x.id}">Assign to duty</button><button class="b s" data-act="profLink" data-id="${x.id}">Profile link</button><button class="b s" data-act="editStaff" data-id="${x.id}">Edit</button>${store.role!=='care'&&store.mode==='sheet'?`<button class="b s" data-act="pkMenu" data-id="${x.id}">🔑 Passkey${x.passkey?' (reset)':''}</button>`:''}</div></div>`}).join('')||'<p class="m">No staff yet. Add staff under a vendor.</p>'}</div>`;
+ <div class="m">📞 ${esc(x.phone)}</div><div class="row">${callWa(x.phone,x.name)}${od?dutyBtns(od):`<button class="b s p" data-act="assignStaff" data-id="${x.id}">Assign to duty</button>`}<button class="b s" data-act="profLink" data-id="${x.id}">Profile link</button><button class="b s" data-act="editStaff" data-id="${x.id}">Edit</button>${store.role!=='care'&&store.mode==='sheet'?`<button class="b s" data-act="pkMenu" data-id="${x.id}">🔑 Passkey${x.passkey?' (reset)':''}</button>`:''}</div></div>`}).join('')||'<p class="m">No staff yet. Add staff under a vendor.</p>'}</div>`;
  $('#sq').oninput=e=>{filters.sq=e.target.value;const p=e.target.selectionStart;rStaff();const n=$('#sq');n.focus();n.setSelectionRange(p,p)};
  ['sv','stype','sst'].forEach(k=>$('#'+k).onchange=e=>{filters[k]=e.target.value;rStaff()})}
 function staffForm(id,vendorId){
@@ -1102,7 +1115,7 @@ function staffForm(id,vendorId){
    if(Object.keys(pend).length){if(store.mode!=='sheet'){toast('Photos and ID images need the Google Sheet connection');return}
     const sb=e.target.querySelector('button.p');sb.disabled=true;sb.textContent='Uploading…';
     try{Object.assign(f,await saveSlots(x,f.name||x.name,pend))}catch(err){sb.disabled=false;sb.textContent='Save';toast('Upload failed: '+err.message);return}}
-   save('staff',{...x,...f,id:x.id});closeModal();render();toast('Carer saved')};
+   save('staff',{...x,...f,id:x.id});closeModal();render();toast('Carer saved');if(!id&&window._afterStaff){const fn=window._afterStaff;window._afterStaff=null;fn(x.id)}};
   const d=isCareTeam()?null:$('#sdel');if(d)d.onclick=()=>confirmDo('Delete this carer?',()=>{if(db.assignments.some(a=>a.staff_id===x.id)){toast('Has duty history – mark Inactive instead');return}remove('staff',x.id);closeModal();render()})}})}
 
 /* ---- feedback ---- */
@@ -1667,7 +1680,7 @@ async function careReportPdf(how){const from=$('#rfrom').value,to=$('#rto').valu
  catch(e){if(e.name!=='AbortError')toast('Could not create PDF: '+e.message)}finally{setTimeout(()=>host.remove(),30000)}}
 /* ---- page ---- */
 function careBody(){return sessBar()+careHead()+`<div>${({vitals:careVitals,care:careCare,fluid:careFluid,time:careTime,family:()=>familyView(careUI.date),report:careReport})[careUI.sec]()}</div>`}
-function careRender(){if(CK.mode==='family'){const v=logsOn(careUI.date,'vitals'),l=v[v.length-1];careUI.chart=dayChart(careUI.date);if(l&&l.intv)careUI.interval=String(l.intv)}
+function careRender(){tipClose();if(CK.mode==='family'){const v=logsOn(careUI.date,'vitals'),l=v[v.length-1];careUI.chart=dayChart(careUI.date);if(l&&l.intv)careUI.interval=String(l.intv)}
  if(CK.mode!=='admin'){$('#view').innerHTML=careBody();careMount($('#view'))}else modal(`Care charts – ${esc(CK.patient.name)}`,careBody(),{wide:1,mount:careMount})}
 function careMount(root){labelTables(root);
  const cd=$('#cdate');if(cd)cd.onchange=()=>{careUI.date=cd.value||careUI.date;careUI.edit='';careRender()};
@@ -1703,7 +1716,8 @@ async function careBoot(kind,link,url){document.body.classList.add('carer');$('#
    save:async r=>{try{const k=await call('carerSave',{row:r});const i=CK.logs.findIndex(x=>x.id===k.row.id);if(i<0)CK.logs.push(k.row);else CK.logs[i]=k.row}catch(e){toast('Not saved: '+e.message);throw e}},
    del:async id=>{try{await call('carerDelete',{id});CK.logs=CK.logs.filter(x=>x.id!==id)}catch(e){toast('Not removed: '+e.message)}}};
   db.settings.waBiz=j.waBiz;const iv=localStorage.getItem('ssc_int_'+j.duty.id)||j.duty.interval;
-  Object.assign(careUI,{sec:'family',date:todayChart(),chart:(kind==='carer'&&localStorage.getItem('ssc_chart_'+j.duty.id))||j.duty.chart||'daily',interval:INTV.includes(String(iv))?String(iv):'2'});careRender()}
+  Object.assign(careUI,{sec:kind==='carer'&&GO==='vitals'?'vitals':'family',date:todayChart(),chart:(kind==='carer'&&localStorage.getItem('ssc_chart_'+j.duty.id))||j.duty.chart||'daily',interval:INTV.includes(String(iv))?String(iv):'2'});careRender();
+  if(kind==='carer'){const g=GO;GO='';if(location.search)history.replaceState(null,'',location.pathname+location.hash);if(g==='profile')setTimeout(carerMe,60);setTimeout(()=>tipsStart('carer'),400)}}
  catch(e){$('#view').innerHTML=`<div class="setup"><div class="card"><h3 style="margin-top:0">Cannot open the care chart</h3><p>${esc(e.message)}</p>${APP==='care'&&carerSess()?'<div class="act"><button class="b" data-act="carerOut">Sign out</button></div>':''}</div></div>`}}
 /* ---- carer link for a duty, family link for a customer (office side) ---- */
 const newSecret=()=>(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');
@@ -1847,7 +1861,7 @@ const vit=(p,key,lab,val)=>{const L=p.s.lv[key];return `<span class="vt ${L===2?
 function careTile(p,acts=true){const c=p.c,s=p.s,L=s.lv,lv=s.v.length?s.v[s.v.length-1]:p.lastV,col=s.worst===2?'a':s.worst===1?'w':s.v.length?'n':'';
   const bp=lv&&lv.bp?esc(lv.bp):null,tv=lv&&lv.temp?esc(tStr(lv)):null;
   return `<div class="ptile ${col}"><div class="pt-h"><b>${esc(c.name)}</b><span class="tag ${col==='a'?'r':col==='w'?'w':col==='n'?'g':''}">${esc(statusTitle(s))}</span></div>
-  <div class="m">${p.st?`${esc(sLabel(p.st))} · ${esc(p.a.shift)}`:'<span style="color:var(--bad)">No carer on duty</span>'} · ${p.chart==='critical'?'ICU':'Simple'} · every ${p.interval} h</div>
+  <div class="m">${p.st?`<span class="avn">${sAv(p.st,'sm')}${esc(sLabel(p.st))}</span> · ${esc(p.a.shift)}`:'<span style="color:var(--bad)">No carer on duty</span>'} · ${p.chart==='critical'?'ICU':'Simple'} · every ${p.interval} h</div>
   <div class="vts">${vit(p,'temp','Temp',tv)}${vit(p,'pulse','Pulse',lv&&lv.pulse?esc(lv.pulse):null)}${vit(p,'sys','BP',bp)}${vit(p,'spo2','SpO₂',lv&&lv.spo2?esc(lv.spo2)+'%':null)}${vit(p,'cbg','Sugar',lv&&lv.cbg?esc(lv.cbg):null)}</div>
   <div class="pt-c">${p.readOver?`<span class="tag r">Reading overdue ${durTxt(p.readOver)}</span>`:''}${p.noRead?'<span class="tag w">No readings this chart day</span>':''}${p.turnOver?`<span class="tag r">Turn overdue ${durTxt(p.turnOver)}</span>`:''}
   <span class="tag ${s.done.size===HYG.length?'g':''}">Hygiene ${s.done.size}/${HYG.length}</span><span class="tag ${s.bal<0?'w':''}">Balance ${s.bal>0?'+':''}${s.bal} ml</span>${p.a&&p.sc.due?`<span class="tag">${p.sc.on}/${p.sc.due} on time</span>`:''}${p.noPhone?'<span class="tag w">Add patient mobile</span>':''}</div>
@@ -1871,7 +1885,7 @@ function rCare(){const pc=db.customers.filter(c=>c.status!=='Closed').map(patien
 function rPatients(){const list=db.customers.filter(c=>filters.cst==='All'||(filters.cst==='Open'?c.status!=='Closed':c.status===filters.cst)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
  $('#view').innerHTML=`<div style="display:flex;align-items:center;gap:10px;justify-content:space-between"><h2>Patients <span class="m">(${list.length})</span></h2><button class="b s d" data-act="signout">Sign out</button></div><div class="bar"><select id="cst">${['Open','All',...CUST_ST].map(c=>`<option ${filters.cst===c?'selected':''}>${c}</option>`).join('')}</select></div>
  <div class="cards">${list.map(c=>{const a=activeAsg(c.id)[0],st=a?staff(a.staff_id):null,N=nokOf(c);return `<div class="card"><h4>${esc(c.name)} <span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span></h4>
- <div class="m">${st?esc(sLabel(st))+' · '+esc(a.shift):'No carer on duty'}</div><div class="m">${N.name?'NOK '+esc(N.name)+(N.rel?' ('+esc(N.rel)+')':''):'No NOK added'}</div>
+ <div class="m">${st?`<span class="avn">${sAv(st,'sm')}${esc(sLabel(st))}</span> · ${esc(a.shift)}`:'No carer on duty'}</div><div class="m">${N.name?'NOK '+esc(N.name)+(N.rel?' ('+esc(N.rel)+')':''):'No NOK added'}</div>
  <div class="m">📞 ${c.phone?esc(c.phone):'<b style="color:var(--warn)">add mobile number</b>'}</div>
  <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button><button class="b s" data-act="adminCare" data-id="${c.id}">📈 Chart</button>${callWa(c.phone,c.name,true,'cust',c.id)}</div></div>`}).join('')||'<p class="m">No patients.</p>'}</div>`;
  $('#cst').onchange=e=>{filters.cst=e.target.value;rPatients()}}
@@ -1883,7 +1897,7 @@ function carePatient(id,tk){const c=cust(id);if(!c)return;const L=lead(c.lead_id
   <div class="row" style="margin-top:12px;gap:8px"><button class="b p" data-act="cpSum" data-id="${id}" data-k="family">📊 Full summary &amp; trends</button><button class="b p wa" data-act="cpSum" data-id="${id}" data-k="report">📤 Share PDF on WhatsApp</button><button class="b" data-act="cpSum" data-id="${id}" data-k="vitals">📈 Charts</button></div>
   <p class="hint">The PDF is stamped with the date and time it was made. Share sends it to ${esc(N.name||'the NOK')} on WhatsApp (on a laptop it downloads, then WhatsApp opens).</p>`}
  else if(ptab==='care')body=`<div class="bar"><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button></div>
-  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Shift</th><th>Dates</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id);return `<tr><td>${esc(st?sLabel(st):'?')}<div class="m">${st?esc(st.carer_id||''):''}</div></td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n" style="white-space:nowrap"><button class="b s" data-act="carerLink" data-id="${a.id}">Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> <button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No carer assigned yet.</p>'}`;
+  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Shift</th><th>Dates</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id);return `<tr><td><span class="avn">${sAv(st,'sm')}${esc(st?sLabel(st):'?')}</span><div class="m">${st?esc(st.carer_id||''):''}</div></td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n" style="white-space:nowrap"><button class="b s" data-act="carerLink" data-id="${a.id}">Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> <button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${dutyBtns(a)}</td></tr>`}).join('')}</table></div>`:'<p class="m">No carer assigned yet.</p>'}`;
  else if(ptab==='details')body=`<div class="dash d2"><div class="panel"><h4>Patient</h4><div class="slist">${kv('Mobile',c.phone?esc(c.phone):'<b style="color:var(--warn)">not added – needed for carer sign-in</b>')}${kv('Age',esc(c.age||(L&&L.age)||''))}${kv('Gender',esc(c.gender||(L&&L.gender)||''))}${kv('Address',esc(c.address))}</div><div class="row">${callWa(c.phone,c.name,true,'cust',id)}</div>
   <h4 style="margin-top:14px">Next of kin</h4>${N.name||N.phone?`<div class="slist">${kv('Name',esc(N.name))}${kv('Relationship',esc(N.rel))}${kv('Phone',esc(N.phone))}</div><div class="row">${callWa(N.phone,N.name,true,'cust',id)}</div>`:'<p class="m">Not added.</p>'}
   <div class="row" style="margin-top:10px"><button class="b s" data-act="custDetails" data-id="${id}">Edit contact details</button></div></div>
@@ -1927,9 +1941,65 @@ function carerHome(){const s=carerSess();if(!s){careSignIn();return}
  document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{window._pickAll=false;window._duty=s.duties[+b.dataset.pk];careBoot('carer',window._duty.link,s.url)})}
 // bar on top of the carer chart inside the Swayam Care app
 function sessBar(){const s=APP==='care'&&CK&&CK.mode==='carer'&&carerSess();if(!s)return '';
- return `<div class="sessbar"><span class="m">Signed in · ${esc(s.phone)}</span><span class="sp"></span>${!lockCfg()&&window.PublicKeyCredential?'<button class="b s" data-act="lockSet">🔒 Use fingerprint</button>':''}${s.duties.length>1?'<button class="b s" data-act="carerSwitch">Switch patient</button>':''}<button class="b s" data-act="carerAdd" title="Sign in for another patient you care for">+ Patient</button><button class="b s" data-act="carerMe">👤 My profile</button><button class="b s" data-act="carerOut">Sign out</button></div>`}
+ return `<div class="sessbar">${CK.profile?avatar(CK.profile.name,CK.profile.photo,'sm'):''}<span class="m">Signed in · ${esc(s.phone)}</span><span class="sp"></span>${!lockCfg()&&window.PublicKeyCredential?'<button class="b s" data-act="lockSet">🔒 Use fingerprint</button>':''}${s.duties.length>1?'<button class="b s" data-act="carerSwitch">Switch patient</button>':''}<button class="b s" data-act="carerAdd" title="Sign in for another patient you care for">+ Patient</button><button class="b s" data-act="carerMe">👤 My profile</button><button class="b s" data-act="carerOut">Sign out</button><button class="b s" data-act="tipsReplay" aria-label="Show the tips again" title="Show the tips again">?</button></div>`}
+/* guided tips for carers: one short tip at a time, pointing at the control, shown once per phone ('?' replays) */
+const TIPS={
+ carer:[
+  {sel:'[data-act=lockSet]',t:'Open with your fingerprint',x:'Tap here once. Next time Swayam Care opens with your fingerprint or face, no passkey needed.'},
+  {sel:'[data-act=csec][data-k=family]',t:'Summary',x:"Today at a glance: the patient's status, latest readings and what is due next."},
+  {sel:'[data-act=csec][data-k=vitals]',t:'Log readings on time',x:'Add a reading at every due time. Within 15 minutes counts as on time.'},
+  {sel:'[data-act=csec][data-k=care]',t:'Hygiene and turns',x:'Tick each hygiene item when done. Log every position change: turns are due every 2 hours.'},
+  {sel:'[data-act=csec][data-k=fluid]',t:'Fluids and handover',x:'Record what goes in and out in ml. Write the handover note before your shift ends.'},
+  {sel:'[data-act=csec][data-k=report]',t:'Share with the family',x:"Make the day's PDF and send it on WhatsApp. It shows the time it was made."},
+  {sel:'[data-act=carerMe]',t:'Your profile',x:'Update your other phone, address, languages, food and photo here.'},
+  {sel:'[data-act=tipsReplay]',t:'Need help later?',x:'Tap ? any time to see these tips again.'}],
+ sec_vitals:[{sel:'#view .vf',t:'Normal, Watch or Alert',x:'Type the number. Green is normal, amber means watch closely, red is an alert: save it and call the Swayam office.'}],
+ sec_care:[{sel:'[data-act=cturn]',t:'Turn the patient',x:'Tap the position the patient is in now. The 2-hour turn timer starts again.'}],
+ sec_fluid:[{sel:'#view [data-qv]',t:'Quick amounts',x:'Tap 50 to 300 to fill the ml, or type the exact amount.'}],
+ sec_report:[{sel:'#view .b.p',t:'Send the report',x:'Pick the dates, then send. On a phone the PDF goes straight to WhatsApp; on a laptop it downloads first.'}]};
+let tipL=[],tipI=0,tipN='';
+function tipsStart(set,force){if(!force&&localStorage.getItem('ssc_tip_'+set))return;if(set!=='carer'&&!localStorage.getItem('ssc_tip_carer'))return;if($('#tip')||$('#modal.on'))return;
+ tipL=(TIPS[set]||[]).filter(t=>document.querySelector(t.sel));tipI=0;tipN=set;if(tipL.length)tipShow()}
+function tipShow(){tipClose();const t=tipL[tipI],el=document.querySelector(t.sel);if(!el){tipNext();return}
+ el.scrollIntoView({block:'center'});el.classList.add('tip-on');const last=tipI===tipL.length-1;
+ const b=document.createElement('div');b.id='tip';b.className='tipx';b.setAttribute('role','dialog');b.setAttribute('aria-label',t.t);
+ b.innerHTML=`<div class="tip-b"><b>${esc(t.t)}</b><p>${esc(t.x)}</p><div class="tip-f"><span class="m">${tipL.length>1?`${tipI+1} of ${tipL.length}`:''}</span>${last?'':'<button class="b s" data-tip="skip">Skip</button>'}<button class="b s p" data-tip="next">${last?'Got it':'Next'}</button></div></div><i class="tip-a"></i>`;
+ document.body.appendChild(b);const r=el.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight,vw=innerWidth,vh=innerHeight,cx=r.left+r.width/2;
+ const below=r.bottom+h+14<=vh||r.top-h-14<0,left=Math.max(12,Math.min(vw-w-12,cx-w/2)),a=b.querySelector('.tip-a');
+ b.style.left=left+'px';b.style.top=(below?r.bottom+10:r.top-h-10)+'px';a.style.left=Math.max(14,Math.min(w-26,cx-left-6))+'px';a.style[below?'top':'bottom']='-6px';
+ b.onclick=e=>{const k=e.target.dataset.tip;if(k==='next')tipNext();else if(k==='skip')tipEnd()};b.querySelector('[data-tip=next]').focus({preventScroll:true})}
+function tipNext(){tipI++;if(tipI>=tipL.length)tipEnd();else tipShow()}
+function tipEnd(){if(tipN)localStorage.setItem('ssc_tip_'+tipN,'1');tipClose()}
+function tipClose(){const b=$('#tip');if(b)b.remove();document.querySelectorAll('.tip-on').forEach(e=>e.classList.remove('tip-on'))}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tip'))tipEnd()});
+addEventListener('resize',()=>{if($('#tip'))tipShow()});
 
 /* ============ actions ============ */
+/* duty: remove a carer, or replace them with another carer */
+const dutyBtns=a=>(!a.end_date||a.end_date>=today())?` <button class="b s d" data-act="dutyRemove" data-id="${a.id}">Remove from duty</button> <button class="b s" data-act="dutyReplace" data-id="${a.id}">Replace</button>`:'';
+function dutyRemove(aid){const a=asg(aid);if(!a)return;const st=staff(a.staff_id),c=cust(a.customer_id)||{};
+ const others=db.assignments.filter(x=>x.id!==a.id&&x.customer_id===a.customer_id&&(!x.end_date||x.end_date>=today()));
+ const ords=others.length?[]:db.orders.filter(o=>o.customer_id===a.customer_id&&o.closed!=='Yes'&&(!o.end_date||o.end_date>=today()));
+ modal(`Remove ${esc(st?st.name:'carer')} from duty`,`<form id="drf"><p><span class="avn">${sAv(st)}<span><b>${esc(st?sLabel(st):'Carer')}</b><br><span class="m">${esc(c.name||'')} · ${esc(a.shift)} · since ${fmtD(a.start_date)}</span></span></span></p>
+ <div class="g">${F.t('Last day of duty','end',today(),{type:'date',req:1})}</div>
+ ${ords.length?`<label class="f wide" style="flex-direction:row;gap:8px;align-items:flex-start"><input type="checkbox" name="endOrd" checked style="width:auto;margin-top:3px"><span>No other carer is on duty for ${esc(c.name)}. Also end ${ords.map(o=>esc(o.number)).join(', ')} on this date (the order's service end, used for invoices).</span></label>`:''}
+ <p class="hint">After this date the carer cannot sign in for ${esc(c.name||'this patient')}, days marked after it are removed and invoices count days only up to it.${others.length?' Other carers on duty stay as they are.':''}</p>
+ <div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Remove from duty</button></div></form>`,{mount:()=>{$('#drf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target),end=f.end;
+  if(!end||end<a.start_date){toast('The last day is before the duty started');return}
+  save('assignments',{...a,end_date:end,...(a.link&&end<=today()?{link_on:'No'}:{})});
+  if(store.role!=='care')db.deliveries.filter(x=>x.assignment_id===a.id&&x.date>end).forEach(x=>remove('deliveries',x.id));
+  if(f.endOrd)ords.forEach(o=>save('orders',{...o,end_date:end}));
+  closeModal();render();if(c.id)openCust(c.id);toast(`${st?st.name:'Carer'} removed from duty`)}}})}
+function dutyReplace(aid){const a=asg(aid);if(!a)return;window._afterStaff=null;const st=staff(a.staff_id),c=cust(a.customer_id)||{},L=lead(c.lead_id)||{};
+ const want=[L.language,L.food].filter(Boolean).join(',').toLowerCase().split(/[,/]/).map(x=>x.trim()).filter(Boolean);
+ const gp=L.gender_pref&&L.gender_pref!=='No preference'?L.gender_pref:'';
+ const why=x=>[st&&x.type===st.type?'same type':'',gp&&x.gender===gp?gp.toLowerCase()+' (preferred)':'',...want.filter(w=>[x.languages,x.food].join(' ').toLowerCase().includes(w))];
+ const score=x=>(st&&x.type===st.type?4:0)+(x.type===c.service?2:0)+(gp&&x.gender===gp?3:0)+why(x).length;
+ const free=db.staff.filter(x=>x.id!==a.staff_id&&x.status!=='Inactive'&&!onDuty(x.id)).sort((p,q)=>score(q)-score(p)||String(p.name).localeCompare(String(q.name)));
+ const card=x=>{const w=why(x).filter(Boolean);return `<div class="rpc">${sAv(x)}<div style="flex:1;min-width:0"><b>${esc(sLabel(x))}</b><div class="m">${esc([x.languages,x.food,x.exp_years!==''?x.exp_years+' yrs exp':''].filter(Boolean).join(' · '))}</div>${w.length?`<div class="m" style="color:var(--ok)">Matches: ${esc(w.join(', '))}</div>`:''}</div><button class="b s p" data-act="repPick" data-id="${a.id}" data-k="${x.id}">Choose</button></div>`};
+ modal(`Replace ${esc(st?st.name:'carer')}`,`<p class="m">${esc(c.name||'')} · ${esc(a.shift)} · on duty since ${fmtD(a.start_date)}. Choose who takes over. Next you set the start date; ${esc(st?st.name:'the current carer')}'s duty ends the day before.</p>
+ <div class="row" style="justify-content:space-between;align-items:center"><h4 style="margin:6px 0">Free carers, best match first</h4><button class="b s" data-act="repNew" data-id="${a.id}">+ Add new carer</button></div>
+ <div class="rpl">${free.map(card).join('')||'<p class="m">No free carers right now. Add a new carer.</p>'}</div>`)}
 /* passkey reset: office and Master only */
 function pkMenu(sid){const s=staff(sid);if(!s)return;const rule=`last 4 digits of the Aadhaar (${s.aadhaar?String(s.aadhaar).replace(/\D/g,'').slice(-4):'not saved'}) + last 4 digits of the patient's mobile`;
  modal(`Passkey – ${esc(sLabel(s))}`,`<p>${s.passkey?'<b>A reset passkey is in use.</b> It works for every patient this carer is on duty with.':`<b>Passkey now:</b> ${rule}.`}</p>
@@ -1975,12 +2045,13 @@ const A={
  pinEdit:d=>{const c=cust(d.id);const t=prompt('Important note (shown at the top of this customer). Leave empty to remove.',c.pinned_note||'');if(t===null)return;save('customers',{...c,pinned_note:t.trim()});openCust(c.id)},
  payOutV:d=>paymentForm('OUT',null,d.id,d.v),
  adminCare:d=>adminCare(d.id),carerLink:d=>linkForm(d.id),
- csec:d=>{careUI.sec=d.k;careUI.edit='';careRender()},cedit:d=>{careUI.edit=d.id||'';careUI.sec='vitals';careRender();const f=$('#cvf');if(f)f.scrollIntoView({block:'center'})},
+ csec:d=>{careUI.sec=d.k;careUI.edit='';careRender();if(CK.mode==='carer')setTimeout(()=>tipsStart('sec_'+d.k),250)},tipsReplay:()=>{['carer','sec_vitals','sec_care','sec_fluid','sec_report'].forEach(k=>localStorage.removeItem('ssc_tip_'+k));careUI.sec='family';careRender();setTimeout(()=>tipsStart('carer'),200)},cedit:d=>{careUI.edit=d.id||'';careUI.sec='vitals';careRender();const f=$('#cvf');if(f)f.scrollIntoView({block:'center'})},
  cchart:d=>{careUI.chart=d.k;if(CK.mode==='carer')localStorage.setItem('ssc_chart_'+CK.duty.id,d.k);careRender()},
  ctask:(d,el)=>careTask(d.k,el),crep:d=>careReportPdf(d.k),cturn:d=>careTurn(d.k),cundo:d=>careUndo(d.id),cdig:d=>careDigest(d.k),ccsv:()=>careCsv(),famLink:d=>famLinkForm(d.id),cdF:d=>{cdF=d.k;rCare()},cdRefresh:async()=>{try{await loadAll();render();toast('Up to date')}catch(e){toast('Could not refresh: '+e.message)}},ptab:d=>carePatient(d.id,d.k),
  lockSet:async()=>{try{await lockOn();toast('Fingerprint / PIN lock is on for this phone');if(CK&&CK.mode==='carer')careRender();else render()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on: '+e.message)}},
  lockOff:async()=>{try{if(await verifyUser()){localStorage.removeItem('ssc_lock');render();toast('Lock turned off')}}catch(e){}},
  carerOut:()=>{if(confirm('Sign out of Swayam Care on this phone?')){localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');location.hash='';location.reload()}},
+ dutyRemove:d=>dutyRemove(d.id),dutyReplace:d=>dutyReplace(d.id),repPick:d=>assignForm(null,d.k,null,{from:d.id}),repNew:d=>{window._afterStaff=sid=>assignForm(null,sid,null,{from:d.id});staffForm(null)},
  pkMenu:d=>pkMenu(d.id),pkSet:d=>pkSet(d.id,d.k),pkUnlock:async d=>{try{await remote('passkeyUnlock',{staff_id:d.id});toast('Sign-in unlocked')}catch(e){toast(e.message)}},carerMe:()=>carerMe(),
  cpSum:d=>{adminCare(d.id);careUI.sec=d.k;careRender()},
  carerSwitch:()=>{window._pickAll=true;carerHome()},carerAdd:()=>{const s=carerSess();careSignIn('Enter the passkey for your other patient.','carer',{url:s.url,phone:s.phone});const b=document.createElement('button');b.className='b';b.type='button';b.textContent='Back to my chart';b.style.marginTop='10px';b.onclick=()=>carerHome();$('#si').after(b)},profLink:d=>profLinkForm(d.id),fileAdd:d=>fileAdd(d.id),fileDel:d=>fileDel(d.id),fileOpen:d=>{const f=db.files.find(x=>x.id===d.id);if(f)openFile(f.drive_id,f.name)},
@@ -2002,7 +2073,7 @@ const A={
   if(d.s==='Closed'){db.assignments.filter(a=>a.customer_id===d.id&&!a.end_date).forEach(a=>save('assignments',{...a,end_date:today()}))}
   openCust(d.id);render();if(d.s==='Closed'&&confirm('Service closed. Capture closure feedback now?'))feedbackForm(d.id,null,'Closure')},
  vendorStaff:d=>{filters.sv=d.id;filters.sst='All';tab='staff';shell()},
- addStaff:()=>staffForm(null,filters.sv||''),editStaff:d=>staffForm(d.id),
+ addStaff:()=>{window._afterStaff=null;staffForm(null,filters.sv||'')},editStaff:d=>staffForm(d.id),
  assign:d=>assignForm(d.id),assignStaff:d=>assignForm(null,d.id),asgEdit:d=>assignForm(null,null,d.id),
  endDuty:d=>{const a=asg(d.id);if(a&&confirm('End this duty today?')){save('assignments',{...a,end_date:today()});openCust(a.customer_id)}},
  fbEval:d=>feedbackForm(d.id,null,'Evaluation (day 2)'),fbAdd:d=>feedbackForm(d.id||null),fbEdit:d=>feedbackForm(null,d.id),

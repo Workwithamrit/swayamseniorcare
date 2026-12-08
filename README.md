@@ -122,6 +122,12 @@ The build copies only the app files (`index.html`, `sw.js`, icons, manifest) and
   - *Go back to the Aadhaar rule*: removes the custom passkey.
   - *Unlock sign-in*: clears the 5-try lock for that mobile.
   - *Set a passkey you choose*: type 8 digits (avoid the carer's own mobile number or birth date).
+- **Duties**: a carer on duty shows *Remove from duty* and *Replace* instead of *Assign to duty* (on the carer card and on each duty row).
+  - *Remove from duty*: pick the last day. The duty ends then, the carer's link for that patient switches off (also checked by the script), days marked after it are removed, and if no other carer is on duty the order's service end can be set to the same day.
+  - *Replace*: free carers are listed best match first (same type, preferred gender, language and food from the lead); *Choose* one or *+ Add new carer*, then set the start date. The old duty ends the day before; shift and chart settings carry over.
+- **Carer photos**: the *Photo* uploaded on a carer (not the ID images) is the round picture on carer cards, duty rows, patient tiles, contacts and the carer's own sign-in bar.
+- **Home-screen shortcuts**: long-press the installed app icon. Swayam Office: New lead, Customers, Invoices, Care dashboard. Swayam Care: Care dashboard, Patients, Log vitals, My profile.
+- **Carer tips**: the first time a carer signs in, short tips point at each part of the chart one at a time (Skip / Next / Got it), plus one tip the first time each section opens. *?* on the carer bar shows them again.
 - **Sign out all devices** (Master only: Swayam Office > Settings > Data, or Swayam Care > Account): every office, care team and carer device must sign in again the next time it opens. Passcodes and passkeys do not change; carer links sent by WhatsApp keep working (switch a link off to stop it). Stored in the `SESSION_EPOCH` script property, set by the app.
 - **Connecting Swayam Office**: use the Web app URL that starts with `https://script.google.com/macros/s/` and ends with `/exec`. The `script.googleusercontent.com/macros/echo…` address seen after opening the link in a browser does not work; the Welcome screen says so.
 - **Passcodes** (Apps Script > Project Settings > Script properties; edit the value and click *Save script properties*, no redeploy needed):

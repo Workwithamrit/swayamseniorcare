@@ -350,6 +350,7 @@ function carer_(req) {
   try {
     var a = readAll_('assignments').filter(function (x) { return x.link === link; })[0];
     if (!a || a.link_on !== 'Yes') return { ok: false, error: 'This carer link has been switched off. Please contact Swayam Senior Care.' };
+    if (a.end_date && a.end_date < Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')) return { ok: false, error: 'This duty has ended. Please contact Swayam Senior Care.' };
     var c = readAll_('customers').filter(function (x) { return x.id === a.customer_id; })[0] || {};
     var l = readAll_('leads').filter(function (x) { return x.id === c.lead_id; })[0] || {};
     var st = readAll_('staff').filter(function (x) { return x.id === a.staff_id; })[0] || {};
