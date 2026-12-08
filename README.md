@@ -109,6 +109,19 @@ Only `index.html`, `app-mode.js`, `sw.js`, the icons and `vercel.json` are neede
 
 The build copies only the app files (`index.html`, `sw.js`, icons, manifest) and writes `app-mode.js` so the page opens as Swayam Care. `apps-script/`, `private/` and `sheet/` are never part of it. Fingerprint unlock needs the real https address; it does not work on `127.0.0.1`.
 
+## 5. Two apps, one backend
+
+- **Swayam Office** (the business): leads, orders, customers, invoices, payments, vendors, carers and rates, settings. The care screens are not shown here; *Open Swayam Care* in the menu and on each customer opens the care app.
+- **Swayam Care** (patients): care dashboard, patients, charts, family and carer links, files, carers. Carer, family and profile links always open in Swayam Care (Settings > *Swayam Care address*).
+- **Passcodes** (Apps Script > Project Settings > Script properties; edit the value and click *Save script properties*, no redeploy needed):
+  - `TOKEN`: office.
+  - `CARE_TOKEN`: care team (Swayam Care, no billing).
+  - `MASTER_TOKEN`: owner. Works in both apps and shows everything, including the care screens in the office app and the business screens in Swayam Care.
+  - After 30 wrong passcodes in 15 minutes, passcode sign-in pauses for 15 minutes for everyone (carer sign-in has its own 5-try lock per mobile number).
+- **Config tab** (main Sheet): one row per setting (company, invoice, WhatsApp messages, care ranges, app addresses, bank, rates) plus the roles. Saving Settings in the app rewrites it; a value edited in the tab is picked up by the apps on their next load. Passcodes are never in the Sheet.
+- **Logs Sheet tabs**: *Patients*, *Carers* and *Duties* are copied into the Care logs Sheet after every change (no rates, Aadhaar or ID images). They are read-only copies: edit in the app.
+- **Logging**: every request writes one line (action, role, time, error) to the Apps Script log, and app errors are sent there in small batches. See them in Apps Script > **Executions** (or Google Cloud Logging). Nothing is written to the Sheet for this.
+
 ## Run it locally
 
 Any static file server works, for example from this folder:

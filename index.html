@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Swayam Care">
-<title>Swayam Senior Care – Operations</title>
+<title>Swayam Office – Swayam Senior Care</title>
 <script src="app-mode.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
@@ -28,6 +28,8 @@ body{margin:0;font:15px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,s
 #nav button{display:flex;align-items:center;gap:11px;width:100%;border:0;background:none;padding:9px 12px;margin:1px 0;font:inherit;font-size:14.5px;color:#374151;border-radius:10px;cursor:pointer;text-align:left}
 #nav button svg,#bnav svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #nav button:hover{background:#f3f4f6}
+#nav .navx{display:flex;gap:8px;align-items:center;margin:12px 0 4px;padding:9px 12px;border-radius:10px;color:var(--pri,#2563eb);text-decoration:none;font-size:14px;border:1px dashed #c7d2fe}
+#nav .navx:hover{background:#eef2ff}
 #nav button.on{background:var(--soft);color:var(--pri);font-weight:600}
 #side .foot{border-top:1px solid var(--line);padding:12px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #sync{font-size:12px;padding:3px 9px;border-radius:99px;background:#f3f4f6;color:var(--mut)}
@@ -300,17 +302,26 @@ const DEFAULT_SETTINGS={company:'Swayam Senior Care',address:'',contact:'',prefi
  bank:{name:'',bank:'',branch:'',account:'',ifsc:'',swift:''},
  rates:Object.fromEntries(Object.keys(SVC).map(k=>[k,{vendor:'',short:'',long:''}]))};
 DEFAULT_SETTINGS.rates.GDA={vendor:900,short:1400,long:1350};
-Object.assign(DEFAULT_SETTINGS,{waMsg:'Hello {name}, this is Swayam Senior Care. ',waBiz:true,fyStart:4,
+Object.assign(DEFAULT_SETTINGS,{careUrl:'https://carerwithswayam.vercel.app/',officeUrl:'https://swayamseniorcare.vercel.app/',waMsg:'Hello {name}, this is Swayam Senior Care. ',waBiz:true,fyStart:4,
  invMsg:'Hi {name}, Please find the Invoice for service {start} to {end} for {total}. Please share a screenshot of payment once completed.\n\nThanks for choosing Team Swayam for Care',
  uoms:[],catalog:[],
  intakeMsg:'Hello{name}, greetings from Team Swayam. To plan the right care, please reply to this message with these details:\n\n{form}\n\nThank you.'});
 
 /* ============ data layer (local device or Google Sheet via Apps Script) ============ */
-const store={mode:'',url:'',token:''};
+const store={mode:'',url:'',token:''};let cfgGap=false;
 let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],vendor_offerings:[],files:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
 let queue=Promise.resolve();
 const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.textContent=t;e.style.background=c||''}})};
 let failed=[],scriptOld=false;
+/* app errors go to the Apps Script log (Executions), a few at a time; nothing is written to the Sheet */
+const CLOG=[];let clogT=0;
+function clog(kind,msg){try{if(CLOG.length>=40)return;CLOG.push({app:typeof APP!=='undefined'?APP:'',kind,msg:String(msg||'').slice(0,500),at:new Date().toISOString()});
+ clearTimeout(clogT);clogT=setTimeout(clogFlush,CLOG.length>=10?0:15000)}catch(e){}}
+function clogFlush(){const u=store.url||window.SSC_URL||'';if(!u||!CLOG.length)return;const entries=CLOG.splice(0,20);
+ fetch(u,{method:'POST',body:JSON.stringify({action:'clientlog',entries})}).catch(()=>{})}
+addEventListener('error',e=>clog('error',`${e.message} @${(e.filename||'').split('/').pop()}:${e.lineno}`));
+addEventListener('unhandledrejection',e=>clog('promise',e.reason&&e.reason.message||e.reason));
+addEventListener('pagehide',()=>{const u=store.url||window.SSC_URL||'';if(u&&CLOG.length&&navigator.sendBeacon)navigator.sendBeacon(u,JSON.stringify({action:'clientlog',entries:CLOG.splice(0,20)}))});
 function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML='<b>Update the Google script.</b> Staff photos and ID, customer files, profile links, the care audit log, Care logs Sheet, family links, vendor offerings, care charts, carer links, orders, sources and new lead / customer details will not be saved until you paste the new Code.gs and deploy a New version. See README > Updating the backend.';b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
 function normalise(t,r){(NUMF[t]||[]).forEach(f=>{r[f]=(r[f]===''||r[f]==null)?(BLANK_OK.has(f)?'':0):Number(r[f])});SCHEMA[t].forEach(f=>{if(r[f]==null)r[f]=''; if(typeof r[f]!=='number')r[f]=String(r[f])});return r}
 const mergeDeep=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))a[k]=mergeDeep(a[k]||{},b[k]);else a[k]=b[k]}return a};
@@ -320,16 +331,18 @@ async function remote(action,payload={}){
  if(!j.ok)throw new Error(j.error||'Request failed');return j}
 function enqueue(action,payload){
  setSync('Saving…','#fef9c3');
- queue=queue.then(()=>remote(action,payload)).then(()=>{if(!failed.length)setSync('Saved ✓','#dcfce7')},e=>{failed.push({action,payload,err:e.message});setSync('Not saved','#fee2e2');showFail()})}
+ queue=queue.then(()=>remote(action,payload)).then(()=>{if(!failed.length)setSync('Saved ✓','#dcfce7')},e=>{failed.push({action,payload,err:e.message});clog('save',`${action} ${payload&&payload.table||''}: ${e.message}`);setSync('Not saved','#fee2e2');showFail()})}
 async function retrySync(){const list=failed;failed=[];showFail();setSync('Saving…','#fef9c3');
  for(const f of list){try{await remote(f.action,f.payload)}catch(e){failed.push({...f,err:e.message})}}
  showFail();if(failed.length){setSync('Not saved','#fee2e2');toast('Still not saved: '+failed[0].err)}else{setSync('Saved ✓','#dcfce7');toast('All changes saved to the Sheet')}}
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
  if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}postLoad();setSync('This device only');return}
- setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=9);store.role=j.role==='care'?'care':'';
+ setSync('Loading…');const j=await remote('all');scriptOld=!(j.version>=10);store.role=['care','master'].includes(j.role)?j.role:'';
  Object.keys(SCHEMA).forEach(t=>db[t]=(j.data[t]||[]).filter(r=>r.id).map(r=>normalise(t,r)));
- const s=(j.data.settings||[]).find(r=>r.id==='main');db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),s&&s.json?JSON.parse(s.json):{});
+ const s=(j.data.settings||[]).find(r=>r.id==='main'),sj=s&&s.json?JSON.parse(s.json):{};db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),sj);
+ // settings the Sheet does not hold yet (new defaults) are saved once, so the Config tab lists every setting
+ cfgGap=Object.keys(DEFAULT_SETTINGS).some(k=>!(k in sj));
  const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
  ['logo','qr'].forEach(n=>{db.assets[n]=ar.filter(r=>r.id.startsWith('asset:'+n+':')).sort((a,b)=>+a.id.split(':')[2]-+b.id.split(':')[2]).map(r=>r.json).join('')});
  postLoad();setSync('Synced ✓')}
@@ -337,6 +350,7 @@ async function loadAll(){
 function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});
  if(store.mode==='sheet'&&scriptOld)return;
  if(isCareTeam())return;
+ if(cfgGap){cfgGap=false;saveSettings()}
  // Carer ID = prefix-C-<last 4 Aadhaar digits> (used for the Swayam Care sign-in passkey); carers with no Aadhaar get a number until it is added
  db.staff.forEach(x=>{const id=aadCarerId(x.aadhaar)||x.carer_id||nextCarerId();if(id!==x.carer_id)save('staff',{...x,carer_id:id})});
  // once: each vendor's old per-service rate becomes an offering row
@@ -458,15 +472,19 @@ const IC={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',leads:'<pat
  vendors:'<path d="M3 9l2-5h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',care:'<path d="M3 12h4l2-5 4 10 2-5h6"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 3.5-6 7-6s6 2 7 6"/><path d="M17 4l2 2 3-3"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
-const TABS=[['home','Dashboard'],['care','Care dashboard'],['me','Account'],['leads','Leads'],['sources','Sources'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Staff'],['feedback','Feedback'],['settings','Settings']];
-const NAVG=[['Work',['home','care','leads','orders','customers','contacts','sources']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
+const TABS=[['home','Dashboard'],['care','Care dashboard'],['me','Account'],['leads','Leads'],['sources','Sources'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Carers'],['feedback','Feedback'],['settings','Settings']];
+const NAVG=()=>[['Work',['home',...(careOn()?['care']:[]),'leads','orders','customers','contacts','sources']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
 const TL=Object.fromEntries(TABS);
 function shell(){document.body.classList.add('in');showFail();$('#app').classList.add('in');$('#menuBtn').style.visibility='visible';
- const CT=isCareTeam(),NG=CT?[['Care',['care','customers','staff']],['',['me']]]:NAVG;
- $('#brand').innerHTML=`<img src="icons/icon-192.png" alt="" onerror="this.remove()"><span>${CT?'Swayam Care':'Swayam Senior Care'}</span>`;
+ const CT=isCareTeam(),NG=CT?[['Care',['care','customers','staff']],['',['me']]]:NAVG();
+ $('#brand').innerHTML=`<img src="icons/icon-192.png" alt="" onerror="this.remove()"><span>${APP==='care'?'Swayam Care':'Swayam Office'}</span>`;
  if(CT&&!['care','customers','staff','me'].includes(tab))tab='care';
- $('#nav').innerHTML=NG.map(([g,ks])=>(g?`<div class="grp">${g}</div>`:'<div style="height:10px"></div>')+ks.map(k=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${tl(k)}</span></button>`).join('')).join('');
- $('#bnav').innerHTML=(CT?[['care','Dashboard'],['customers','Patients'],['staff','Carers'],['me','Account']]:[['home','Home'],['leads','Leads'],['orders','Orders'],['customers','Customers'],['contacts','Contacts']]).map(([k,l])=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${l}</span></button>`).join('');
+ if(!careOn()&&tab==='care')tab='home';
+ if(APP==='care'&&!window._tab0){window._tab0=1;if(isMaster())tab='care'}
+ const other=APP==='care'?(isMaster()?['Swayam Office',officeBase()]:null):['Swayam Care',careBase()];
+ $('#nav').innerHTML=NG.map(([g,ks])=>(g?`<div class="grp">${g}</div>`:'<div style="height:10px"></div>')+ks.map(k=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${tl(k)}</span></button>`).join('')).join('')
+  +(other?`<a class="navx" href="${esc(other[1])}" target="_blank" rel="noopener">↗ <span>Open ${other[0]}</span></a>`:'');
+ $('#bnav').innerHTML=(CT?[['care','Dashboard'],['customers','Patients'],['staff','Carers'],['me','Account']]:APP==='care'?[['care','Care'],['customers','Patients'],['staff','Carers'],['home','Business'],['invoices','Invoices']]:[['home','Home'],['leads','Leads'],['orders','Orders'],['customers','Customers'],['contacts','Contacts']]).map(([k,l])=>`<button data-act="tab" data-t="${k}">${svg(k)}<span>${l}</span></button>`).join('');
  $('#lockBtn').style.display=lockCfg()?'':'none';
  render()}
 function render(){document.body.classList.remove('drawer');
@@ -560,14 +578,14 @@ function rHome(){
   <div class="panel"><h4>Invoice status · ${esc(R.label)}</h4><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">${donut(invAmt?colOnInv/invAmt:0)}
    <div class="slist" style="flex:1;min-width:140px"><div class="r"><span><span class="tag g">Paid</span></span><b>${paidL.length}</b></div><div class="r"><span><span class="tag w">Open</span></span><b>${openL.length}</b></div><div class="m">Open balance ${inr0(openBal)}</div><div class="m">% of this period's invoices collected</div></div></div></div></div>
  <div class="dash d2"><div class="panel"><h4>Service details (active cases)</h4>${Object.keys(bySvc).length?`<div class="slist">${Object.entries(bySvc).sort((a,b)=>b[1].length-a[1].length).map(([k,a])=>`<div class="r"><span>${esc(SVC[k]||k)}</span><div class="pbar"><i style="width:${a.length/svcMax*100}%"></i></div><b style="width:28px;text-align:right">${a.length}</b></div>`).join('')}</div>
-   <div style="margin-top:12px">${live.slice(0,8).map(c=>{const on=activeAsg(c.id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean);return `<div class="r" style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);cursor:pointer" data-act="openCust" data-id="${c.id}"><span style="flex:1"><b style="font-size:14px">${esc(c.name)}</b><div class="m">${esc(SVC[c.service]||'')} · ${c.shift} hr · ${on.length?esc(on.join(', ')):'no staff on duty'}</div></span><span class="tag ${c.status==='Active'?'g':'w'}">${esc(c.status)}</span></div>`}).join('')}</div>`:'<p class="m">No active cases.</p>'}</div>
+   <div style="margin-top:12px">${live.slice(0,8).map(c=>{const on=activeAsg(c.id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean);return `<div class="r" style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);cursor:pointer" data-act="openCust" data-id="${c.id}"><span style="flex:1"><b style="font-size:14px">${esc(c.name)}</b><div class="m">${esc(SVC[c.service]||'')} · ${c.shift} hr · ${on.length?esc(on.join(', ')):'no carer on duty'}</div></span><span class="tag ${c.status==='Active'?'g':'w'}">${esc(c.status)}</span></div>`}).join('')}</div>`:'<p class="m">No active cases.</p>'}</div>
   <div class="panel"><h4>Vendor payout</h4>${Object.keys(vs).length?`<table class="sm"><tr><th>Vendor</th><th class="n">Payable</th><th class="n">Paid</th><th class="n">Balance</th></tr>${Object.entries(vs).sort((a,b)=>(b[1].payable-b[1].paid)-(a[1].payable-a[1].paid)).slice(0,8).map(([id,x])=>`<tr><td>${esc((vend(id)||{}).company||(vend(id)||{}).name||id)}</td><td class="n">${inr0(x.payable)}</td><td class="n">${inr0(x.paid)}</td><td class="n"><b>${inr0(x.payable-x.paid)}</b></td></tr>`).join('')}</table>`:'<p class="m">No vendor costs yet. Mark delivered days on a customer to see payouts.</p>'}</div></div>
  ${leadPanels(R)}
  ${(()=>{const fu=[...db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)).map(l=>['lead',l,nextFU('lead',l.id)]),...db.sources.filter(s=>s.active!=='No').map(s=>['src',s,nextFU('src',s.id)])].filter(x=>x[2]&&x[2]<=t).sort((a,b)=>a[2]<b[2]?-1:1);
   return fu.length?`<h3>Follow-ups due</h3><div class="cards">${fu.map(([k,x,dd])=>`<div class="card"><h4>${esc(x.name)} <span class="tag ${k==='lead'?leadTag(x.status):'src'}">${k==='lead'?esc(x.status):'Partner'}</span></h4><div class="m">Follow up ${fmtD(dd)}${dd<t?' (overdue)':''}${(acts(k,x.id)[0]||{}).text?' · '+esc(acts(k,x.id)[0].text):''}</div><div class="row"><button class="b s p" data-act="${k==='lead'?'openLead':'openSource'}" data-id="${x.id}">Open</button>${callWa(k==='lead'?(x.phone||x.nok_phone):x.phone,x.name,true,k,x.id)}</div></div>`).join('')}</div>`:''})()}
  <h3>To do</h3>
  ${td.length?`<div class="cards">${td.map(([m,c,k,act,lab])=>`<div class="card"><h4>${esc(c.name)}</h4><div class="m">${esc(m)}</div><div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${act?`<button class="b s" data-act="${act}" data-id="${c.id}">${lab}</button>`:''}</div></div>`).join('')}</div>`:'<p class="m">Nothing pending. 🎉</p>'}
- <h3>Quick add</h3><div class="bar"><button class="b p" data-act="addLead">+ New lead</button><button class="b" data-act="newOrder">+ New order</button><button class="b" data-act="addVendor">+ New vendor</button><button class="b" data-act="addStaff">+ New staff</button><button class="b" data-act="newInv">+ New invoice</button></div>`}
+ <h3>Quick add</h3><div class="bar"><button class="b p" data-act="addLead">+ New lead</button><button class="b" data-act="newOrder">+ New order</button><button class="b" data-act="addVendor">+ New vendor</button><button class="b" data-act="addStaff">+ New carer</button><button class="b" data-act="newInv">+ New invoice</button></div>`}
 
 /* ============ ORDERS (customer -> order with service lines -> invoices) ============ */
 const ORD_ST=[['Open','Invoice not raised yet, or not fully paid'],['Active','Paid up, service running'],['Closed','Service ended and fully paid']];
@@ -725,7 +743,7 @@ function rVendors(){
  ${ar.length?`<div class="m" style="margin-top:4px">Areas</div><div class="otags">${ar.map(a=>`<span class="tag">📍 ${esc(a)}</span>`).join('')}</div>`:''}
  ${v.notes?`<div class="m">📝 ${esc(v.notes)}</div>`:''}
  <div class="m">${staffN} staff${vr?` · ${vr} feedback`:''}</div>
- <div class="m">📞 ${esc(v.phone)}</div><div class="row">${callWa(v.phone,v.name)}<button class="b s" data-act="vendorStaff" data-id="${v.id}">Staff (${staffN})</button><button class="b s" data-act="editVendor" data-id="${v.id}">Edit</button></div></div>`}).join('')||'<p class="m">No vendors match.</p>'}</div>`;
+ <div class="m">📞 ${esc(v.phone)}</div><div class="row">${callWa(v.phone,v.name)}<button class="b s" data-act="vendorStaff" data-id="${v.id}">Carers (${staffN})</button><button class="b s" data-act="editVendor" data-id="${v.id}">Edit</button></div></div>`}).join('')||'<p class="m">No vendors match.</p>'}</div>`;
  $('#vq').oninput=e=>{filters.vq=e.target.value;const p=e.target.selectionStart;rVendors();const n=$('#vq');n.focus();n.setSelectionRange(p,p)};
  $('#vsvc').onchange=e=>{filters.vsvc=e.target.value;rVendors()};$('#varea').onchange=e=>{filters.varea=e.target.value;rVendors()};
  $('#vcat').onchange=e=>{filters.vcat=e.target.value;rVendors()};$('#vact').onchange=e=>{filters.vact=e.target.value;rVendors()}}
@@ -932,7 +950,7 @@ function rCustomers(){
  <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${callWa(c.phone,c.name,true,'cust',c.id)}<button class="b s" data-act="newOrder" data-id="${c.id}">+ Order</button></div></div>`}).join('')||'<p class="m">No customers yet.</p>'}</div>`;
  $('#cst').onchange=e=>{filters.cst=e.target.value;rCustomers()}}
 let cal={y:0,m:0,cid:'',asg:''},pendingAsg='';
-const asgLabel=a=>{const st=staff(a.staff_id);return `${st?st.name:'Staff'} · ${a.shift} · ${fmtD(a.start_date)}–${a.end_date?fmtD(a.end_date):'ongoing'}`};
+const asgLabel=a=>{const st=staff(a.staff_id);return `${st?sLabel(st):'Carer'} · ${a.shift} · ${fmtD(a.start_date)}–${a.end_date?fmtD(a.end_date):'ongoing'}`};
 let custTab='overview';
 const CTABS=[['overview','Overview'],['orders','Orders'],['care','Care & duty'],['money','Invoices & payments'],['notes','Notes'],['files','Files']];
 function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
@@ -974,10 +992,10 @@ function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
   let cells=['M','T','W','T','F','S','S'].map(x=>`<div class="h">${x}</div>`).join('')+'<div class="e"></div>'.repeat(off);
   for(let d=1;d<=nd;d++){const ds=iso(new Date(cal.y,cal.m,d));cells+=`<div data-act="day" data-d="${ds}" class="${mine.has(ds)?'on':anyd.has(ds)?'any':''} ${ds>=c.eval_start&&ds<=evEnd?'ev':''}">${d}</div>`}
   const fbs=db.feedback.filter(f=>f.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
-  body=`<div class="bar"><button class="b s p" data-act="assign" data-id="${id}">+ Assign staff</button><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button><button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><span class="sp"></span><span class="m">${s.days} days delivered${s.ubDays?` · ${s.ubDays} not yet billed`:''}</span></div>
-  <h3>Staff on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Staff</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td>${esc(st?st.name:'?')}<div class="m">${st?esc(STYPE[st.type]||''):''}</div></td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n"><button class="b s" data-act="carerLink" data-id="${a.id}">🔗 Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> <button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
+  body=`<div class="bar"><button class="b s p" data-act="assign" data-id="${id}">+ Assign carer</button>${careOn()?`<button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button>`:`<a class="b s p" href="${esc(careBase())}" target="_blank" rel="noopener">↗ Open in Swayam Care</a>`}<button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><span class="sp"></span><span class="m">${s.days} days delivered${s.ubDays?` · ${s.ubDays} not yet billed`:''}</span></div>
+  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td>${esc(st?sLabel(st):'?')}</td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n">${careOn()?`<button class="b s" data-act="carerLink" data-id="${a.id}">🔗 Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> `:''}<button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
   <h3>Days delivered <span class="m">(tap a day; dashed = evaluation; light green = covered by another duty)</span></h3>
-  <label class="f"><span>Marking days for</span><select id="calAsg"><option value="" ${cal.asg===''?'selected':''}>Customer level (no staff)</option>${asgs.map(a=>`<option value="${a.id}" ${cal.asg===a.id?'selected':''}>${esc(asgLabel(a))}</option>`).join('')}</select></label>
+  <label class="f"><span>Marking days for</span><select id="calAsg"><option value="" ${cal.asg===''?'selected':''}>Customer level (no carer)</option>${asgs.map(a=>`<option value="${a.id}" ${cal.asg===a.id?'selected':''}>${esc(asgLabel(a))}</option>`).join('')}</select></label>
   <div class="bar" style="margin-top:8px"><button class="b s" data-act="calnav" data-n="-1">‹</button><b>${MON[cal.m]} ${cal.y}</b><button class="b s" data-act="calnav" data-n="1">›</button><span class="sp"></span><span class="m">Mark range:</span><input type="date" id="rg1" style="width:140px"><input type="date" id="rg2" style="width:140px"><button class="b s" data-act="range">Mark</button></div>
   <div class="cal">${cells}</div>
   <h3>Feedback</h3>${fbs.length?fbs.map(f=>fbCard(f,true)).join(''):'<p class="m">No feedback captured yet.</p>'}`}
@@ -1004,18 +1022,18 @@ function toggleDay(cid,ds){const ex=db.deliveries.find(d=>d.customer_id===cid&&d
 function staffOptions(c,sel){
  const ok=db.staff.filter(x=>x.status!=='Inactive');
  const m=ok.filter(x=>x.type===c.service||x.vendor_id===c.vendor_id),r=ok.filter(x=>!m.includes(x));
- const o=x=>{const od=onDuty(x.id),v=vend(x.vendor_id);return `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.name)} – ${esc(STYPE[x.type]||x.type)} – ${esc(v?(v.company||v.name):'')}${od&&od.customer_id!==c.id?' (on duty: '+esc((cust(od.customer_id)||{}).name||'')+')':''}</option>`};
- return `<option value="">– select staff –</option><optgroup label="Suggested (same service type or vendor)">${m.map(o).join('')}</optgroup><optgroup label="Other staff">${r.map(o).join('')}</optgroup>`}
+ const o=x=>{const od=onDuty(x.id),v=vend(x.vendor_id);return `<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(sLabel(x))} – ${esc(v?(v.company||v.name):'Freelancer')}${od&&od.customer_id!==c.id?' (on duty: '+esc((cust(od.customer_id)||{}).name||'')+')':''}</option>`};
+ return `<option value="">– select carer –</option><optgroup label="Suggested (same service type or vendor)">${m.map(o).join('')}</optgroup><optgroup label="Other carers">${r.map(o).join('')}</optgroup>`}
 function assignForm(cid,staffId,editId){
  const E=editId?asg(editId):null;
  const pool=db.customers.filter(c=>c.status!=='Closed'||(E&&E.customer_id===c.id)||c.id===cid);
  if(!pool.length){toast('Confirm a customer onboarding first');return}
- if(!db.staff.length){toast('Add staff first (Team › Staff)');return}
+ if(!db.staff.length){toast('Add a carer first (Team › Carers)');return}
  const c0=cust(cid||(E&&E.customer_id))||pool[0];
  const d=E||{id:uid(),customer_id:c0.id,staff_id:staffId||'',vendor_id:'',shift:c0.shift==='12'?'12 hr day':'24 hr',start_date:today()<c0.start_date?c0.start_date:today(),end_date:'',rate_vendor:'',notes:''};
- modal(E?'Edit duty assignment':'Assign staff to duty',`<form id="af"><div class="g">
+ modal(E?'Edit duty assignment':'Assign carer to duty',`<form id="af"><div class="g">
  ${F.s('Customer','customer_id',d.customer_id,pool.map(c=>[c.id,c.name]),{id:'a_c',wide:1})}
- <label class="f wide"><span>Staff</span><select name="staff_id" id="a_s" required></select></label>
+ <label class="f wide"><span>Carer</span><select name="staff_id" id="a_s" required></select></label>
  ${F.s('Shift','shift',d.shift,SHIFTS)}${isCareTeam()?'<input type="hidden" name="rate_vendor" id="a_r">':F.t('Vendor rate per day/shift (₹)','rate_vendor',d.rate_vendor,{inp:1,id:'a_r'})}
  ${F.t('Duty starts','start_date',d.start_date,{type:'date',req:1,id:'a_sd'})}${F.t('Duty ends (blank = ongoing)','end_date',d.end_date,{type:'date'})}
  ${E?'':`<label class="f wide"><span>This replaces (optional – ends that duty the day before)</span><select name="replacing" id="a_rep"></select></label>`}
@@ -1042,13 +1060,13 @@ function rStaff(){
  const q=filters.sq.toLowerCase();
  const okSt=x=>{const od=!!onDuty(x.id);switch(filters.sst){case 'All':return true;case 'Inactive':return x.status==='Inactive';case 'On duty':return od;case 'Available now':return x.status!=='Inactive'&&!od;default:return x.status!=='Inactive'}};
  const list=db.staff.filter(x=>(!q||[x.name,x.phone,x.address,x.languages,x.religion,x.food].join(' ').toLowerCase().includes(q))&&(!filters.sv||x.vendor_id===filters.sv)&&(!filters.stype||x.type===filters.stype)&&okSt(x));
- $('#view').innerHTML=`<h2>Staff <span class="m">(${list.length} of ${db.staff.length})</span></h2>
+ $('#view').innerHTML=`<h2>Carers <span class="m">(${list.length} of ${db.staff.length})</span></h2>
  <div class="bar"><input id="sq" placeholder="Search name, phone, language…" value="${esc(filters.sq)}">
  <select id="sv"><option value="">All vendors</option>${db.vendors.map(v=>`<option value="${v.id}" ${filters.sv===v.id?'selected':''}>${esc(v.company||v.name)}</option>`).join('')}</select>
  <select id="stype"><option value="">All types</option>${Object.entries(STYPE).map(([k,l])=>`<option value="${k}" ${filters.stype===k?'selected':''}>${l}</option>`).join('')}</select>
  <select id="sst">${['Active','Available now','On duty','Inactive','All'].map(c=>`<option ${filters.sst===c?'selected':''}>${c}</option>`).join('')}</select>
- <span class="sp"></span><button class="b p" data-act="addStaff">+ Add staff</button></div>
- <div class="cards">${list.map(x=>{const v=vend(x.vendor_id),od=onDuty(x.id),r=ratingOf(f=>f.staff_id===x.id&&f.source!=='Vendor');return `<div class="card"><h4>${esc(x.name)} <span class="tag">${esc(STYPE[x.type]||x.type)}</span>${x.status==='Inactive'?'<span class="tag r">Inactive</span>':od?'<span class="tag w">On duty</span>':'<span class="tag g">Available</span>'}</h4>
+ <span class="sp"></span><button class="b p" data-act="addStaff">+ Add carer</button></div>
+ <div class="cards">${list.map(x=>{const v=vend(x.vendor_id),od=onDuty(x.id),r=ratingOf(f=>f.staff_id===x.id&&f.source!=='Vendor');return `<div class="card"><h4>${esc(sLabel(x))}${x.status==='Inactive'?'<span class="tag r">Inactive</span>':od?'<span class="tag w">On duty</span>':'<span class="tag g">Available</span>'}</h4>
  <div class="m">${x.carer_id?'<b>'+esc(x.carer_id)+'</b> · ':''}${esc(v?(v.company||v.name):'Freelancer')}${x.gender?' · '+esc(x.gender):''}${x.age?' · '+esc(x.age)+' yrs':''}${x.exp_years!==''?' · '+x.exp_years+' yrs exp':''}</div>
  <div style="margin-top:6px">${[x.languages,x.religion,x.food].filter(Boolean).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
  ${x.address?`<div class="m">📍 ${esc(x.address)}</div>`:''}${x.aadhaar?`<div class="m">Aadhaar: <span id="aad_${x.id}">${esc(maskA(x.aadhaar))}</span> <button class="b s lk" data-act="aadView" data-id="${x.id}">View</button></div>`:''}${x.photo||x.id_front||x.id_back?`<div class="m">${x.photo?'📷 Photo':''}${x.photo&&(x.id_front||x.id_back)?' · ':''}${x.id_front||x.id_back?'🪪 ID images':''}</div>`:''}
@@ -1058,7 +1076,7 @@ function rStaff(){
  ['sv','stype','sst'].forEach(k=>$('#'+k).onchange=e=>{filters[k]=e.target.value;rStaff()})}
 function staffForm(id,vendorId){
  const x=id?{carer_id:'',...staff(id)}:{carer_id:'',id:uid(),vendor_id:vendorId||'',name:'',type:'GDA',gender:'Female',age:'',phone:'',alt_phone:'',aadhaar:'',address:'',languages:'',religion:'',food:'',exp_years:'',emergency_name:'',emergency_phone:'',status:'Active',joined:'',notes:'',photo:'',id_front:'',id_back:'',prof_link:'',prof_on:''},pend={};
- modal(id?'Edit staff':'Add staff',`<form id="sf2"><div class="g">
+ modal(id?'Edit carer':'Add carer',`<form id="sf2"><div class="g">
  ${F.s('Vendor','vendor_id',x.vendor_id,[['','Freelancer – no agency (paid directly)'],...db.vendors.map(v=>[v.id,v.company||v.name])],{wide:1,label:1})}
  ${F.t('Full name','name',x.name,{req:1})}<label class="f"><span>Carer ID (from Aadhaar)</span><input name="carer_id" id="cid" value="${esc(x.carer_id||'')}" readonly placeholder="Fills in from the Aadhaar number"></label>${F.s('Staff type','type',x.type,Object.entries(STYPE))}
  ${F.s('Gender','gender',x.gender,['Female','Male','Other'])}${F.t('Age','age',x.age,{inp:1})}
@@ -1081,8 +1099,8 @@ function staffForm(id,vendorId){
    if(Object.keys(pend).length){if(store.mode!=='sheet'){toast('Photos and ID images need the Google Sheet connection');return}
     const sb=e.target.querySelector('button.p');sb.disabled=true;sb.textContent='Uploading…';
     try{Object.assign(f,await saveSlots(x,f.name||x.name,pend))}catch(err){sb.disabled=false;sb.textContent='Save';toast('Upload failed: '+err.message);return}}
-   save('staff',{...x,...f,id:x.id});closeModal();render();toast('Staff saved')};
-  const d=isCareTeam()?null:$('#sdel');if(d)d.onclick=()=>confirmDo('Delete this staff member?',()=>{if(db.assignments.some(a=>a.staff_id===x.id)){toast('Has duty history – mark Inactive instead');return}remove('staff',x.id);closeModal();render()})}})}
+   save('staff',{...x,...f,id:x.id});closeModal();render();toast('Carer saved')};
+  const d=isCareTeam()?null:$('#sdel');if(d)d.onclick=()=>confirmDo('Delete this carer?',()=>{if(db.assignments.some(a=>a.staff_id===x.id)){toast('Has duty history – mark Inactive instead');return}remove('staff',x.id);closeModal();render()})}})}
 
 /* ---- feedback ---- */
 const fbOpts=[['','–'],['1','1 – Poor'],['2','2'],['3','3 – OK'],['4','4'],['5','5 – Excellent']];
@@ -1125,7 +1143,7 @@ function rFeedback(){
  const vRows=db.vendors.map(x=>[x,avg(db.feedback.filter(f=>f.vendor_id===x.id&&f.source!=='Vendor').map(f=>f.overall))]).filter(r=>r[1]);
  const tbl=(h,rows,name)=>rows.length?`<div class="tw"><table class="sm"><tr><th>${h}</th><th class="n">Avg overall</th><th class="n">Entries</th></tr>${rows.map(([x,a])=>`<tr><td>${esc(name(x))}</td><td class="n"><span class="star">${stars(a.v)}</span> ${a.v.toFixed(1)}</td><td class="n">${a.n}</td></tr>`).join('')}</table></div>`:'';
  $('#view').innerHTML=`<h2>Feedback</h2><div class="bar"><select id="fsrc">${['All',...SRC.map(x=>x[0])].map(c=>`<option ${filters.fsrc===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><button class="b p" data-act="fbAdd">+ Add feedback</button></div>
- ${sRows.length||vRows.length?`<div class="cards">${sRows.length?`<div>${tbl('Staff',sRows,x=>x.name)}</div>`:''}${vRows.length?`<div>${tbl('Vendor',vRows,x=>x.company||x.name)}</div>`:''}</div>`:''}
+ ${sRows.length||vRows.length?`<div class="cards">${sRows.length?`<div>${tbl('Carers',sRows,x=>sLabel(x))}</div>`:''}${vRows.length?`<div>${tbl('Vendor',vRows,x=>x.company||x.name)}</div>`:''}</div>`:''}
  <h3>Entries</h3><div class="cards">${list.map(f=>fbCard(f)).join('')||'<p class="m">No feedback yet.</p>'}</div>`;
  $('#fsrc').onchange=e=>{filters.fsrc=e.target.value;rFeedback()}}
 
@@ -1349,7 +1367,7 @@ function ledgerDetail(id){
  ${unl?`<tr><td colspan="8">Paid to vendor, not linked to an invoice</td><td class="n">${inr(unl)}</td><td class="n">${inr(-unl)}</td><td></td></tr>`:''}
  <tr class="tot"><td colspan="3">Total</td><td class="n">${inr(s.invoiced)}</td><td class="n">${inr(s.received)}</td><td class="n">${inr(s.recv)}</td><td class="n">${s.days}</td><td class="n">${inr(s.payable)}</td><td class="n">${inr(s.vpaid)}</td><td class="n">${inr(s.vdue)}</td><td class="n">${inr(s.margin)}</td></tr></table></div>
  ${invs.map(i=>{const pay=invPayable(i);return `<div class="hint"><b>${esc(i.number)}</b>: ${invLines(i)?invLines(i).map(l=>`${l.qty} ${esc(l.uom)} ${esc(l.name)}`).join(' + '):i.qty+' days × '+inr(i.rate)} = <b>${inr0(i.amount)}</b> from customer · vendor cost <b>${inr0(pay)}</b> · net margin <b>${inr0(i.amount-pay)}</b></div>`}).join('')}
- <h3>Vendor cost by staff</h3><div class="tw"><table class="sm"><tr><th>Staff</th><th class="n">Days</th><th class="n">Cost</th></tr>${Object.entries(byA).map(([k,x])=>{const a=k?asg(k):null;return `<tr><td>${a?esc(asgLabel(a)):'Customer level (no staff)'}</td><td class="n">${x.n}</td><td class="n">${inr(x.cost)}</td></tr>`}).join('')||'<tr><td colspan="3" class="m">No days marked.</td></tr>'}</table></div>
+ <h3>Vendor cost by carer</h3><div class="tw"><table class="sm"><tr><th>Carer</th><th class="n">Days</th><th class="n">Cost</th></tr>${Object.entries(byA).map(([k,x])=>{const a=k?asg(k):null;return `<tr><td>${a?esc(asgLabel(a)):'Customer level (no carer)'}</td><td class="n">${x.n}</td><td class="n">${inr(x.cost)}</td></tr>`}).join('')||'<tr><td colspan="3" class="m">No days marked.</td></tr>'}</table></div>
  <div class="bar" style="margin-top:12px"><button class="b" data-act="payIn" data-id="${id}">+ Customer payment</button><button class="b" data-act="payOut" data-id="${id}">+ Vendor payment</button><button class="b" data-act="openCust" data-id="${id}">Open customer</button></div>`,{wide:1})}
 
 /* ============ SETTINGS ============ */
@@ -1365,7 +1383,7 @@ function rSettings(){
  <h3>Rate card (₹ per day / shift – 12 hr and 24 hr same) <span class="m">blank = enter per case</span></h3>
  <div class="tw"><table><tr><th>Service</th><th>Vendor</th><th>Customer &lt;15 days</th><th>Customer 15+ days</th></tr>${Object.keys(SVC).map(k=>`<tr><td>${SVC[k]}</td>${['vendor','short','long'].map(f=>`<td><input name="r_${k}_${f}" value="${esc(S.rates[k][f])}" inputmode="decimal"></td>`).join('')}</tr>`).join('')}</table></div>
  <h3>WhatsApp and reports</h3><div class="g">
- ${F.t('WhatsApp opening message ({name} = contact name)','waMsg',S.waMsg,{wide:1})}
+ ${F.t('WhatsApp opening message ({name} = contact name)','waMsg',S.waMsg,{wide:1})}${F.t('Swayam Care address (carer, family and profile links open here)','careUrl',S.careUrl||CARE_URL_DEF,{wide:1})}${F.t('Swayam Office address','officeUrl',S.officeUrl||OFFICE_URL_DEF,{wide:1})}
  <label class="f wide"><span>Invoice message ({name}, {start}, {end}, {total})</span><textarea name="invMsg" rows="4">${esc(S.invMsg)}</textarea></label>
  <label class="f wide"><span>Lead intake message ({form} = the list of questions, {name} = NOK name)</span><textarea name="intakeMsg" rows="4">${esc(S.intakeMsg)}</textarea></label>
  ${F.s('On Android phones open','waBiz',S.waBiz===false?'no':'yes',[['yes','WhatsApp Business'],['no','Normal WhatsApp']])}
@@ -1391,7 +1409,7 @@ function rSettings(){
  <h3>Data</h3><div class="bar"><button class="b" data-act="backup">⬇ Download backup (JSON)</button>${store.mode==='local'?'<button class="b" data-act="restore">⬆ Restore backup</button>':''}<button class="b d" data-act="signout">Disconnect this device</button></div>
  <p class="m">Mode: ${store.mode==='local'?'data stored only in this browser':'synced to your Google Sheet'}. Vendor phone numbers and customer details are never stored in the website code itself.</p>`;
  $('#sf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
-  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,invMsg:f.invMsg,intakeMsg:f.intakeMsg,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,chartStart:f.chartStart===''?9:+f.chartStart,logsSheet:(f.logsSheet||'').trim(),icuLines:String(f.icuLines||'').split(',').map(x=>x.trim()).filter(Boolean),ranges:Object.fromEntries(Object.keys(RNG_DEF).map(k=>{const g=(x,i,j)=>{const v=String(f[`rg_${k}_${x}`]??'').trim();return v===''||isNaN(+v)?RNG_DEF[k][j][i]:+v};return [k,{n:[g('n0',0,'n'),g('n1',1,'n')],a:[g('a0',0,'a'),g('a1',1,'a')]}]})),
+  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,careUrl:normUrl(f.careUrl,CARE_URL_DEF),officeUrl:normUrl(f.officeUrl,OFFICE_URL_DEF),invMsg:f.invMsg,intakeMsg:f.intakeMsg,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,chartStart:f.chartStart===''?9:+f.chartStart,logsSheet:(f.logsSheet||'').trim(),icuLines:String(f.icuLines||'').split(',').map(x=>x.trim()).filter(Boolean),ranges:Object.fromEntries(Object.keys(RNG_DEF).map(k=>{const g=(x,i,j)=>{const v=String(f[`rg_${k}_${x}`]??'').trim();return v===''||isNaN(+v)?RNG_DEF[k][j][i]:+v};return [k,{n:[g('n0',0,'n'),g('n1',1,'n')],a:[g('a0',0,'a'),g('a1',1,'a')]}]})),
    bank:{name:f.b_name,bank:f.b_bank,branch:f.b_branch,account:f.b_account,ifsc:f.b_ifsc,swift:f.b_swift},rates:{}};
   Object.keys(SVC).forEach(k=>{n.rates[k]={};['vendor','short','long'].forEach(x=>{const v=f[`r_${k}_${x}`];n.rates[k][x]=v===''?'':Number(v)})});
   db.settings=n;saveSettings();toast('Settings saved')};
@@ -1685,8 +1703,8 @@ async function careBoot(kind,link,url){document.body.classList.add('carer');$('#
  catch(e){$('#view').innerHTML=`<div class="setup"><div class="card"><h3 style="margin-top:0">Cannot open the care chart</h3><p>${esc(e.message)}</p>${APP==='care'&&carerSess()?'<div class="act"><button class="b" data-act="carerOut">Sign out</button></div>':''}</div></div>`}}
 /* ---- carer link for a duty, family link for a customer (office side) ---- */
 const newSecret=()=>(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');
-const carerUrl=a=>`${location.origin}${location.pathname}#carer=${a.link}&u=${encodeURIComponent(store.url)}`;
-const famUrl=c=>`${location.origin}${location.pathname}#family=${c.fam_link}&u=${encodeURIComponent(store.url)}`;
+const carerUrl=a=>`${careBase()}#carer=${a.link}&u=${encodeURIComponent(store.url)}`;
+const famUrl=c=>`${careBase()}#family=${c.fam_link}&u=${encodeURIComponent(store.url)}`;
 function linkModal({title,intro,url,phone,pname,msg,sendLbl,on,extra='',warn,mount,onOff,onNew}){
  modal(title,`<p class="m">${intro}</p>${extra}<label class="f" style="margin-top:8px"><span>Link (${on?'on':'switched off'})</span><input id="lk_u" value="${esc(url)}" readonly></label>
  <div class="row" style="margin-top:10px"><button class="b" id="lk_copy">Copy link</button>${intlNum(phone)?`<a class="b wa" href="${esc(waLink(phone,pname,msg))}" target="_blank" rel="noopener">💬 ${sendLbl}</a>`:''}
@@ -1748,7 +1766,7 @@ async function saveSlots(x,name,pend){const out={};
  return out}
 
 /* carer profile link: a view-only page with photo, details and ID images */
-const profUrl=s=>`${location.origin}${location.pathname}#profile=${s.prof_link}&u=${encodeURIComponent(store.url)}`;
+const profUrl=s=>`${careBase()}#profile=${s.prof_link}&u=${encodeURIComponent(store.url)}`;
 function profLinkForm(sid){const s=staff(sid);
  if(store.mode!=='sheet'){toast('Profile links need the Google Sheet connection');return}
  if(!s.prof_link){s.prof_link=newSecret();s.prof_on='Yes';save('staff',{...s})}
@@ -1791,6 +1809,16 @@ function fileDel(id){const f=db.files.find(x=>x.id===id);if(!f)return;
 // APP is 'care' on the separate Swayam Care deployment (app-mode.js), or with ?app=care for testing
 const APP=new URLSearchParams(location.search).get('app')||window.SSC_APP||'office';
 const isCareTeam=()=>store.role==='care';
+const isMaster=()=>store.role==='master';
+// care screens (dashboard, charts, family and carer links) live in Swayam Care; the Master passcode sees them everywhere
+const careOn=()=>APP==='care'||isMaster();
+const CARE_URL_DEF='https://carerwithswayam.vercel.app/',OFFICE_URL_DEF='https://swayamseniorcare.vercel.app/';
+const here=()=>`${location.origin}${location.pathname}`;
+const careBase=()=>APP==='care'?here():(db.settings.careUrl||CARE_URL_DEF);
+const officeBase=()=>APP==='care'?(db.settings.officeUrl||OFFICE_URL_DEF):here();
+// carers show as "Name – Carer (GDA M)"
+const normUrl=(u,d)=>{u=String(u||'').trim();if(!/^https?:\/\/[^\s]+$/.test(u))return d;return u.endsWith('/')||/\.html$/.test(u)?u:u+'/'};
+const sLabel=s=>{const g=/^m/i.test(s.gender||'')?' M':/^f/i.test(s.gender||'')?' F':'';return `${s.name||''} – Carer (${s.type||'Other'}${g})`};
 const CARE_TL={customers:'Patients',staff:'Carers'};
 const tl=k=>(isCareTeam()&&CARE_TL[k])||TL[k];
 const aadCarerId=a=>{const d=String(a||'').replace(/\D/g,'');return d.length===12?`${db.settings.prefix||'SSC'}-C-${d.slice(-4)}`:''};
@@ -1819,7 +1847,7 @@ function rCare(){const pc=db.customers.filter(c=>c.status!=='Closed').map(patien
  const tile=p=>{const c=p.c,s=p.s,L=s.lv,lv=s.v.length?s.v[s.v.length-1]:p.lastV,col=s.worst===2?'a':s.worst===1?'w':s.v.length?'n':'';
   const bp=lv&&lv.bp?esc(lv.bp):null,tv=lv&&lv.temp?esc(tStr(lv)):null;
   return `<div class="ptile ${col}"><div class="pt-h"><b>${esc(c.name)}</b><span class="tag ${col==='a'?'r':col==='w'?'w':col==='n'?'g':''}">${esc(statusTitle(s))}</span></div>
-  <div class="m">${p.st?`${esc(p.st.name)} · ${esc(p.a.shift)}`:'<span style="color:var(--bad)">No carer on duty</span>'} · ${p.chart==='critical'?'ICU':'Simple'} · every ${p.interval} h</div>
+  <div class="m">${p.st?`${esc(sLabel(p.st))} · ${esc(p.a.shift)}`:'<span style="color:var(--bad)">No carer on duty</span>'} · ${p.chart==='critical'?'ICU':'Simple'} · every ${p.interval} h</div>
   <div class="vts">${vit(p,'temp','Temp',tv)}${vit(p,'pulse','Pulse',lv&&lv.pulse?esc(lv.pulse):null)}${vit(p,'sys','BP',bp)}${vit(p,'spo2','SpO₂',lv&&lv.spo2?esc(lv.spo2)+'%':null)}${vit(p,'cbg','Sugar',lv&&lv.cbg?esc(lv.cbg):null)}</div>
   <div class="pt-c">${p.readOver?`<span class="tag r">Reading overdue ${durTxt(p.readOver)}</span>`:''}${p.noRead?'<span class="tag w">No readings this chart day</span>':''}${p.turnOver?`<span class="tag r">Turn overdue ${durTxt(p.turnOver)}</span>`:''}
   <span class="tag ${s.done.size===HYG.length?'g':''}">Hygiene ${s.done.size}/${HYG.length}</span><span class="tag ${s.bal<0?'w':''}">Balance ${s.bal>0?'+':''}${s.bal} ml</span>${p.a&&p.sc.due?`<span class="tag">${p.sc.on}/${p.sc.due} on time</span>`:''}${p.noPhone?'<span class="tag w">Add patient mobile</span>':''}</div>
@@ -1836,7 +1864,7 @@ function rCare(){const pc=db.customers.filter(c=>c.status!=='Closed').map(patien
 function rPatients(){const list=db.customers.filter(c=>filters.cst==='All'||(filters.cst==='Open'?c.status!=='Closed':c.status===filters.cst)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
  $('#view').innerHTML=`<h2>Patients <span class="m">(${list.length})</span></h2><div class="bar"><select id="cst">${['Open','All',...CUST_ST].map(c=>`<option ${filters.cst===c?'selected':''}>${c}</option>`).join('')}</select></div>
  <div class="cards">${list.map(c=>{const a=activeAsg(c.id)[0],st=a?staff(a.staff_id):null,N=nokOf(c);return `<div class="card"><h4>${esc(c.name)} <span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span></h4>
- <div class="m">${st?'Carer: '+esc(st.name)+' · '+esc(a.shift):'No carer on duty'}</div><div class="m">${N.name?'NOK '+esc(N.name)+(N.rel?' ('+esc(N.rel)+')':''):'No NOK added'}</div>
+ <div class="m">${st?esc(sLabel(st))+' · '+esc(a.shift):'No carer on duty'}</div><div class="m">${N.name?'NOK '+esc(N.name)+(N.rel?' ('+esc(N.rel)+')':''):'No NOK added'}</div>
  <div class="m">📞 ${c.phone?esc(c.phone):'<b style="color:var(--warn)">add mobile number</b>'}</div>
  <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button><button class="b s" data-act="adminCare" data-id="${c.id}">📈 Chart</button>${callWa(c.phone,c.name,true,'cust',c.id)}</div></div>`}).join('')||'<p class="m">No patients.</p>'}</div>`;
  $('#cst').onchange=e=>{filters.cst=e.target.value;rPatients()}}
@@ -1845,7 +1873,7 @@ function carePatient(id,tk){const c=cust(id);if(!c)return;const L=lead(c.lead_id
  const kv=(k,x)=>x?`<div class="r"><span class="m">${k}</span><span>${x}</span></div>`:'';
  let body='';
  if(ptab==='care')body=`<div class="bar"><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button></div>
-  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Shift</th><th>Dates</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id);return `<tr><td>${esc(st?st.name:'?')}<div class="m">${st?esc((st.carer_id?st.carer_id+' · ':'')+(STYPE[st.type]||'')):''}</div></td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n" style="white-space:nowrap"><button class="b s" data-act="carerLink" data-id="${a.id}">Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> <button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No carer assigned yet.</p>'}`;
+  <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Shift</th><th>Dates</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id);return `<tr><td>${esc(st?sLabel(st):'?')}<div class="m">${st?esc(st.carer_id||''):''}</div></td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n" style="white-space:nowrap"><button class="b s" data-act="carerLink" data-id="${a.id}">Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> <button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${a.end_date?'':` <button class="b s d" data-act="endDuty" data-id="${a.id}">End</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No carer assigned yet.</p>'}`;
  else if(ptab==='details')body=`<div class="dash d2"><div class="panel"><h4>Patient</h4><div class="slist">${kv('Mobile',c.phone?esc(c.phone):'<b style="color:var(--warn)">not added – needed for carer sign-in</b>')}${kv('Age',esc(c.age||(L&&L.age)||''))}${kv('Gender',esc(c.gender||(L&&L.gender)||''))}${kv('Address',esc(c.address))}</div><div class="row">${callWa(c.phone,c.name,true,'cust',id)}</div>
   <h4 style="margin-top:14px">Next of kin</h4>${N.name||N.phone?`<div class="slist">${kv('Name',esc(N.name))}${kv('Relationship',esc(N.rel))}${kv('Phone',esc(N.phone))}</div><div class="row">${callWa(N.phone,N.name,true,'cust',id)}</div>`:'<p class="m">Not added.</p>'}
   <div class="row" style="margin-top:10px"><button class="b s" data-act="custDetails" data-id="${id}">Edit contact details</button></div></div>
@@ -1864,20 +1892,20 @@ function rMe(){const lk=!!lockCfg();
 const carerSess=()=>{try{return JSON.parse(localStorage.getItem('ssc_carer')||'null')}catch(e){return null}};
 function careSignIn(err,mode,keep={}){mode=mode||window._siMode||'carer';window._siMode=mode;const url=window.SSC_URL||'';document.body.classList.add('carer');$('#app').classList.add('in');
  $('#view').innerHTML=`<div class="setup signin"><div class="brandc"><img src="icons/icon-192.png" alt="" onerror="this.remove()"><h2 style="margin:6px 0 2px">Swayam Care</h2><p class="m" style="margin:0">Care charts for carers and the care team</p></div>
- <div class="seg" style="margin:14px 0 10px"><button type="button" class="${mode==='carer'?'on':''}" data-si="carer">I'm a carer</button><button type="button" class="${mode==='team'?'on':''}" data-si="team">Care team</button></div>
+ <div class="seg" style="margin:14px 0 10px"><button type="button" class="${mode==='carer'?'on':''}" data-si="carer">I'm a carer</button><button type="button" class="${mode==='team'?'on':''}" data-si="team">Care team / Master</button></div>
  ${err?`<p class="hint w" role="alert">${esc(err)}</p>`:''}
  <form id="si" class="card" autocomplete="on"><div class="g" style="grid-template-columns:1fr">${url?'':F.t('Apps Script web app URL','url',keep.url||(carerSess()||store).url||'',{req:1,ph:'https://script.google.com/macros/s/…/exec'})}
  ${mode==='carer'?`<label class="f"><span>Your mobile number</span><input name="phone" value="${esc(keep.phone||'')}" type="tel" inputmode="numeric" autocomplete="username" required placeholder="10-digit mobile number" enterkeyhint="next"></label>
  <label class="f"><span>Passkey (8 digits)</span><input name="pass" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="current-password" required placeholder="••••••••" enterkeyhint="go"></label>
  <p class="hint" style="margin:0">Passkey = last 4 digits of your Aadhaar, then the last 4 digits of your patient's mobile number.</p>`
- :`${F.t('Care team passcode','token','',{type:'password',req:1})}`}</div>
+ :`${F.t('Care team or Master passcode','token','',{type:'password',req:1})}`}</div>
  <div class="act"><button class="b p" style="width:100%;justify-content:center">Sign in</button></div></form></div>`;
  document.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>careSignIn('',b.dataset.si));
  $('#si').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target),u=(url||f.url||'').trim(),btn=e.target.querySelector('button.p');btn.disabled=true;btn.textContent='Signing in…';
   try{if(mode==='carer'){const r=await fetch(u,{method:'POST',body:JSON.stringify({action:'login',phone:f.phone,pass:f.pass})});let j;try{j=JSON.parse(await r.text())}catch(x){throw new Error('Cannot reach Swayam Care right now. Check your internet.')}
     if(!j.ok)throw new Error(j.error||'Sign-in failed');const old=carerSess(),same=old&&String(old.phone).replace(/\D/g,'').slice(-10)===String(f.phone).replace(/\D/g,'').slice(-10);
     const duties=[...j.duties,...(same?old.duties.filter(d=>!j.duties.some(x=>x.link===d.link)):[])];localStorage.setItem('ssc_carer',JSON.stringify({url:u,phone:f.phone,duties}));window._pickAll=false;window._duty=j.duties[0];careBoot('carer',j.duties[0].link,u)}
-   else{Object.assign(store,{mode:'sheet',url:u,token:f.token,role:'care'});await loadAll();if(!isCareTeam())throw new Error('This passcode is not the care team passcode');localStorage.setItem('ssc_cfg',JSON.stringify(store));document.body.classList.remove('carer');tab='care';shell()}}
+   else{Object.assign(store,{mode:'sheet',url:u,token:f.token,role:'care'});await loadAll();if(!isCareTeam()&&!isMaster())throw new Error('This passcode is not the care team or Master passcode');localStorage.setItem('ssc_cfg',JSON.stringify(store));document.body.classList.remove('carer');tab='care';shell()}}
   catch(x){if(mode==='team'){store.token='';store.role=''}careSignIn(x.message,mode,{url:u,phone:f.phone});const pi=$('#si [name=pass]')||$('#si [name=token]');if(pi)pi.focus()}}}
 function carerHome(){const s=carerSess();if(!s){careSignIn();return}
  if(!window._pickAll&&(s.duties.length===1||window._duty)){const d=s.duties.find(x=>window._duty&&x.link===window._duty.link)||s.duties[0];window._duty=d;careBoot('carer',d.link,s.url);return}
@@ -1982,7 +2010,7 @@ function setupScreen(err){
  if(APP==='care'){document.title='Swayam Care';const ml=document.querySelector('link[rel=manifest]');if(ml)ml.href='manifest-care.webmanifest';
   const cs=carerSess(),cf=JSON.parse(localStorage.getItem('ssc_cfg')||'null');
   if(cs){if(lockCfg()){lockScreen(async()=>carerHome());tryUnlock()}else carerHome();return}
-  if(!cf||cf.role!=='care'){careSignIn();return}}
+  if(!cf||!['care','master'].includes(cf.role)){careSignIn();return}}
  const cfg=JSON.parse(localStorage.getItem('ssc_cfg')||'null');
  if(!cfg){setupScreen();return}
  Object.assign(store,cfg);

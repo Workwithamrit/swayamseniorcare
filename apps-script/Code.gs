@@ -17,7 +17,7 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 9;
+var API_VERSION = 10;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
@@ -119,39 +119,81 @@ function deleteSh_(sh, id) {
   return false;
 }
 
+/* Every request writes one line to the Apps Script log (Executions, or Google Cloud Logging):
+ * action, table, role, time taken and any error. Nothing is written to the Sheet for this. */
 function doPost(e) {
+  var t0 = Date.now(), meta = { action: '', table: '', role: '' }, res;
   try {
     var req = JSON.parse(e.postData.contents);
-    if (req.action && String(req.action).indexOf('carer') === 0) return out_(carer_(req));
-    if (req.action === 'family') return out_(family_(req));
-    if (req.action === 'profile') return out_(profile_(req));
-    if (req.action === 'login') return out_(login_(req));
-    var props = PropertiesService.getScriptProperties(), token = props.getProperty('TOKEN'), careToken = props.getProperty('CARE_TOKEN');
-    var role = token && req.token === token ? 'admin' : careToken && req.token === careToken ? 'care' : '';
-    if (!role) return out_({ ok: false, error: 'Wrong passcode' });
-    if (role === 'care') return out_(care_(req));
-    var lock = LockService.getScriptLock();
-    lock.waitLock(20000);
-    try {
-      if (req.action === 'all') {
-        var data = {};
-        moveLogs_();
-        Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : readAll_(t); });
-        return out_({ ok: true, version: API_VERSION, data: data });
-      }
-      if (req.action === 'upload') return out_(upload_(req));
-      if (req.action === 'file') return out_(fileGet_(req.id));
-      if (req.action === 'trash') return out_(trash_(req.id));
-      if (!SCHEMA[req.table]) return out_({ ok: false, error: 'Unknown table' });
-      if (req.table === 'care_logs') {
-        if (req.action === 'upsert') { logSave_(req.row, null, 'Office'); return out_({ ok: true }); }
-        if (req.action === 'delete') { logDelete_(req.id, req.cid, 'Office'); return out_({ ok: true }); }
-      }
-      if (req.action === 'upsert') { upsert_(req.table, req.row); return out_({ ok: true }); }
-      if (req.action === 'delete') { delete_(req.table, req.id); return out_({ ok: true }); }
-      return out_({ ok: false, error: 'Unknown action' });
-    } finally { lock.releaseLock(); }
-  } catch (err) { return out_({ ok: false, error: String(err) }); }
+    meta.action = String(req.action || ''); meta.table = String(req.table || '');
+    res = route_(req, meta);
+  } catch (err) { res = { ok: false, error: String(err) }; }
+  try {
+    var line = JSON.stringify({ app: 'swayam', action: meta.action, table: meta.table, role: meta.role, ms: Date.now() - t0, ok: !!(res && res.ok), error: res && !res.ok ? String(res.error || '').slice(0, 300) : undefined });
+    if (res && !res.ok) console.warn(line); else console.log(line);
+  } catch (err2) { }
+  return out_(res);
+}
+
+// errors seen in the apps, sent in small batches: written to the log only
+function clientLog_(req) {
+  (req.entries || []).slice(0, 20).forEach(function (x) {
+    console.warn(JSON.stringify({ app: 'swayam-client', where: String(x.app || '').slice(0, 20), kind: String(x.kind || '').slice(0, 40), msg: String(x.msg || '').slice(0, 500), at: String(x.at || '').slice(0, 30) }));
+  });
+  return { ok: true };
+}
+
+/* Passcodes: TOKEN (office), CARE_TOKEN (care team), MASTER_TOKEN (owner, everything in both apps).
+ * After 30 wrong passcodes in 15 minutes, every passcode sign-in pauses for 15 minutes. */
+function roleOf_(tok) {
+  var props = PropertiesService.getScriptProperties(), m = props.getProperty('MASTER_TOKEN'), a = props.getProperty('TOKEN'), c = props.getProperty('CARE_TOKEN');
+  tok = String(tok || '');
+  if (!tok) return '';
+  return m && tok === m ? 'master' : a && tok === a ? 'admin' : c && tok === c ? 'care' : '';
+}
+function route_(req, meta) {
+  if (req.action && String(req.action).indexOf('carer') === 0) return carer_(req);
+  if (req.action === 'family') return family_(req);
+  if (req.action === 'profile') return profile_(req);
+  if (req.action === 'login') return login_(req);
+  if (req.action === 'clientlog') return clientLog_(req);
+  var cache = CacheService.getScriptCache(), bad = +(cache.get('bad_token') || 0);
+  if (bad >= 30) return { ok: false, error: 'Too many wrong passcodes. Sign-in is paused for 15 minutes.' };
+  var role = roleOf_(req.token);
+  meta.role = role;
+  if (!role) { cache.put('bad_token', String(bad + 1), 900); return { ok: false, error: 'Wrong passcode' }; }
+  if (role === 'care') return care_(req);
+  var by = role === 'master' ? 'Master' : 'Office';
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (req.action === 'all') {
+      var data = {};
+      configIn_();
+      moveLogs_();
+      Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : readAll_(t); });
+      return { ok: true, version: API_VERSION, role: role, data: data };
+    }
+    if (req.action === 'upload') return upload_(req);
+    if (req.action === 'file') return fileGet_(req.id);
+    if (req.action === 'trash') return trash_(req.id);
+    if (!SCHEMA[req.table]) return { ok: false, error: 'Unknown table' };
+    if (req.table === 'care_logs') {
+      if (req.action === 'upsert') { logSave_(req.row, null, by); return { ok: true }; }
+      if (req.action === 'delete') { logDelete_(req.id, req.cid, by); return { ok: true }; }
+    }
+    if (req.action === 'upsert') { upsert_(req.table, req.row); after_(req.table, req.row); return { ok: true }; }
+    if (req.action === 'delete') { delete_(req.table, req.id); after_(req.table, null); return { ok: true }; }
+    return { ok: false, error: 'Unknown action' };
+  } finally { lock.releaseLock(); }
+}
+
+// after a save: keep the Config tab and the Logs Sheet's read-only tabs in step
+function after_(t, row) {
+  try {
+    if (t === 'settings' && row && row.id === 'main') { configOut_(JSON.parse(row.json || '{}')); mirror_(); }
+    if (t === 'customers' || t === 'staff' || t === 'assignments') mirror_();
+  } catch (err) { console.warn(JSON.stringify({ app: 'swayam', sync: t, error: String(err) })); }
 }
 
 /* ---------- care team (CARE_TOKEN) ----------
@@ -181,26 +223,26 @@ function care_(req) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    if (req.action === 'all') { moveLogs_(); return { ok: true, version: API_VERSION, role: 'care', data: careData_() }; }
+    if (req.action === 'all') { configIn_(); moveLogs_(); return { ok: true, version: API_VERSION, role: 'care', data: careData_() }; }
     if (req.action === 'upload') return upload_(req);
     if (req.action === 'file') return fileGet_(req.id);
     if (req.action === 'trash') return trash_(req.id);
     var t = req.table, row = req.row || {};
     if (req.action === 'upsert') {
       if (t === 'care_logs') { logSave_(row, null, 'Care team'); return { ok: true }; }
-      if (t === 'staff' || t === 'files') { upsert_(t, row); return { ok: true }; }
+      if (t === 'staff' || t === 'files') { upsert_(t, row); after_(t, row); return { ok: true }; }
       if (t === 'customers') {
         var c = readAll_('customers').filter(function (x) { return x.id === row.id; })[0];
         if (!c) return { ok: false, error: 'The care team cannot add customers' };
         CARE_CUST_EDIT.forEach(function (k) { if (row[k] !== undefined) c[k] = row[k]; });
-        upsert_('customers', c); return { ok: true };
+        upsert_('customers', c); after_('customers', c); return { ok: true };
       }
       if (t === 'assignments') {
         var cur = readAll_('assignments').filter(function (x) { return x.id === row.id; })[0];
         var merged = {}; Object.keys(cur || {}).forEach(function (k) { merged[k] = cur[k]; });
         Object.keys(row).forEach(function (k) { merged[k] = row[k]; });
         merged.rate_vendor = cur ? cur.rate_vendor : ''; // a blank rate falls back to the customer's vendor rate
-        upsert_('assignments', merged); return { ok: true };
+        upsert_('assignments', merged); after_('assignments', merged); return { ok: true };
       }
     }
     if (req.action === 'delete') {
@@ -485,6 +527,106 @@ function profile_(req) {
     photo: dataUrl_(s.photo), id_front: dataUrl_(s.id_front), id_back: dataUrl_(s.id_back) };
 }
 
+/* ---------- Logs Sheet: read-only Patients, Carers and Duties tabs ----------
+ * Written by this script after every change to customers, carers or duties, so the Logs Sheet can
+ * be read on its own. Edit in the app (or the main Sheet), never in these tabs: they are rewritten.
+ * No rates, Aadhaar or ID images are copied.
+ */
+var MIRROR_ = {
+  Patients: ['id', 'name', 'phone', 'address', 'age', 'gender', 'status', 'start_date', 'end_date', 'nok_name', 'nok_relation', 'nok_phone', 'pinned_note'],
+  Carers: ['id', 'carer_id', 'name', 'type', 'gender', 'phone', 'languages', 'status'],
+  Duties: ['id', 'patient', 'carer', 'carer_id', 'shift', 'start_date', 'end_date', 'chart', 'interval', 'carer_link_on']
+};
+function mirror_() {
+  var id = sheetId_(cfg_().logsSheet || ''); if (!id) return;
+  var bk = book_(id), cs = readAll_('customers'), st = readAll_('staff'), byC = {}, byS = {};
+  cs.forEach(function (c) { byC[c.id] = c; }); st.forEach(function (s) { byS[s.id] = s; });
+  var duties = readAll_('assignments').map(function (a) {
+    var c = byC[a.customer_id] || {}, s = byS[a.staff_id] || {};
+    return { id: a.id, patient: c.name || '', carer: s.name || '', carer_id: s.carer_id || '', shift: a.shift, start_date: a.start_date, end_date: a.end_date, chart: a.chart, interval: a.interval, carer_link_on: a.link_on };
+  });
+  var rows = { Patients: cs, Carers: st, Duties: duties };
+  Object.keys(MIRROR_).forEach(function (name) {
+    var cols = MIRROR_[name], sh = bk.getSheetByName(name) || bk.insertSheet(name);
+    var vals = [cols].concat(rows[name].map(function (r) { return cols.map(function (k) { return r[k] === undefined || r[k] === null ? '' : r[k]; }); }));
+    sh.clearContents();
+    sh.getRange(1, 1, vals.length, cols.length).setValues(vals);
+    sh.setFrozenRows(1);
+    if (!sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) sh.protect().setDescription('Written by Swayam Senior Care. Edit in the app.').setWarningOnly(true);
+  });
+}
+
+/* ---------- Config tab in the main Sheet ----------
+ * One row per setting (section, key, value, about), written whenever Settings are saved in the app.
+ * Edit a value here and the apps pick it up on their next load. Objects such as bank and rates are
+ * split into one row per field (bank.account, rates.GDA.short ...); lists stay as JSON text.
+ * Passcodes are not here: they are Script properties (TOKEN, CARE_TOKEN, MASTER_TOKEN).
+ */
+var CONFIG_COLS = ['section', 'key', 'value', 'about'];
+var CONFIG_ABOUT = {
+  company: ['Business', 'Company name on invoices and messages'], address: ['Business', 'Company address on invoices'], contact: ['Business', 'Company phone / email on invoices'], prefix: ['Business', 'Invoice number and Carer ID prefix'],
+  signatory: ['Business', 'Signature line on invoices'], dueDays: ['Invoices', 'Days until an invoice is due'],
+  evalDays: ['Invoices', 'Default evaluation days'], firstDays: ['Invoices', 'Days billed upfront on the first invoice'],
+  fyStart: ['Business', 'First month of the financial year (1-12)'], yearStart: ['Business', 'First month of the year view (1-12)'],
+  waBiz: ['WhatsApp', 'Use WhatsApp Business on phones'], waMsg: ['WhatsApp', 'Opening message for Call / WhatsApp'],
+  invMsg: ['WhatsApp', 'Message sent with an invoice'], intakeMsg: ['WhatsApp', 'Lead intake form message'],
+  chartStart: ['Care', 'Hour the care chart day starts (0-23)'], logsSheet: ['Care', 'Care logs Google Sheet link'],
+  icuLines: ['Care', 'Values offered for ICU lines'], careUrl: ['Apps', 'Swayam Care address (carers, care team, family links)'],
+  officeUrl: ['Apps', 'Swayam Office address'], catalog: ['Services', 'Service list'], uoms: ['Services', 'Units of measure']
+};
+var CONFIG_SKIP = { ordersMigrated: 1, offersMigrated: 1 };
+var CONFIG_ROLES = [
+  ['Roles', 'Master', 'MASTER_TOKEN passcode', 'Owner. Everything in both apps: patients, carers, care charts, business and billing'],
+  ['Roles', 'Office', 'TOKEN passcode', 'Swayam Office: leads, orders, customers, invoices, payments, vendors, carers, settings'],
+  ['Roles', 'Care team', 'CARE_TOKEN passcode', 'Swayam Care: care dashboard, patients, charts, family and carer links, files, carers, duties. No billing'],
+  ['Roles', 'Carer', 'Mobile + passkey (Aadhaar last 4 + patient mobile last 4)', 'Swayam Care: own patient chart only'],
+  ['Roles', 'Family / NOK', 'Family link, no sign-in', 'View-only overview, timeline and reports for one patient']
+];
+function flat_(o, pre, out) {
+  Object.keys(o).forEach(function (k) {
+    var v = o[k], key = pre ? pre + '.' + k : k;
+    if (!pre && CONFIG_SKIP[k]) return;
+    if (v && typeof v === 'object' && !Array.isArray(v) && key.split('.').length < 3) flat_(v, key, out);
+    else out.push([key, v && typeof v === 'object' ? JSON.stringify(v) : v === undefined || v === null ? '' : v]);
+  });
+  return out;
+}
+function configOut_(cfg) {
+  var sh = ss_().getSheetByName('Config') || ss_().insertSheet('Config');
+  var rows = flat_(cfg, '', []).map(function (kv) {
+    var top = kv[0].split('.')[0], a = CONFIG_ABOUT[top] || CONFIG_ABOUT[kv[0]] || [top === 'bank' ? 'Bank' : top === 'rates' ? 'Rates' : top === 'ranges' ? 'Care' : 'Other', ''];
+    return [a[0], kv[0], kv[1], a[1]];
+  });
+  var vals = [CONFIG_COLS].concat(rows, [['', '', '', '']], CONFIG_ROLES, [['Roles', 'Passcodes', 'Apps Script > Project Settings > Script properties', 'Not stored in this Sheet']]);
+  sh.clearContents();
+  sh.getRange(1, 1, vals.length, 4).setNumberFormat('@').setValues(vals.map(function (r) { return r.map(function (x) { return String(x); }); }));
+  sh.setFrozenRows(1);
+  PropertiesService.getScriptProperties().setProperty('CONFIG_SIG', configSig_(sh));
+}
+function configSig_(sh) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(sh.getDataRange().getDisplayValues()))); }
+function setPath_(o, path, v) { var ks = path.split('.'), x = o; for (var i = 0; i < ks.length - 1; i++) { if (!x[ks[i]] || typeof x[ks[i]] !== 'object') x[ks[i]] = {}; x = x[ks[i]]; } x[ks[ks.length - 1]] = v; }
+function getPath_(o, path) { return path.split('.').reduce(function (x, k) { return x == null ? undefined : x[k]; }, o); }
+// on load: values edited in the Config tab go back into the settings the apps use
+function configIn_() {
+  var sh = ss_().getSheetByName('Config'), main = readAll_('settings').filter(function (r) { return r.id === 'main'; })[0];
+  if (!main) return;
+  if (!sh) { configOut_(JSON.parse(main.json || '{}')); return; }
+  var sig = configSig_(sh);
+  if (sig === PropertiesService.getScriptProperties().getProperty('CONFIG_SIG')) return; // nothing edited
+  var cfg = JSON.parse(main.json || '{}'), changed = false;
+  sh.getDataRange().getDisplayValues().slice(1).forEach(function (r) {
+    var key = String(r[1] || '').trim(), raw = String(r[2]);
+    if (!key || r[0] === 'Roles' || CONFIG_SKIP[key.split('.')[0]]) return;
+    var cur = getPath_(cfg, key), v = raw;
+    if (typeof cur === 'number') { if (raw === '' || isNaN(+raw)) return; v = +raw; }
+    else if (typeof cur === 'boolean') v = /^(true|yes|1)$/i.test(raw);
+    else if (cur && typeof cur === 'object') { try { v = JSON.parse(raw); } catch (e) { return; } }
+    if (JSON.stringify(cur) !== JSON.stringify(v) && !(cur === undefined && raw === '')) { setPath_(cfg, key, v); changed = true; }
+  });
+  if (changed) upsert_('settings', { id: 'main', json: JSON.stringify(cfg) });
+  configOut_(cfg);
+}
+
 // once a logs Sheet is set, entries still in the care_logs tab here move to their customer's tab
 function moveLogs_() {
   var rows = readAll_('care_logs'); if (!rows.length) return;
@@ -512,6 +654,8 @@ function seed() {
   });
   var ss = ss_(), def = ss.getSheetByName('Sheet1');
   if (def && ss.getSheets().length > 1) ss.deleteSheet(def);
+  configOut_(cfg_());
+  try { mirror_(); } catch (err) { Logger.log('Logs Sheet tabs not written: ' + err.message); }
   Logger.log('Seed done. Vendors in sheet: ' + readAll_('vendors').length);
 }
 
@@ -526,6 +670,7 @@ function checkSetup() {
     Logger.log('Tabs: ' + (missing.length ? 'MISSING ' + missing.join(', ') + ' - run seed to create them' : 'all ' + Object.keys(SCHEMA).length + ' present'));
     if (ss.getSheetByName('vendors')) Logger.log('Vendors in sheet: ' + Math.max(0, ss.getSheetByName('vendors').getLastRow() - 1));
   } catch (err) { Logger.log('Google Sheet: NOT FOUND - ' + err.message); }
+  ['CARE_TOKEN', 'MASTER_TOKEN'].forEach(function (k) { Logger.log(k + ' passcode set: ' + (PropertiesService.getScriptProperties().getProperty(k) ? 'yes' : 'no')); });
   Logger.log('TOKEN passcode set: ' + (token ? 'yes (' + token.length + ' characters' + (token.length < 12 ? ', use 12 or more' : '') + ')' : 'NO - add it in Project Settings > Script properties'));
   Logger.log('Private.gs found: ' + (typeof PRIVATE_VENDORS !== 'undefined' ? 'yes, ' + s.vendors.length + ' vendors' : 'no (fine, you can add vendors in the app)'));
   Logger.log('Logo / QR in Private.gs: ' + (s.assets.logo ? 'logo ' : '') + (s.assets.qr ? 'qr' : '') + (!s.assets.logo && !s.assets.qr ? 'none (upload them later in Settings)' : ''));

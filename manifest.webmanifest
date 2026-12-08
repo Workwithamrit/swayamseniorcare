@@ -1,6 +1,6 @@
 {
-  "name": "Swayam Senior Care",
-  "short_name": "Swayam Care",
+  "name": "Swayam Office – Swayam Senior Care",
+  "short_name": "Swayam Office",
   "description": "Operations tool for Swayam Senior Care: leads, customers, invoices and payouts.",
   "start_url": "./",
   "scope": "./",
