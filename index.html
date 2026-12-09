@@ -203,7 +203,7 @@ table.sm{font-size:13px}
 /* Invoice paper */
 .paper{width:794px;background:#fff;color:#111;border:1px solid #888;font:12.5px/1.5 "Segoe UI",system-ui,Arial,sans-serif}
 .paper *{box-sizing:border-box}
-.lg2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:18px;align-items:start}.lg2 h3{margin-top:6px}.lg2 .tw{overflow-x:auto}.lg2 th,.lg2 td{padding:8px 7px}.lg2 td.n,.lg2 th.n{white-space:nowrap}@media(max-width:1100px){.lg2{grid-template-columns:1fr}}
+.lg2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:18px;align-items:start}.lg2 h3{margin-top:6px}.lg2 .tw{overflow-x:auto}tr.rcr td{background:#fafafa;padding-top:4px;padding-bottom:4px}.lg2 th,.lg2 td{padding:8px 7px}.lg2 td.n,.lg2 th.n{white-space:nowrap}@media(max-width:1100px){.lg2{grid-template-columns:1fr}}
 .paper .ack{display:flex;align-items:center;justify-content:space-between;margin:10px 20px;padding:8px 14px;border:2px solid #15803d;border-radius:6px;color:#15803d;background:#f0fdf4}.paper .ack span{font-weight:800;font-size:16px;letter-spacing:.06em}.paper .ack small{font-size:12px;font-weight:600}
 .paper .rtxt{padding:10px 20px;line-height:1.7;border-bottom:1px solid #888}
 .paper table{width:100%;border-collapse:collapse;border:0;border-radius:0;background:#fff;font-size:12.5px}
@@ -290,7 +290,7 @@ const SCHEMA={
  customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on'],
  deliveries:['id','customer_id','date','shifts','assignment_id'],
  invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
- payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id','receipt_no','payer'],
+ payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id','receipt_no','payer','voucher_no','vinv_no','vinv_date','vinv_amount','lines'],
  vendor_reqs:['id','created','ref','ref_id','service','pgender','age','condition','shift','cgender','special','message','status','area'],
  outreach:['id','req_id','vendor_id','sent_at','status','remind_on','reminded_at','updated','notes'],
  staff:['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on','carer_id','passkey'],
@@ -322,6 +322,7 @@ Object.assign(DEFAULT_SETTINGS,{careUrl:'https://carerwithswayam.vercel.app/',of
  vendorMsg:"Hi {name}, Amrit here from Swayam Senior Care. I'm currently looking for a {requirement}. Please let me know if you have a profile that you can share.",
  vendorRemind:"Hi {name}, following up on my message yesterday. I'm still looking for a {requirement}. Please let me know if you have a profile that you can share.",
  vendorBatch:10,
+ vchMsg:'Hi {name}, we have paid {amount} on {date} against your invoice {vinvoice} (Ref {ref}). Please find payment voucher {voucher} attached.\n\nTeam Swayam Senior Care',
  intakeMsg:'Hello{name}, greetings from Team Swayam. To plan the right care, please reply to this message with these details:\n\n{form}\n\nThank you.'});
 
 /* ============ data layer (local device or Google Sheet via Apps Script) ============ */
@@ -334,7 +335,7 @@ const saving=()=>(typeof obq!=='undefined'&&obq.length)||(typeof cq!=='undefined
 const nCh=n=>n+(n>1?' changes':' change');
 function soLock(){const b=!!saving();document.querySelectorAll('[data-act=signout],[data-act=carerOut],[data-act=lockReset]').forEach(x=>{x.classList.toggle('busy',b);x.title=b?'Saving, please wait':''})}
 function holdOut(){if(!saving())return false;toast('Saving, please wait. Sign out works once everything is saved.');return true}
-let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=15;
+let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=16;
 // Master signed out every device: drop this device's sign-in and start again
 function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
 const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
@@ -455,7 +456,7 @@ function stats(c){
  const ub=all.filter(d=>!invs.some(i=>d.date>=i.period_from&&d.date<=i.period_to));
  const ubCost=sum(ub,dRate),ubDays=new Set(ub.map(d=>d.date)).size;
  const billedCost=sum(invs,invPayable),payable=billedCost+ubCost;
- const vpaid=sum(db.payments.filter(p=>p.direction==='OUT'&&p.customer_id===c.id),p=>p.amount);
+ const vpaid=sum(db.payments.filter(p=>p.direction==='OUT'),p=>outShare(p,c.id));
  return {invoiced,received,recv:invoiced-received,days,payable,ubCost,ubDays,billedCost,vpaid,vdue:payable-vpaid,margin:invoiced-billedCost,cash:received-vpaid}}
 // vendor payable: invoice lines (each line names its vendor) or, for older one-line invoices, the days delivered; plus days delivered but not yet invoiced
 function vendorSummary(){const m={};const g=id=>m[id]||(m[id]={payable:0,paid:0});
@@ -804,7 +805,8 @@ function rVendors(){
  ${ar.length?`<div class="m" style="margin-top:4px">Areas</div><div class="otags">${ar.map(a=>`<span class="tag">📍 ${esc(a)}</span>`).join('')}</div>`:''}
  ${v.notes?`<div class="m">📝 ${esc(v.notes)}</div>`:''}
  <div class="m">${staffN} staff${vr?` · ${vr} feedback`:''}</div>
- <div class="m">📞 ${esc(v.phone)}</div><div class="row">${callWa(v.phone,v.name)}<button class="b s" data-act="vendorStaff" data-id="${v.id}">Carers (${staffN})</button><button class="b s" data-act="editVendor" data-id="${v.id}">Edit</button></div></div>`}).join('')||'<p class="m">No vendors match.</p>'}</div>`;
+ <div class="m">📞 ${esc(v.phone)}</div><div class="row">${callWa(v.phone,v.name)}<button class="b s" data-act="vendorStaff" data-id="${v.id}">Carers (${staffN})</button><button class="b s" data-act="editVendor" data-id="${v.id}">Edit</button></div>
+ ${(()=>{const d=vendorDue(v.id);return d.payable||d.paid?`<div class="m" style="margin-top:6px">Outstanding <b style="color:var(--ink,#111)">${inr0(d.due)}</b> · paid ${inr0(d.paid)}</div>`:''})()}<div class="row"><button class="b s" data-act="vendLedger" data-id="${v.id}">📒 Ledger</button><button class="b s" data-act="payVendor" data-id="${v.id}">+ Pay (voucher)</button></div></div>`}).join('')||'<p class="m">No vendors match.</p>'}</div>`;
  $('#vq').oninput=e=>{filters.vq=e.target.value;const p=e.target.selectionStart;rVendors();const n=$('#vq');n.focus();n.setSelectionRange(p,p)};
  $('#vsvc').onchange=e=>{filters.vsvc=e.target.value;rVendors()};$('#varea').onchange=e=>{filters.varea=e.target.value;rVendors()};
  $('#vcat').onchange=e=>{filters.vcat=e.target.value;rVendors()};$('#vact').onchange=e=>{filters.vact=e.target.value;rVendors()}}
@@ -1065,7 +1067,7 @@ function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
   body=`<div class="bar"><button class="b p s" data-act="newInv" data-id="${id}">+ Invoice</button><button class="b s" data-act="payIn" data-id="${id}">+ Customer payment</button><button class="b s" data-act="payOut" data-id="${id}">+ Vendor payment</button><button class="b s" data-act="ledgerDetail" data-id="${id}">Customer vs vendor</button></div>
   <h3>Invoices</h3>${invs.length?`<div class="tw"><table class="sm"><tr><th>No.</th><th>Order</th><th>Period</th><th class="n">Amount</th><th class="n">Paid</th><th>Status</th><th></th></tr>${invs.map(i=>{const [st,k]=invStatus(i),o=ord(i.order_id);return `<tr><td>${esc(i.number)}<div class="m">${fmtD(i.date)}</div></td><td>${o?esc(o.number):'–'}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(invPaid(i.id))}</td><td><span class="tag ${k}">${st}</span></td><td class="n"><div class="row" style="justify-content:flex-end;margin:0"><button class="b s" data-act="viewInv" data-id="${i.id}">👁 View</button><button class="b s" data-act="editInv" data-id="${i.id}">✏ Edit</button><button class="b s wa" data-act="sendInv" data-id="${i.id}">💬 Share</button></div>
   ${invPays(i.id).map(p=>`<div class="row" style="justify-content:flex-end;margin:4px 0 0;align-items:center"><span class="m">🧾 ${esc(p.receipt_no||'Receipt')} · ${inr0(p.amount)}</span><button class="b s" data-act="viewRcpt" data-id="${p.id}">View</button><button class="b s" data-act="editPay" data-id="${p.id}">Edit</button><button class="b s wa" data-act="sendRcpt" data-id="${p.id}">Share</button></div>`).join('')}</td></tr>`}).join('')}</table></div>`:'<p class="m">No invoices yet.</p>'}
-  <h3>Payments</h3>${pays.length?`<div class="tw"><table class="sm"><tr><th>Date</th><th>Type</th><th>Invoice</th><th class="n">Amount</th><th>Reference</th></tr>${pays.map(p=>{const i=inv(p.invoice_id),vv=vend(p.vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To '+esc(vv?(vv.company||vv.name):'vendor')}</span></td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div>${p.direction==='IN'?`<button class="b s" data-act="viewRcpt" data-id="${p.id}">🧾 Receipt</button>`:''}</td></tr>`}).join('')}</table></div>`:'<p class="m">No payments yet.</p>'}`}
+  <h3>Payments</h3>${pays.length?`<div class="tw"><table class="sm"><tr><th>Date</th><th>Type</th><th>Invoice</th><th class="n">Amount</th><th>Reference</th></tr>${pays.map(p=>{const i=inv(p.invoice_id),vv=vend(p.vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To '+esc(vv?(vv.company||vv.name):'vendor')}</span></td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div>${p.direction==='IN'?`<button class="b s" data-act="viewRcpt" data-id="${p.id}">🧾 Receipt</button>`:`<button class="b s" data-act="viewVch" data-id="${p.id}">🧾 Voucher</button>`}</td></tr>`}).join('')}</table></div>`:'<p class="m">No payments yet.</p>'}`}
  else if(custTab==='notes'){
   const la=L?acts('lead',L.id):[];
   body=`<div class="panel">${actLog('cust',id,la.length?`<h4 style="margin-top:14px">Before onboarding (lead)</h4>${la.map(a=>`<div class="ti2"><b>${esc(a.kind)}</b> <span class="m">${fmtD(a.date.slice(0,10))}</span>${a.text?`<div>${esc(a.text)}</div>`:''}</div>`).join('')}`:'')}</div>`}
@@ -1592,18 +1594,134 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[data-orsend],a
   if(oq.pick)oq.pick.set.delete(vid);setTimeout(()=>{if(tab==='outreach')reqDetail(rid)},400)}
  else{const o=db.outreach.find(x=>x.id===a.dataset.orrem);if(o){save('outreach',{...o,reminded_at:nowStamp(),updated:nowStamp()});setTimeout(()=>{if(tab==='outreach')reqDetail(o.req_id)},400)}}},true);
 
+/* ============ VENDOR PAYMENT VOUCHERS ============ */
+// one OUT payment = one voucher; lines = carers and service periods it pays for (JSON), each tagged with its duty and patient
+const vLines=p=>{try{const L=JSON.parse(p.lines||'[]');return Array.isArray(L)?L:[]}catch(e){return[]}};
+const payVendor=p=>p.vendor_id||(cust(p.customer_id)||{}).vendor_id||'';
+// share of a vendor payment that belongs to one customer (lines split the amount paid pro rata)
+function outShare(p,cid){const L=vLines(p);if(!L.length)return p.customer_id===cid?Number(p.amount)||0:0;const tot=sum(L,l=>l.amount);
+ if(!tot)return L.some(l=>l.customer_id===cid)?(Number(p.amount)||0)/L.length*L.filter(l=>l.customer_id===cid).length:0;return (Number(p.amount)||0)*sum(L.filter(l=>l.customer_id===cid),l=>l.amount)/tot}
+function nextVoucherNo(dateISO){const pre=db.settings.prefix||'SSC',d=dateISO||today(),y=d.slice(0,4),m=MON[+d.slice(5,7)-1];
+ const mx=Math.max(0,...db.payments.filter(p=>String(p.voucher_no||'').startsWith(pre+'/PV/')).map(p=>parseInt(String(p.voucher_no).split('/').pop(),10)||0));
+ return `${pre}/PV/${y}/${m}/${String(mx+1).padStart(4,'0')}`}
+// manual corrections to what a vendor is owed: payments rows with direction ADJ (amount = change to payable, + or −)
+const vAdj=vid=>db.payments.filter(p=>p.direction==='ADJ'&&p.vendor_id===vid);
+function vendorDue(vid){const s=vendorSummary()[vid]||{payable:0,paid:0},adj=sum(vAdj(vid),p=>p.amount);return {calc:s.payable,adj,payable:s.payable+adj,paid:s.paid,due:Math.round((s.payable+adj-s.paid)*100)/100}}
+const vendAsg=vid=>db.assignments.filter(a=>(a.vendor_id||(cust(a.customer_id)||{}).vendor_id)===vid);
+const asgDays=(a,from,to)=>db.deliveries.filter(d=>d.assignment_id===a.id&&(!from||d.date>=from)&&(!to||d.date<=to));
+const asgName=a=>{const x=staff(a.staff_id),c=cust(a.customer_id);return `${x?x.name:'Carer'}${x&&x.type?' ('+x.type+')':''} – ${c?c.name:''}`};
+function voucherForm(o={}){
+ const P0=o.edit?pay(o.edit):null,vid0=P0?payVendor(P0):o.vid||(o.cid&&(cust(o.cid)||{}).vendor_id)||(db.vendors[0]||{}).id;
+ if(!db.vendors.length){toast('Add a vendor first');return}
+ let L=P0?vLines(P0).map(l=>({...l})):[];
+ if(!L.length&&!P0){const pool=vendAsg(vid0).filter(a=>!o.cid||a.customer_id===o.cid).filter(a=>!a.end_date||a.end_date>=addDays(today(),-45));pool.slice(0,3).forEach(a=>L.push(lineFor(a)))}
+ modal(P0?'Edit vendor payment':'Pay vendor – payment voucher',`<form id="vpf"><div class="g">
+ <label class="f wide"><span>Vendor</span><select name="vendor_id" id="vp_v">${db.vendors.map(v=>`<option value="${v.id}" ${v.id===vid0?'selected':''}>${esc(v.company||v.name)}</option>`).join('')}${freeOpts(vid0)}</select></label>
+ ${F.t("Vendor's invoice no.",'vinv_no',P0?P0.vinv_no:'',{ph:'as on their bill'})}${F.t("Vendor's invoice date",'vinv_date',P0?P0.vinv_date:'',{type:'date'})}
+ ${F.t("Vendor's invoice amount (₹)",'vinv_amount',P0?P0.vinv_amount:'',{inp:1})}</div>
+ <h4 style="margin:12px 0 6px">Carers and service periods paid for</h4><div class="tw"><table class="sm" id="vp_t"></table></div>
+ <div class="row"><select id="vp_add" style="flex:1"></select><button type="button" class="b s" id="vp_addb">+ Add carer</button></div>
+ <div class="g" style="margin-top:10px">
+ ${F.t('Amount paid (₹)','amount',P0?P0.amount:'',{id:'vp_a',inp:1,req:1})}${F.t('Payment date','date',P0?P0.date:today(),{type:'date',req:1})}
+ ${F.s('Mode','mode',P0?P0.mode:'UPI',PAY_MODES)}${F.t('Reference (UTR / IMPS ref / cheque no.)','ref',P0?P0.ref:'')}
+ ${F.a('Notes','notes',P0?P0.notes:'')}</div><div class="hint" id="vp_h"></div>
+ <div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">${P0?'Save':'Save and make voucher'}</button></div></form>`,
+ {wide:1,mount:()=>{const g=x=>$('#'+x),V=()=>g('vp_v').value;let typed=!!P0;
+  const fillAdd=()=>{g('vp_add').innerHTML=vendAsg(V()).sort((a,b)=>(b.start_date||'')<(a.start_date||'')?-1:1).map(a=>`<option value="${a.id}">${esc(asgName(a))} · ${fmtD(a.start_date)}–${a.end_date?fmtD(a.end_date):'active'}</option>`).join('')||'<option value="">– no carers on duty for this vendor –</option>'};
+  const hint=()=>{const d=vendorDue(V()),own=P0&&payVendor(P0)===V()?Number(P0.amount)||0:0,before=d.due+own,amt=Number(g('vp_a').value)||0;
+   g('vp_h').innerHTML=`Outstanding to this vendor: <b>${inr(before)}</b>${amt?` · after this payment: <b>${inr(before-amt)}</b>`:''}${L.length?` · lines total ${inr(sum(L,l=>l.amount))}`:''}`};
+  const draw=()=>{g('vp_t').innerHTML=`<tr><th>Carer (patient shown here only)</th><th>From</th><th>To</th><th class="n">Days</th><th class="n">Amount ₹</th><th></th></tr>`+(L.map((l,k)=>{const a=asg(l.assignment_id);return `<tr><td>${esc(a?asgName(a):l.carer||'')}</td><td><input type="date" data-k="${k}" data-f="from" value="${esc(l.from)}"></td><td><input type="date" data-k="${k}" data-f="to" value="${esc(l.to)}"></td><td class="n"><input data-k="${k}" data-f="days" inputmode="decimal" style="width:60px" value="${esc(l.days)}"></td><td class="n"><input data-k="${k}" data-f="amount" inputmode="decimal" style="width:100px" value="${esc(l.amount)}"></td><td><button type="button" class="b s d" data-rm="${k}">✕</button></td></tr>`}).join('')||'<tr><td colspan="6" class="m">Add the carers this payment covers.</td></tr>');
+   if(!typed)g('vp_a').value=L.length?Math.round(sum(L,l=>l.amount)*100)/100:'';hint()};
+  g('vp_t').addEventListener('change',e=>{const t=e.target,k=t.dataset.k;if(k==null)return;const l=L[+k];l[t.dataset.f]=t.value;
+   if(t.dataset.f==='from'||t.dataset.f==='to'){const a=asg(l.assignment_id);if(a){const ds=asgDays(a,l.from,l.to);l.days=new Set(ds.map(d=>d.date)).size;l.amount=Math.round(sum(ds,dRate)*100)/100}}
+   l.days=Number(l.days)||0;l.amount=Number(l.amount)||0;draw()});
+  g('vp_t').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){L.splice(+b.dataset.rm,1);draw()}});
+  g('vp_addb').onclick=()=>{const a=asg(g('vp_add').value);if(!a)return;L.push(lineFor(a));draw()};
+  g('vp_v').onchange=()=>{L=[];fillAdd();draw()};g('vp_a').oninput=()=>{typed=true;hint()};
+  fillAdd();draw();
+  $('#vpf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(!(Number(f.amount)>0)){toast('Enter the amount paid');return}
+   const lines=L.map(l=>({assignment_id:l.assignment_id,staff_id:l.staff_id,customer_id:l.customer_id,carer:l.carer,from:l.from,to:l.to,days:Number(l.days)||0,amount:Number(l.amount)||0}));
+   const cids=[...new Set(lines.map(l=>l.customer_id).filter(Boolean))];
+   const row={...(P0||{id:uid(),direction:'OUT',invoice_id:o.iid||''}),...f,lines:lines.length?JSON.stringify(lines):'',customer_id:cids.length===1?cids[0]:cids.length?'':(P0?P0.customer_id:o.cid||'')};
+   if(!row.voucher_no)row.voucher_no=nextVoucherNo(row.date);
+   save('payments',row);closeModal();render();toast(P0?'Vendor payment updated':'Vendor payment recorded');viewVoucher(row.id)}}})}
+function lineFor(a){const x=staff(a.staff_id),t=today(),from=a.start_date||t,to=a.end_date&&a.end_date<t?a.end_date:t;
+ // default period: since the last voucher line for this duty, else the duty start
+ const last=db.payments.filter(p=>p.direction==='OUT').flatMap(vLines).filter(l=>l.assignment_id===a.id).map(l=>l.to).sort().pop();
+ const f=last&&last>=from?addDays(last,1):from,ds=asgDays(a,f,to);
+ return {assignment_id:a.id,staff_id:a.staff_id,customer_id:a.customer_id,carer:x?x.name+(x.type?' ('+x.type+')':''):'',from:f,to:to<f?f:to,days:new Set(ds.map(d=>d.date)).size,amount:Math.round(sum(ds,dRate)*100)/100}}
+function voucherHTML(p){
+ const v=vend(payVendor(p))||{},S=db.settings,A=db.assets||{},L=vLines(p),d=vendorDue(v.id),row=(l,x)=>x?`<tr><td>${l}</td><td>: ${esc(x)}</td></tr>`:'';
+ return `<div class="paper">
+ <div class="hd"><div class="brand">${A.logo?`<img src="${A.logo}" alt="">`:''}<div><b>${esc(S.company)}</b>${S.address?`<div>${esc(S.address).replace(/\n/g,'<br>')}</div>`:''}${S.contact?`<div>${esc(S.contact)}</div>`:''}</div></div>
+ <div class="ti"><h1>PAYMENT VOUCHER</h1><div>Voucher No. <b>${esc(p.voucher_no||'–')}</b></div></div></div>
+ <table class="mt"><tr><td class="l">Voucher Date</td><td><b>: ${fmtD(p.date)}</b></td><td class="l bl">Vendor Invoice No.</td><td><b>: ${esc(p.vinv_no||'–')}</b></td></tr>
+ <tr><td class="l">Payment Date</td><td><b>: ${fmtD(p.date)}</b></td><td class="l bl">Vendor Invoice Date</td><td><b>: ${p.vinv_date?fmtD(p.vinv_date):'–'}${p.vinv_amount!==''&&p.vinv_amount!=null&&Number(p.vinv_amount)?` · ${inr(p.vinv_amount)}`:''}</b></td></tr></table>
+ <div class="cu">Paid To : <b>${esc(v.company||v.name||'')}</b>${v.name&&v.company?` &nbsp;·&nbsp; Contact : ${esc(v.name)}`:''}${v.phone?` &nbsp;·&nbsp; Phone : ${esc(v.phone)}`:''}</div>
+ <div class="rtxt">Paid to <b>${esc(v.company||v.name||'')}</b> the sum of <b>${inWords(p.amount)} (${inr(p.amount)})</b> via <b>${esc(payVia(p))}</b> on ${fmtD(p.date)}${p.vinv_no?` against their Invoice No. <b>${esc(p.vinv_no)}</b>`:''} for care services provided by the carers below.</div>
+ <table class="it"><tr><th style="width:42px">S.No.</th><th>Carer</th><th style="width:190px">Service Period</th><th class="n" style="width:70px">Days</th><th class="n" style="width:120px">Amount</th></tr>
+ ${L.length?L.map((l,k)=>{const x=staff(l.staff_id);return `<tr><td>${k+1}</td><td>${esc(x?x.name+(x.type?' ('+x.type+')':''):l.carer||'')}</td><td>${fmtD(l.from)} to ${fmtD(l.to)}</td><td class="n">${l.days||''}</td><td class="n">${inr(l.amount)}</td></tr>`}).join(''):`<tr><td>1</td><td colspan="3">Care services</td><td class="n">${inr(p.amount)}</td></tr>`}</table>
+ <div class="ft"><div class="lf"><div style="color:#555">Amount Paid In Words</div><b><i>${inWords(p.amount)}</i></b>
+  <div class="bk"><div><div style="margin-bottom:3px"><b>Payment details</b></div><table>
+  <tr><td>Mode of Payment</td><td>: ${esc(ONLINE_MODES.has(p.mode)?'Online payment – '+p.mode:p.mode||'–')}</td></tr>${row(p.mode==='Cheque'?'Cheque No.':'Transaction Ref',p.ref)}<tr><td>Date Paid</td><td>: ${fmtD(p.date)}</td></tr></table></div></div></div>
+ <div class="rt"><table class="tt">${L.length?`<tr><td>Services listed</td><td class="n">${inr(sum(L,l=>l.amount))}</td></tr>`:''}<tr><td><b>Amount Paid</b></td><td class="n"><b>${inr(p.amount)}</b></td></tr><tr><td style="font-size:15px"><b>Outstanding to Vendor</b></td><td class="n" style="font-size:15px"><b>${inr(Math.max(0,d.due))}</b></td></tr></table>
+  <div style="display:flex;justify-content:space-between;gap:10px;margin-top:16px"><div style="text-align:left"><br><br><br>____________________<br><span style="color:#555">Received by (vendor)</span></div><div style="text-align:right"><b>${esc(S.company.toUpperCase())}</b><br><br><br>${esc(S.signatory)}<br><span style="color:#555">Authorized Signature</span></div></div></div></div>
+ <div class="note">This is a computer generated payment voucher. Outstanding shown as on ${fmtD(today())}.</div></div>`}
+function viewVoucher(id){let p=pay(id);if(!p)return;if(!p.voucher_no){p={...p,voucher_no:nextVoucherNo(p.date)};save('payments',p)}
+ modal(esc(p.voucher_no),`<div class="bar"><button class="b p" data-act="vchPdf" data-id="${p.id}">⬇ Download PDF</button><button class="b wa" data-act="sendVch" data-id="${p.id}" style="color:#128c4a;border-color:#bbf7d0;background:#f0fdf4">💬 Send to vendor</button><button class="b" data-act="editPay" data-id="${p.id}">Edit</button></div>
+ <div id="prev" style="overflow:auto"><div id="prevIn" style="transform-origin:0 0">${voucherHTML(p)}</div></div>`,
+ {wide:1,mount:()=>{const w=Math.min(1,($('#prev').clientWidth-2)/794);if(w<1){$('#prevIn').style.transform=`scale(${w})`;$('#prev').style.height=($('#prevIn').firstElementChild.offsetHeight*w+4)+'px'}}})}
+const vchFile=p=>String(p.voucher_no||'voucher').replace(/\//g,'-')+'.pdf';
+async function makeVchPdf(p){const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';host.innerHTML=voucherHTML(p);document.body.appendChild(host);
+ try{return {w:html2pdf().set({margin:0,filename:vchFile(p),image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,x:0,y:0,width:794,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['avoid-all']}}).from(host.firstElementChild)}}
+ finally{setTimeout(()=>host.remove(),20000)}}
+async function vchPdf(id){const p=pay(id);if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}toast('Preparing PDF…');try{const {w}=await makeVchPdf(p);await w.save();toast('PDF downloaded')}catch(e){toast('PDF failed: '+e.message)}}
+async function sendVoucher(id){const p=pay(id),v=vend(payVendor(p))||{};
+ const msg=(db.settings.vchMsg||DEFAULT_SETTINGS.vchMsg).replace(/\{name\}/g,vName(v)).replace(/\{amount\}/g,inr(p.amount)).replace(/\{date\}/g,fmtD(p.date)).replace(/\{vinvoice\}/g,p.vinv_no||'–').replace(/\{ref\}/g,p.ref||'–').replace(/\{voucher\}/g,p.voucher_no||'');
+ if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}toast('Preparing PDF…');
+ try{const {w}=await makeVchPdf(p);const blob=await w.outputPdf('blob');const file=new File([blob],vchFile(p),{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=vchFile(p);a.click();
+  if(intlNum(v.phone)){window.open(waLink(v.phone,v.name,msg),'_blank');toast(`PDF downloaded – attach it in the WhatsApp chat with ${vName(v)}`)}else toast('PDF downloaded – no phone number for this vendor')}
+ catch(e){if(e.name!=='AbortError')toast('Could not send: '+e.message)}}
+// vendor statement: services (past and active), vouchers, corrections, and the outstanding with a manual override
+function vendorLedger(vid){const v=vend(vid);if(!v)return;const d=vendorDue(vid),t=today();
+ const AS=vendAsg(vid).sort((a,b)=>(a.end_date&&a.end_date<t)-(b.end_date&&b.end_date<t)||((b.start_date||'')<(a.start_date||'')?-1:1));
+ const paidFor=a=>sum(db.payments.filter(p=>p.direction==='OUT'),p=>{const L=vLines(p),tot=sum(L,l=>l.amount);return tot?(Number(p.amount)||0)*sum(L.filter(l=>l.assignment_id===a.id),l=>l.amount)/tot:0});
+ const VS=db.payments.filter(p=>p.direction==='OUT'&&payVendor(p)===vid).sort((a,b)=>a.date<b.date?1:-1);
+ modal(`${esc(v.company||v.name)} – vendor ledger`,`<div class="kpis" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+  <div class="kpi"><small>Payable (days delivered)</small><b>${inr0(d.calc)}</b></div><div class="kpi"><small>Manual corrections</small><b>${d.adj?(d.adj>0?'+':'')+inr0(d.adj):'–'}</b></div>
+  <div class="kpi"><small>Paid</small><b>${inr0(d.paid)}</b></div><div class="kpi"><small>Outstanding</small><b>${inr0(d.due)}</b></div></div>
+ <div class="bar"><button class="b p s" data-act="payVendor" data-id="${vid}">+ Pay vendor (voucher)</button><button class="b s" data-act="adjVendor" data-id="${vid}">Override outstanding</button></div>
+ <h3>Services</h3><div class="tw"><table class="sm"><tr><th>Carer</th><th>Patient</th><th>Period</th><th>Status</th><th class="n">Days</th><th class="n">Cost</th><th class="n">Paid</th><th class="n">Due</th></tr>
+ ${AS.map(a=>{const x=staff(a.staff_id),c=cust(a.customer_id),ds=asgDays(a),cost=sum(ds,dRate),pd=paidFor(a),act=!a.end_date||a.end_date>=t;return `<tr><td>${esc(x?x.name:'–')}<div class="m">${esc(x&&x.type||'')}</div></td><td>${esc(c?c.name:'–')}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'…'}</td><td><span class="tag ${act?'g':''}">${act?'Active':'Past'}</span></td><td class="n">${new Set(ds.map(d=>d.date)).size}</td><td class="n">${inr0(cost)}</td><td class="n">${inr0(pd)}</td><td class="n"><b>${inr0(cost-pd)}</b></td></tr>`}).join('')||'<tr><td colspan="8" class="m">No carer duties for this vendor yet.</td></tr>'}</table></div>
+ <p class="m">Paid per carer counts vouchers that list carers; older payments without carer lines count only in the vendor total.</p>
+ <h3>Vouchers</h3><div class="tw"><table class="sm"><tr><th>Voucher</th><th>Vendor invoice</th><th>Carers</th><th class="n">Amount</th><th></th></tr>
+ ${VS.map(p=>vchRow(p,false)).join('')||'<tr><td colspan="5" class="m">No payments yet.</td></tr>'}</table></div>
+ ${vAdj(vid).length?`<h3>Corrections</h3><div class="tw"><table class="sm"><tr><th>Date</th><th class="n">Change</th><th>Reason</th><th></th></tr>${vAdj(vid).map(p=>`<tr><td>${fmtD(p.date)}</td><td class="n">${p.amount>0?'+':''}${inr(p.amount)}</td><td>${esc(p.notes)}</td><td class="n"><button class="b s d" data-act="delAdj" data-id="${p.id}" data-v="${vid}">✕</button></td></tr>`).join('')}</table></div>`:''}`,{wide:1})}
+function vchRow(p,showVendor){const v=vend(payVendor(p))||{},L=vLines(p);return `<tr><td><b>${esc(p.voucher_no||'–')}</b><div class="m">${fmtD(p.date)} · ${esc(p.mode)}${p.ref?' '+esc(p.ref):''}</div></td>${showVendor?`<td>${esc(v.company||v.name||'–')}</td>`:''}<td>${esc(p.vinv_no||'–')}${p.vinv_date?`<div class="m">${fmtD(p.vinv_date)}</div>`:''}</td><td>${L.map(l=>{const x=staff(l.staff_id);return `${esc(x?x.name:l.carer||'')} <span class="m">${fmtD(l.from)}–${fmtD(l.to)}</span>`}).join('<br>')||'<span class="m">–</span>'}</td><td class="n">${inr(p.amount)}</td>
+ <td class="n" style="white-space:nowrap"><button class="b s" data-act="viewVch" data-id="${p.id}">View</button> <button class="b s" data-act="editPay" data-id="${p.id}">Edit</button> <button class="b s wa" data-act="sendVch" data-id="${p.id}">Share</button></td></tr>`}
+function adjVendor(vid){const d=vendorDue(vid),v=vend(vid)||{};
+ modal('Override outstanding',`<form id="adf"><p class="m">${esc(v.company||v.name)}: worked out from days delivered <b>${inr(d.calc+d.adj-d.paid)}</b>${d.adj?` (includes earlier corrections of ${inr(d.adj)})`:''}. Enter what you actually owe today; the difference is saved as a correction you can see and remove.</p><div class="g">
+ ${F.t('Correct outstanding today (₹)','due',Math.round(d.due*100)/100,{inp:1,req:1})}${F.t('Date','date',today(),{type:'date'})}</div>${F.a('Reason (e.g. agreed rate change, days disputed)','notes','')}
+ <div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{$('#adf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target),delta=Math.round(((Number(f.due)||0)-d.due)*100)/100;if(!delta){closeModal();return}
+  save('payments',{id:uid(),direction:'ADJ',vendor_id:vid,customer_id:'',invoice_id:'',date:f.date||today(),amount:delta,mode:'',ref:'',notes:f.notes||'Manual override'});closeModal();render();vendorLedger(vid);toast('Outstanding updated')}}})}
+
 /* ============ LEDGER ============ */
 function rLedger(){
  const rows=db.customers.map(c=>[c,stats(c)]);const T=k=>sum(rows,r=>r[1][k]);const vs=vendorSummary();
  $('#view').innerHTML=`<h2>Ledger</h2>
  <div class="lg2"><div><h3>Customer / vendor</h3><div class="tw"><table class="sm"><tr><th>Customer / vendor</th><th class="n">Billed</th><th class="n">Received</th><th class="n">Due from customer</th><th class="n">Vendor payable</th><th class="n">Paid to vendor</th><th class="n">Due to vendor</th><th class="n">Net margin</th><th class="n">Cash in hand</th></tr>
- ${rows.map(([c,s])=>`<tr style="cursor:pointer" data-act="ledgerDetail" data-id="${c.id}"><td><b>${esc(c.name)}</b><div class="m">${esc((vend(c.vendor_id)||{}).company||'–')}${s.ubDays?` · <span style="color:var(--warn)">${s.ubDays} days not yet billed</span>`:''}</div></td><td class="n">${inr0(s.invoiced)}</td><td class="n">${inr0(s.received)}</td><td class="n">${inr0(s.recv)}</td><td class="n">${inr0(s.payable)}</td><td class="n">${inr0(s.vpaid)}</td><td class="n">${inr0(s.vdue)}</td><td class="n"><b>${inr0(s.margin)}</b></td><td class="n">${inr0(s.cash)}</td></tr>`).join('')||'<tr><td colspan="9" class="m">No data yet.</td></tr>'}
+ ${rows.map(([c,s])=>`<tr style="cursor:pointer" data-act="ledgerDetail" data-id="${c.id}"><td><b>${esc(c.name)}</b><div class="m">${esc((vend(c.vendor_id)||{}).company||'–')}${s.ubDays?` · <span style="color:var(--warn)">${s.ubDays} days not yet billed</span>`:''}</div></td><td class="n">${inr0(s.invoiced)}</td><td class="n">${inr0(s.received)}</td><td class="n">${inr0(s.recv)}</td><td class="n">${inr0(s.payable)}</td><td class="n">${inr0(s.vpaid)}</td><td class="n">${inr0(s.vdue)}</td><td class="n"><b>${inr0(s.margin)}</b></td><td class="n">${inr0(s.cash)}</td></tr>${db.payments.filter(p=>p.direction==='IN'&&p.customer_id===c.id).sort((a,b)=>a.date<b.date?-1:1).map(p=>`<tr class="rcr"><td colspan="9"><div class="row" style="margin:0;align-items:center;justify-content:flex-end"><span class="m" style="flex:1">🧾 ${esc(p.receipt_no||'Receipt')} · ${fmtD(p.date)} · ${inr(p.amount)} · ${esc(p.mode)}${p.ref?' '+esc(p.ref):''}</span><button class="b s" data-act="viewRcpt" data-id="${p.id}">View</button><button class="b s" data-act="editPay" data-id="${p.id}">Edit</button><button class="b s wa" data-act="sendRcpt" data-id="${p.id}">Share</button></div></td></tr>`).join('')}`).join('')||'<tr><td colspan="9" class="m">No data yet.</td></tr>'}
  <tr class="tot"><td>Total</td>${['invoiced','received','recv','payable','vpaid','vdue','margin','cash'].map(k=>`<td class="n">${inr0(T(k))}</td>`).join('')}</tr></table></div>
 </div>
  <div><h3>Payable by vendor (all customers)</h3><div class="tw"><table class="sm"><tr><th>Vendor</th><th class="n">Payable</th><th class="n">Paid</th><th class="n">Due</th></tr>
- ${Object.entries(vs).map(([id,x])=>`<tr><td>${esc((vend(id)||{}).company||(vend(id)||{}).name||id)}</td><td class="n">${inr(x.payable)}</td><td class="n">${inr(x.paid)}</td><td class="n"><b>${inr(x.payable-x.paid)}</b></td></tr>`).join('')||'<tr><td colspan="4" class="m">Nothing yet.</td></tr>'}</table></div></div></div>
+ ${Object.keys(vs).map(id=>{const x=vendorDue(id);return `<tr style="cursor:pointer" data-act="vendLedger" data-id="${id}"><td>${esc((vend(id)||{}).company||(vend(id)||{}).name||id)}</td><td class="n">${inr0(x.payable)}</td><td class="n">${inr0(x.paid)}</td><td class="n"><b>${inr0(x.due)}</b></td></tr>`}).join('')||'<tr><td colspan="4" class="m">Nothing yet.</td></tr>'}</table></div><p class="m">Tap a vendor for services, vouchers and to override the outstanding.</p></div></div>
+ <h3>Vendor vouchers</h3><div class="bar"><span class="sp"></span><button class="b p s" data-act="payVendor" data-id="">+ Pay vendor (voucher)</button></div>
+ <div class="tw"><table class="sm"><tr><th>Voucher</th><th>Vendor</th><th>Vendor invoice</th><th>Carers</th><th class="n">Amount</th><th></th></tr>${db.payments.filter(p=>p.direction==='OUT').sort((a,b)=>a.date<b.date?1:-1).map(p=>vchRow(p,true)).join('')||'<tr><td colspan="6" class="m">No vendor payments yet.</td></tr>'}</table></div>
  <h3>All payments</h3><div class="tw"><table class="sm"><tr><th>Date</th><th>Type</th><th>Customer</th><th>Vendor</th><th>Invoice</th><th class="n">Amount</th><th>Reference</th><th></th></tr>
- ${[...db.payments].sort((a,b)=>a.date<b.date?1:-1).map(p=>{const c=cust(p.customer_id),i=inv(p.invoice_id),v=vend(p.vendor_id||(c||{}).vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To vendor'}</span></td><td>${esc(c?c.name:'–')}</td><td>${p.direction==='OUT'?esc(v?(v.company||v.name):'–'):'–'}</td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div></td><td class="n">${p.direction==='IN'?`<button class="b s" data-act="viewRcpt" data-id="${p.id}">🧾 Receipt</button> `:''}<button class="b s" data-act="editPay" data-id="${p.id}">Edit</button> <button class="b s d" data-act="delPay" data-id="${p.id}">✕</button></td></tr>`}).join('')||'<tr><td colspan="8" class="m">No payments recorded.</td></tr>'}</table></div>`}
+ ${db.payments.filter(p=>p.direction!=='ADJ').sort((a,b)=>a.date<b.date?1:-1).map(p=>{const c=cust(p.customer_id),i=inv(p.invoice_id),v=vend(p.vendor_id||(c||{}).vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To vendor'}</span></td><td>${esc(c?c.name:'–')}</td><td>${p.direction==='OUT'?esc(v?(v.company||v.name):'–'):'–'}</td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div></td><td class="n">${p.direction==='IN'?`<button class="b s" data-act="viewRcpt" data-id="${p.id}">🧾 Receipt</button> `:`<button class="b s" data-act="viewVch" data-id="${p.id}">🧾 Voucher</button> `}<button class="b s" data-act="editPay" data-id="${p.id}">Edit</button> <button class="b s d" data-act="delPay" data-id="${p.id}">✕</button></td></tr>`}).join('')||'<tr><td colspan="8" class="m">No payments recorded.</td></tr>'}</table></div>`}
 function ledgerDetail(id){
  const c=cust(id),s=stats(c),invs=db.invoices.filter(i=>i.customer_id===id).sort((a,b)=>a.period_from<b.period_from?-1:1);
  const linked=sum(invs,invVendorPaid),unl=s.vpaid-linked;
@@ -1638,6 +1756,7 @@ function rSettings(){
  <label class="f wide"><span>Payment receipt message ({name}, {amount}, {date}, {invoice}, {balance}, {receipt})</span><textarea name="rcptMsg" rows="3">${esc(S.rcptMsg)}</textarea></label>
  <label class="f wide"><span>Vendor requirement message ({name} = vendor name, {requirement})</span><textarea name="vendorMsg" rows="3">${esc(S.vendorMsg)}</textarea></label>
  <label class="f wide"><span>Vendor reminder message, sent the next day ({name}, {requirement})</span><textarea name="vendorRemind" rows="3">${esc(S.vendorRemind)}</textarea></label>
+ <label class="f wide"><span>Vendor payment voucher message ({name}, {amount}, {date}, {vinvoice}, {ref}, {voucher})</span><textarea name="vchMsg" rows="3">${esc(S.vchMsg)}</textarea></label>
  ${F.t('Vendors picked per WhatsApp batch','vendorBatch',S.vendorBatch||10,{type:'number'})}
  ${F.s('On Android phones open','waBiz',S.waBiz===false?'no':'yes',[['yes','WhatsApp Business'],['no','Normal WhatsApp']])}
  ${F.s('Year starts in (dashboard quarter / year)','fyStart',S.fyStart||4,MON.map((x,i)=>[i+1,x+(i===3?' (Indian financial year)':'')]))}
@@ -1662,7 +1781,7 @@ function rSettings(){
  <h3>Data</h3><div class="bar"><button class="b" data-act="backup">⬇ Download backup (JSON)</button>${store.mode==='local'?'<button class="b" data-act="restore">⬆ Restore backup</button>':''}<button class="b d" data-act="signout">Disconnect this device</button>${isMaster()?'<button class="b d" data-act="signoutAll">Sign out all devices</button>':''}</div>
  <p class="m">Mode: ${store.mode==='local'?'data stored only in this browser':'synced to your Google Sheet'}. Vendor phone numbers and customer details are never stored in the website code itself.</p>`;
  $('#sf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
-  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,careUrl:normUrl(f.careUrl,CARE_URL_DEF),officeUrl:normUrl(f.officeUrl,OFFICE_URL_DEF),invMsg:f.invMsg,intakeMsg:f.intakeMsg,rcptMsg:f.rcptMsg||DEFAULT_SETTINGS.rcptMsg,vendorMsg:f.vendorMsg||DEFAULT_SETTINGS.vendorMsg,vendorRemind:f.vendorRemind||DEFAULT_SETTINGS.vendorRemind,vendorBatch:+f.vendorBatch||10,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,chartStart:f.chartStart===''?9:+f.chartStart,logsSheet:(f.logsSheet||'').trim(),icuLines:String(f.icuLines||'').split(',').map(x=>x.trim()).filter(Boolean),ranges:Object.fromEntries(Object.keys(RNG_DEF).map(k=>{const g=(x,i,j)=>{const v=String(f[`rg_${k}_${x}`]??'').trim();return v===''||isNaN(+v)?RNG_DEF[k][j][i]:+v};return [k,{n:[g('n0',0,'n'),g('n1',1,'n')],a:[g('a0',0,'a'),g('a1',1,'a')]}]})),
+  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,careUrl:normUrl(f.careUrl,CARE_URL_DEF),officeUrl:normUrl(f.officeUrl,OFFICE_URL_DEF),invMsg:f.invMsg,intakeMsg:f.intakeMsg,rcptMsg:f.rcptMsg||DEFAULT_SETTINGS.rcptMsg,vendorMsg:f.vendorMsg||DEFAULT_SETTINGS.vendorMsg,vendorRemind:f.vendorRemind||DEFAULT_SETTINGS.vendorRemind,vendorBatch:+f.vendorBatch||10,vchMsg:f.vchMsg||DEFAULT_SETTINGS.vchMsg,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,chartStart:f.chartStart===''?9:+f.chartStart,logsSheet:(f.logsSheet||'').trim(),icuLines:String(f.icuLines||'').split(',').map(x=>x.trim()).filter(Boolean),ranges:Object.fromEntries(Object.keys(RNG_DEF).map(k=>{const g=(x,i,j)=>{const v=String(f[`rg_${k}_${x}`]??'').trim();return v===''||isNaN(+v)?RNG_DEF[k][j][i]:+v};return [k,{n:[g('n0',0,'n'),g('n1',1,'n')],a:[g('a0',0,'a'),g('a1',1,'a')]}]})),
    bank:{name:f.b_name,bank:f.b_bank,branch:f.b_branch,account:f.b_account,ifsc:f.b_ifsc,swift:f.b_swift},rates:{}};
   Object.keys(SVC).forEach(k=>{n.rates[k]={};['vendor','short','long'].forEach(x=>{const v=f[`r_${k}_${x}`];n.rates[k][x]=v===''?'':Number(v)})});
   db.settings=n;saveSettings();toast('Settings saved')};
@@ -2350,7 +2469,7 @@ const A={
  ordClose:d=>{const o=ord(d.id);if(d.v==='Yes'&&!confirm('Close this order? It moves to Closed once all its invoices are paid.'))return;save('orders',{...o,closed:d.v,end_date:d.v==='Yes'?(o.end_date&&o.end_date<=today()?o.end_date:today()):o.end_date});render();viewOrder(o.id)},
  ctab:d=>openCust(d.id,d.k),custDetails:d=>custDetails(d.id),
  pinEdit:d=>{const c=cust(d.id);const t=prompt('Important note (shown at the top of this customer). Leave empty to remove.',c.pinned_note||'');if(t===null)return;save('customers',{...c,pinned_note:t.trim()});openCust(c.id)},
- payOutV:d=>paymentForm('OUT',null,d.id,d.v),
+ payOutV:d=>voucherForm({iid:d.id,vid:d.v}),
  adminCare:d=>adminCare(d.id),carerLink:d=>linkForm(d.id),
  csec:d=>{careUI.sec=d.k;careUI.edit='';careRender();if(CK.mode==='carer')setTimeout(()=>tipsStart('sec_'+d.k),250)},tipsReplay:()=>{['carer','sec_vitals','sec_care','sec_family','sec_report'].forEach(k=>localStorage.removeItem('ssc_tip_'+k));careUI.sec='family';careRender();setTimeout(()=>tipsStart('carer'),200)},cedit:d=>{careUI.edit=d.id||'';careUI.sec='vitals';careRender();const f=$('#cvf');if(f)f.scrollIntoView({block:'center'})},
  cchart:d=>{careUI.chart=d.k;if(CK.mode==='carer')localStorage.setItem('ssc_chart_'+CK.duty.id,d.k);careRender()},
@@ -2369,9 +2488,11 @@ const A={
  newInv:d=>invoiceForm(d.id||null,null,d.o||null),editInv:d=>invoiceForm(null,d.id),viewInv:d=>viewInvoice(d.id),
  pdf:d=>downloadPdf(d.id),sharePdf:d=>sharePdf(d.id),sendInv:d=>sendInvoice(d.id),
  sendIntake:d=>sendIntake(d.id),capIntake:d=>captureIntake(d.id||null),capIntakeC:d=>captureIntake(null,d.id),
- payIn:d=>d.inv?paymentForm('IN',null,d.id):paymentForm('IN',d.id),payOut:d=>paymentForm('OUT',d.id),
+ payIn:d=>d.inv?paymentForm('IN',null,d.id):paymentForm('IN',d.id),payOut:d=>voucherForm({cid:d.id}),
  delPay:d=>confirmDo('Delete this payment record?',()=>{remove('payments',d.id);render()}),
- editPay:d=>paymentForm(null,null,null,null,d.id),viewRcpt:d=>viewReceipt(d.id),rcptPdf:d=>rcptPdf(d.id),sendRcpt:d=>sendReceipt(d.id),
+ editPay:d=>(pay(d.id)||{}).direction==='OUT'?voucherForm({edit:d.id}):paymentForm(null,null,null,null,d.id),
+ viewVch:d=>viewVoucher(d.id),vchPdf:d=>vchPdf(d.id),sendVch:d=>sendVoucher(d.id),payVendor:d=>voucherForm({vid:d.id}),adjVendor:d=>adjVendor(d.id),vendLedger:d=>vendorLedger(d.id),
+ delAdj:d=>confirmDo('Remove this correction?',()=>{remove('payments',d.id);render();vendorLedger(d.v)}),viewRcpt:d=>viewReceipt(d.id),rcptPdf:d=>rcptPdf(d.id),sendRcpt:d=>sendReceipt(d.id),
  newReq:d=>reqForm(null,d.ref?{ref:d.ref,ref_id:d.id}:null),editReq:d=>reqForm(d.id),openReq:d=>{oq={req:d.id,ids:[],area:null,all:false,pick:null};render()},reqBack:()=>{oq.req='';render()},
  oqPick:d=>{oq.pick=+d.n?null:{req:oq.req,set:new Set()};render()},
  orNoResp:d=>{const o=db.outreach.find(x=>x.id===d.id);if(o){save('outreach',{...o,status:'No response',updated:nowStamp()});render()}},
