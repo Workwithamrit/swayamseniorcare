@@ -17,7 +17,7 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 14;
+var API_VERSION = 15;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
@@ -25,7 +25,7 @@ var SCHEMA = {
   customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on'],
   deliveries: ['id','customer_id','date','shifts','assignment_id'],
   invoices: ['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
-  payments: ['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
+  payments: ['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id','receipt_no','payer'],
   staff: ['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on','carer_id','passkey'],
   assignments: ['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes','link','link_on','interval','chart'],
   feedback: ['id','customer_id','date','source','stage','staff_id','vendor_id','r1','r2','r3','r4','r5','overall','decision','comment','action'],
@@ -36,6 +36,9 @@ var SCHEMA = {
   care_logs: ['id','customer_id','assignment_id','staff_id','kind','chart','created','edited','temp','temp_unit','pulse','rr','bp','spo2','o2','cbg','insulin','iv','po','drain','urine','notes','task','bowel','mood','appetite','sleep','mobility','signed','ettt','cline','foley','rt','stool','pos','tags','carer','intv','deleted','deleted_by'],
   vendor_offerings: ['id','vendor_id','service','name','uom','price','notes'],
   files: ['id','owner','owner_id','name','mime','size','drive_id','created','by','notes'],
+  // WhatsApp vendor queue: one requirement, many vendor messages (status Sent / Interested / Declined / No response)
+  vendor_reqs: ['id','created','ref','ref_id','service','pgender','age','condition','shift','cgender','special','message','status','area'],
+  outreach: ['id','req_id','vendor_id','sent_at','status','remind_on','reminded_at','updated','notes'],
   settings: ['id','json']
 };
 
@@ -694,6 +697,8 @@ var CONFIG_ABOUT = {
   fyStart: ['Business', 'First month of the financial year (1-12)'], yearStart: ['Business', 'First month of the year view (1-12)'],
   waBiz: ['WhatsApp', 'Use WhatsApp Business on phones'], waMsg: ['WhatsApp', 'Opening message for Call / WhatsApp'],
   invMsg: ['WhatsApp', 'Message sent with an invoice'], intakeMsg: ['WhatsApp', 'Lead intake form message'],
+  rcptMsg: ['WhatsApp', 'Message sent with a payment receipt'], vendorMsg: ['WhatsApp', 'Vendor requirement message'],
+  vendorRemind: ['WhatsApp', 'Vendor reminder message (next day)'], vendorBatch: ['WhatsApp', 'Vendors picked per batch'],
   chartStart: ['Care', 'Hour the care chart day starts (0-23)'], logsSheet: ['Care', 'Care logs Google Sheet link'],
   icuLines: ['Care', 'Values offered for ICU lines'], careUrl: ['Apps', 'Swayam Care address (carers, care team, family links)'],
   officeUrl: ['Apps', 'Swayam Office address'], catalog: ['Services', 'Service list'], uoms: ['Services', 'Units of measure']
