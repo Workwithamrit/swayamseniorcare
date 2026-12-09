@@ -203,6 +203,8 @@ table.sm{font-size:13px}
 /* Invoice paper */
 .paper{width:794px;background:#fff;color:#111;border:1px solid #888;font:12.5px/1.5 "Segoe UI",system-ui,Arial,sans-serif}
 .paper *{box-sizing:border-box}
+.paper .ack{display:flex;align-items:center;justify-content:space-between;margin:10px 20px;padding:8px 14px;border:2px solid #15803d;border-radius:6px;color:#15803d;background:#f0fdf4}.paper .ack span{font-weight:800;font-size:16px;letter-spacing:.06em}.paper .ack small{font-size:12px;font-weight:600}
+.paper .rtxt{padding:10px 20px;line-height:1.7;border-bottom:1px solid #888}
 .paper table{width:100%;border-collapse:collapse;border:0;border-radius:0;background:#fff;font-size:12.5px}
 .paper td,.paper th{padding:5px 8px;line-height:1.5;vertical-align:top;border:0}
 .paper .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid #888;gap:14px}
@@ -287,7 +289,9 @@ const SCHEMA={
  customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on'],
  deliveries:['id','customer_id','date','shifts','assignment_id'],
  invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
- payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id'],
+ payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id','receipt_no','payer'],
+ vendor_reqs:['id','created','ref','ref_id','service','pgender','age','condition','shift','cgender','special','message','status','area'],
+ outreach:['id','req_id','vendor_id','sent_at','status','remind_on','reminded_at','updated','notes'],
  staff:['id','vendor_id','name','type','gender','age','phone','alt_phone','aadhaar','address','languages','religion','food','exp_years','emergency_name','emergency_phone','status','joined','notes','photo','id_front','id_back','prof_link','prof_on','carer_id','passkey'],
  assignments:['id','customer_id','staff_id','vendor_id','shift','start_date','end_date','rate_vendor','notes','link','link_on','interval','chart'],
  feedback:['id','customer_id','date','source','stage','staff_id','vendor_id','r1','r2','r3','r4','r5','overall','decision','comment','action'],
@@ -313,11 +317,15 @@ DEFAULT_SETTINGS.rates.GDA={vendor:900,short:1400,long:1350};
 Object.assign(DEFAULT_SETTINGS,{careUrl:'https://carerwithswayam.vercel.app/',officeUrl:'https://swayamseniorcare.vercel.app/',waMsg:'Hello {name}, this is Swayam Senior Care. ',waBiz:true,fyStart:4,
  invMsg:'Hi {name}, Please find the Invoice for service {start} to {end} for {total}. Please share a screenshot of payment once completed.\n\nThanks for choosing Team Swayam for Care',
  uoms:[],catalog:[],
+ rcptMsg:'Hi {name}, we acknowledge with thanks your payment of {amount} received on {date} towards invoice {invoice}. Balance remaining: {balance}. Please find receipt {receipt} attached.\n\nThanks for choosing Team Swayam for Care',
+ vendorMsg:"Hi {name}, Amrit here from Swayam Senior Care. I'm currently looking for a {requirement}. Please let me know if you have a profile that you can share.",
+ vendorRemind:"Hi {name}, following up on my message yesterday. I'm still looking for a {requirement}. Please let me know if you have a profile that you can share.",
+ vendorBatch:10,
  intakeMsg:'Hello{name}, greetings from Team Swayam. To plan the right care, please reply to this message with these details:\n\n{form}\n\nThank you.'});
 
 /* ============ data layer (local device or Google Sheet via Apps Script) ============ */
 const store={mode:'',url:'',token:''};let cfgGap=false;
-let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],vendor_offerings:[],files:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
+let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],vendor_offerings:[],files:[],vendor_reqs:[],outreach:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
 let queue=Promise.resolve();
 const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.innerHTML=(/^Saving/.test(t)?'<i class="spn"></i>':'')+esc(t);e.style.background=c||''}});soLock()};
 // while changes are still being saved, sign out is held so nothing is lost
@@ -325,7 +333,7 @@ const saving=()=>(typeof obq!=='undefined'&&obq.length)||(typeof cq!=='undefined
 const nCh=n=>n+(n>1?' changes':' change');
 function soLock(){const b=!!saving();document.querySelectorAll('[data-act=signout],[data-act=carerOut],[data-act=lockReset]').forEach(x=>{x.classList.toggle('busy',b);x.title=b?'Saving, please wait':''})}
 function holdOut(){if(!saving())return false;toast('Saving, please wait. Sign out works once everything is saved.');return true}
-let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=14;
+let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=15;
 // Master signed out every device: drop this device's sign-in and start again
 function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
 const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
@@ -509,10 +517,10 @@ const IC={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',leads:'<pat
  contacts:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3"/>',staff:'<circle cx="12" cy="7" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
  invoices:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',ledger:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',feedback:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
  vendors:'<path d="M3 9l2-5h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
- menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',care:'<path d="M3 12h4l2-5 4 10 2-5h6"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 3.5-6 7-6s6 2 7 6"/><path d="M17 4l2 2 3-3"/>'};
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',outreach:'<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 10h6M9 13.5h4"/>',care:'<path d="M3 12h4l2-5 4 10 2-5h6"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 3.5-6 7-6s6 2 7 6"/><path d="M17 4l2 2 3-3"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
-const TABS=[['home','Dashboard'],['care','Care dashboard'],['me','Account'],['leads','Leads'],['sources','Sources'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['staff','Carers'],['feedback','Feedback'],['settings','Settings']];
-const NAVG=()=>[['Work',['home',...(careOn()?['care']:[]),'leads','orders','customers','contacts','sources']],['Money',['invoices','ledger']],['Team',['vendors','staff','feedback']],['',['settings']]];
+const TABS=[['home','Dashboard'],['care','Care dashboard'],['me','Account'],['leads','Leads'],['sources','Sources'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['outreach','Vendor outreach'],['staff','Carers'],['feedback','Feedback'],['settings','Settings']];
+const NAVG=()=>[['Work',['home',...(careOn()?['care']:[]),'leads','orders','customers','contacts','sources']],['Money',['invoices','ledger']],['Team',['vendors','outreach','staff','feedback']],['',['settings']]];
 const TL=Object.fromEntries(TABS);
 function shell(){document.body.classList.add('in');showFail();$('#app').classList.add('in');$('#menuBtn').style.visibility='visible';
  const CT=isCareTeam(),NG=CT?[['Care',['care','customers','staff']],['',['me']]]:NAVG();
@@ -533,7 +541,7 @@ function applyGo(){const g=GO;GO='';if(!g)return;if(location.search)history.repl
  if(!m[g]||(g==='invoices'&&isCareTeam())||(g==='lead'&&isCareTeam()))return;tab=m[g];render();if(g==='lead')leadForm()}
 function render(){document.body.classList.remove('drawer');
  document.querySelectorAll('#nav button,#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#ttl').textContent=tl(tab)||'Swayam Senior Care';
- ({care:rCare,me:rMe,home:rHome,leads:rLeads,sources:rSources,orders:rOrders,customers:()=>isCareTeam()?rPatients():rCustomers(),contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,settings:rSettings})[tab]();labelTables($('#view'))}
+ ({care:rCare,me:rMe,home:rHome,leads:rLeads,sources:rSources,orders:rOrders,customers:()=>isCareTeam()?rPatients():rCustomers(),contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,outreach:rOutreach,settings:rSettings})[tab]();labelTables($('#view'))}
 /* phones: tables turn into cards; each cell gets its column name */
 function labelTables(root){root.querySelectorAll('table').forEach(t=>{if(t.closest('.paper'))return;t.classList.add('rt');
  const hr=[...t.rows].find(r=>r.querySelector('th'));if(!hr)return;hr.classList.add('thr');const H=[];[...hr.cells].forEach(c=>{for(let i=0;i<(c.colSpan||1);i++)H.push(i?'':c.textContent.trim())});
@@ -627,6 +635,7 @@ function rHome(){
  ${leadPanels(R)}
  ${(()=>{const fu=[...db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)).map(l=>['lead',l,nextFU('lead',l.id)]),...db.sources.filter(s=>s.active!=='No').map(s=>['src',s,nextFU('src',s.id)])].filter(x=>x[2]&&x[2]<=t).sort((a,b)=>a[2]<b[2]?-1:1);
   return fu.length?`<h3>Follow-ups due</h3><div class="cards">${fu.map(([k,x,dd])=>`<div class="card"><h4>${esc(x.name)} <span class="tag ${k==='lead'?leadTag(x.status):'src'}">${k==='lead'?esc(x.status):'Partner'}</span></h4><div class="m">Follow up ${fmtD(dd)}${dd<t?' (overdue)':''}${(acts(k,x.id)[0]||{}).text?' · '+esc(acts(k,x.id)[0].text):''}</div><div class="row"><button class="b s p" data-act="${k==='lead'?'openLead':'openSource'}" data-id="${x.id}">Open</button>${callWa(k==='lead'?(x.phone||x.nok_phone):x.phone,x.name,true,k,x.id)}</div></div>`).join('')}</div>`:''})()}
+ ${remindDue().length?`<h3>Vendor reminders due</h3><div class="cards"><div class="card"><h4>⏰ ${remindDue().length} vendor${remindDue().length>1?'s':''} to remind on WhatsApp</h4><div class="m">Messaged yesterday or earlier, no reply marked yet.</div><div class="row"><button class="b s p" data-act="tab" data-t="outreach">Open vendor outreach</button></div></div></div>`:''}
  <h3>To do</h3>
  ${td.length?`<div class="cards">${td.map(([m,c,k,act,lab])=>`<div class="card"><h4>${esc(c.name)}</h4><div class="m">${esc(m)}</div><div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${act?`<button class="b s" data-act="${act}" data-id="${c.id}">${lab}</button>`:''}</div></div>`).join('')}</div>`:'<p class="m">Nothing pending. 🎉</p>'}
  <h3>Quick add</h3><div class="bar"><button class="b p" data-act="addLead">+ New lead</button><button class="b" data-act="newOrder">+ New order</button><button class="b" data-act="addVendor">+ New vendor</button><button class="b" data-act="addStaff">+ New carer</button><button class="b" data-act="newInv">+ New invoice</button></div>`}
@@ -1053,7 +1062,7 @@ function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
   const invs=db.invoices.filter(i=>i.customer_id===id).sort((a,b)=>a.date<b.date?1:-1),pays=db.payments.filter(p=>p.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
   body=`<div class="bar"><button class="b p s" data-act="newInv" data-id="${id}">+ Invoice</button><button class="b s" data-act="payIn" data-id="${id}">+ Customer payment</button><button class="b s" data-act="payOut" data-id="${id}">+ Vendor payment</button><button class="b s" data-act="ledgerDetail" data-id="${id}">Customer vs vendor</button></div>
   <h3>Invoices</h3>${invs.length?`<div class="tw"><table class="sm"><tr><th>No.</th><th>Order</th><th>Period</th><th class="n">Amount</th><th class="n">Paid</th><th>Status</th><th></th></tr>${invs.map(i=>{const [st,k]=invStatus(i),o=ord(i.order_id);return `<tr><td>${esc(i.number)}<div class="m">${fmtD(i.date)}</div></td><td>${o?esc(o.number):'–'}</td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(invPaid(i.id))}</td><td><span class="tag ${k}">${st}</span></td><td class="n"><button class="b s" data-act="viewInv" data-id="${i.id}">View / PDF</button></td></tr>`}).join('')}</table></div>`:'<p class="m">No invoices yet.</p>'}
-  <h3>Payments</h3>${pays.length?`<div class="tw"><table class="sm"><tr><th>Date</th><th>Type</th><th>Invoice</th><th class="n">Amount</th><th>Reference</th></tr>${pays.map(p=>{const i=inv(p.invoice_id),vv=vend(p.vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To '+esc(vv?(vv.company||vv.name):'vendor')}</span></td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div></td></tr>`}).join('')}</table></div>`:'<p class="m">No payments yet.</p>'}`}
+  <h3>Payments</h3>${pays.length?`<div class="tw"><table class="sm"><tr><th>Date</th><th>Type</th><th>Invoice</th><th class="n">Amount</th><th>Reference</th></tr>${pays.map(p=>{const i=inv(p.invoice_id),vv=vend(p.vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To '+esc(vv?(vv.company||vv.name):'vendor')}</span></td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div>${p.direction==='IN'?`<button class="b s" data-act="viewRcpt" data-id="${p.id}">🧾 Receipt</button>`:''}</td></tr>`}).join('')}</table></div>`:'<p class="m">No payments yet.</p>'}`}
  else if(custTab==='notes'){
   const la=L?acts('lead',L.id):[];
   body=`<div class="panel">${actLog('cust',id,la.length?`<h4 style="margin-top:14px">Before onboarding (lead)</h4>${la.map(a=>`<div class="ti2"><b>${esc(a.kind)}</b> <span class="m">${fmtD(a.date.slice(0,10))}</span>${a.text?`<div>${esc(a.text)}</div>`:''}</div>`).join('')}`:'')}</div>`}
@@ -1284,7 +1293,8 @@ function invoiceHTML(i){
  <div class="note">This is a computer generated invoice and does not require a signature</div></div>`}
 function viewInvoice(id){
  const i=inv(id);if(!i)return;
- modal(esc(i.number),`<div class="bar"><button class="b p" data-act="pdf" data-id="${id}">⬇ Download PDF</button><button class="b wa" data-act="sendInv" data-id="${id}" style="color:#128c4a;border-color:#bbf7d0;background:#f0fdf4">💬 Send to ${nokOf(cust(i.customer_id)||{}).phone?'NOK':'customer'}</button><button class="b" data-act="payIn" data-id="${id}" data-inv="1">+ Record payment</button><button class="b" data-act="editInv" data-id="${id}">Edit</button></div>
+ modal(esc(i.number),`<div class="bar"><button class="b p" data-act="pdf" data-id="${id}">⬇ Download PDF</button><button class="b wa" data-act="sendInv" data-id="${id}" style="color:#128c4a;border-color:#bbf7d0;background:#f0fdf4">💬 Send to ${nokOf(cust(i.customer_id)||{}).phone?'NOK':'customer'}</button>${invStatus(i)[0]!=='Paid'?`<button class="b" data-act="payIn" data-id="${id}" data-inv="1">✓ Mark as paid</button>`:''}<button class="b" data-act="editInv" data-id="${id}">Edit</button></div>
+ ${invPays(id).length?`<div class="panel" style="margin-bottom:10px"><b>Payments received</b>${invPays(id).map(p=>`<div class="r" style="display:flex;gap:8px;align-items:center;padding:4px 0"><span style="flex:1">${fmtD(p.date)} · ${inr(p.amount)} · ${esc(p.mode)}${p.ref?' '+esc(p.ref):''}${p.receipt_no?`<div class="m">${esc(p.receipt_no)}</div>`:''}</span><button class="b s" data-act="viewRcpt" data-id="${p.id}">🧾 Receipt</button></div>`).join('')}</div>`:''}
  <div id="prev" style="overflow:auto"><div id="prevIn" style="transform-origin:0 0">${invoiceHTML(i)}</div></div>`,
  {wide:1,mount:()=>{const w=Math.min(1,($('#prev').clientWidth-2)/794);if(w<1){$('#prevIn').style.transform=`scale(${w})`;$('#prev').style.height=($('#prevIn').firstElementChild.offsetHeight*w+4)+'px'}}})}
 async function makePdf(i){
@@ -1364,33 +1374,219 @@ async function sendInvoice(id){const i=inv(id),c=cust(i.customer_id)||{},N=nokOf
  catch(e){if(e.name!=='AbortError')toast('Could not send: '+e.message)}}
 
 /* ============ PAYMENTS ============ */
-function paymentForm(dir,cid,invId,vId){
+function paymentForm(dir,cid,invId,vId,editId){
+ const P0=editId?pay(editId):null;if(P0){dir=P0.direction;cid=P0.customer_id;invId=P0.invoice_id;vId=P0.vendor_id}
  const I=invId?inv(invId):null,c0=cust(cid||(I&&I.customer_id))||db.customers[0];
  if(!c0){toast('No customers yet');return}
- const modes=['UPI','Bank transfer','Cash','Cheque','Other'];
+ const modes=PAY_MODES;
  const v0=vId||(I&&((invLines(I)||[]).find(l=>l.vendor_id)||{}).vendor_id)||c0.vendor_id||'';
- modal(dir==='IN'?'Customer payment received':'Payment to vendor',`<form id="pf"><div class="g">
+ modal(P0?'Edit payment':dir==='IN'?'Customer payment received':'Payment to vendor',`${dir==='IN'?`<div class="panel" style="margin-bottom:10px"><b>Paste bank SMS</b> <span class="m">(optional) fills amount, date, mode and reference – check before saving</span><textarea id="p_sms" rows="2" style="width:100%;margin-top:6px" placeholder="Your a/c no. XXXX is credited by Rs. 20250.00 on 09-Dec-26 … (IMPS Ref no 634320458119)"></textarea><div class="row"><button type="button" class="b s" id="p_parse">Read SMS</button><span class="m" id="p_smsh"></span></div></div>`:''}<form id="pf"><div class="g">
  ${F.s('Customer','customer_id',c0.id,db.customers.map(c=>[c.id,c.name]),{id:'p_c',wide:1})}
  ${dir==='OUT'?`<label class="f wide"><span>Paid to</span><select name="vendor_id" id="p_v">${db.vendors.map(v=>`<option value="${v.id}" ${v.id===v0?'selected':''}>${esc(v.company||v.name)}</option>`).join('')}${freeOpts(v0)}</select></label>`:''}
  ${F.s(dir==='IN'?'Against invoice':'For invoice (vendor share of it)','invoice_id',I?I.id:'',[],{id:'p_i',wide:1})}
- ${F.t('Amount (₹)','amount','',{id:'p_a',inp:1,req:1})}${F.t('Date','date',today(),{type:'date',req:1})}
- ${F.s('Mode','mode','UPI',modes)}${F.t('Payment reference (UTR / txn ID)','ref','',{ph:'e.g. UTR / UPI ref'})}
- ${F.a('Notes','notes','')}</div><div class="hint" id="p_h"></div>
- <div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save payment</button></div></form>`,
+ ${F.t('Amount (₹)','amount',P0?P0.amount:'',{id:'p_a',inp:1,req:1})}${F.t('Date','date',P0?P0.date:today(),{type:'date',req:1,id:'p_d'})}
+ ${F.s('Mode','mode',P0?P0.mode:'UPI',modes,{id:'p_m'})}${F.t('Payment reference (UTR / IMPS ref / cheque no.)','ref',P0?P0.ref:'',{ph:'e.g. 634320458119',id:'p_r'})}
+ ${dir==='IN'?F.t('Received from (on the receipt; blank = NOK or customer)','payer',P0?P0.payer:'',{wide:1,id:'p_pay'}):''}
+ ${F.a('Notes','notes',P0?P0.notes:'')}</div><div class="hint" id="p_h"></div>
+ <div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">${dir==='IN'?'Save and make receipt':'Save payment'}</button></div></form>`,
  {mount:()=>{
   const sel=$('#p_i'),cs=$('#p_c'),pv=$('#p_v');
   const fill=()=>{const list=db.invoices.filter(i=>i.customer_id===cs.value).sort((a,b)=>a.date<b.date?-1:1);
    sel.innerHTML=`<option value="">${dir==='IN'?'– Advance / not linked –':'– Not linked to an invoice –'}</option>`+list.map(i=>`<option value="${i.id}" ${I&&I.id===i.id?'selected':''}>${esc(i.number)} · ${fmtD(i.period_from)}–${fmtD(i.period_to)} · ${inr0(i.amount)}</option>`).join('');amt()};
-  const amt=()=>{const i=inv(sel.value),c=cust(cs.value);let h='';
-   if(i){if(dir==='IN'){const b=i.amount-invPaid(i.id);$('#p_a').value=b>0?b:'';h=`Invoice balance: ${inr(b)}`}
+  let smsAmt=false;const amt=()=>{const i=inv(sel.value),c=cust(cs.value);let h='';
+   if(i){if(dir==='IN'){const b=i.amount-invPaid(i.id)+(P0&&P0.invoice_id===i.id?P0.amount:0);if(!P0&&!smsAmt)$('#p_a').value=b>0?b:'';h=`Invoice balance before this payment: ${inr(b)}. Pay less for a part payment; the receipt shows the balance remaining.`}
     else{const L=invLines(i),vv=pv.value,vn=(vend(vv)||{}).company||(vend(vv)||{}).name||'this vendor';
-     if(L){const pay=sum(L.filter(l=>l.vendor_id===vv),lineCost),pd=invVendorPaid(i,vv);$('#p_a').value=pay-pd>0?Math.round((pay-pd)*100)/100:'';h=`${vn}'s share of this invoice: ${inr(pay)} (${L.filter(l=>l.vendor_id===vv).map(l=>`${l.qty} ${l.uom} ${l.name}`).join(', ')||'no lines for this vendor'}), already paid ${inr(pd)}`}
-     else{const due=invPayable(i)-invVendorPaid(i);$('#p_a').value=due>0?due:'';h=`Vendor cost for this invoice period: ${inr(invPayable(i))} (${delivered(c.id,i.period_from,i.period_to)} days delivered), already paid ${inr(invVendorPaid(i))}`}}}
+     if(L){const pay=sum(L.filter(l=>l.vendor_id===vv),lineCost),pd=invVendorPaid(i,vv);if(!P0)$('#p_a').value=pay-pd>0?Math.round((pay-pd)*100)/100:'';h=`${vn}'s share of this invoice: ${inr(pay)} (${L.filter(l=>l.vendor_id===vv).map(l=>`${l.qty} ${l.uom} ${l.name}`).join(', ')||'no lines for this vendor'}), already paid ${inr(pd)}`}
+     else{const due=invPayable(i)-invVendorPaid(i);if(!P0)$('#p_a').value=due>0?due:'';h=`Vendor cost for this invoice period: ${inr(invPayable(i))} (${delivered(c.id,i.period_from,i.period_to)} days delivered), already paid ${inr(invVendorPaid(i))}`}}}
    else if(dir==='OUT'){const s=stats(c);h=`This customer – vendor payable ${inr(s.payable)}, paid ${inr(s.vpaid)}, balance ${inr(s.vdue)}`}
    $('#p_h').textContent=h};
   cs.onchange=()=>{if(pv)pv.value=cust(cs.value).vendor_id||pv.value;fill()};sel.onchange=()=>{const i=inv(sel.value),L=invLines(i);if(pv&&L&&!L.some(l=>l.vendor_id===pv.value)){const f=L.find(l=>l.vendor_id);if(f)pv.value=f.vendor_id}amt()};if(pv)pv.onchange=amt;fill();
-  $('#pf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);save('payments',{id:uid(),direction:dir,...f});closeModal();render();toast('Payment recorded');if(I)viewInvoice(I.id);else if(['customers','home','orders'].includes(tab))openCust(f.customer_id,'money')}}})}
+  const ps=$('#p_parse');if(ps)ps.onclick=()=>{const o=parseBankSms($('#p_sms').value),got=[];
+   if(o.debit){$('#p_smsh').textContent='This SMS is a debit, not a credit – not used.';return}
+   if(o.amount){$('#p_a').value=o.amount;smsAmt=true;got.push('amount '+inr(o.amount))}if(o.date){$('#p_d').value=o.date;got.push('date '+fmtD(o.date))}
+   if(o.mode){$('#p_m').value=o.mode;got.push(o.mode)}if(o.ref){$('#p_r').value=o.ref;got.push('ref '+o.ref)}
+   if(o.ref||o.bank){const nt=$('#pf').notes;if(nt&&!nt.value)nt.value=`Bank SMS${o.bank?' ('+o.bank+')':''}: `+$('#p_sms').value.trim().slice(0,240)}
+   $('#p_smsh').textContent=got.length?'Read: '+got.join(', ')+'. Check the invoice and save.':'Could not read this SMS – type the details.'};
+  $('#pf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
+   const row={...(P0||{id:uid(),direction:dir,receipt_no:''}),...f};if(dir==='IN'&&!row.receipt_no)row.receipt_no=nextReceiptNo(row.date);
+   if(dir==='IN'&&row.invoice_id){const i=inv(row.invoice_id),b=i.amount-invPaid(i.id)+(P0&&P0.invoice_id===i.id?P0.amount:0);if(+row.amount>b+.005&&!confirm(`This is ${inr(+row.amount-b)} more than the invoice balance of ${inr(b)}. Save anyway?`))return}
+   save('payments',row);closeModal();render();toast(P0?'Payment updated':'Payment recorded');
+   if(dir==='IN')viewReceipt(row.id);else if(I)viewInvoice(I.id);else if(['customers','home','orders'].includes(tab))openCust(f.customer_id,'money')}}})}
 
+
+/* ============ PAYMENT RECEIPTS ============ */
+const PAY_MODES=['UPI','IMPS','NEFT','RTGS','Bank transfer','Cheque','Cash','Other'];
+const ONLINE_MODES=new Set(['UPI','IMPS','NEFT','RTGS','Bank transfer']);
+const pay=id=>db.payments.find(p=>p.id===id);
+function nextReceiptNo(dateISO){
+ const pre=db.settings.prefix||'SSC',d=dateISO||today(),y=d.slice(0,4),m=MON[+d.slice(5,7)-1];
+ const mx=Math.max(0,...db.payments.filter(p=>String(p.receipt_no||'').startsWith(pre+'/RCPT/')).map(p=>parseInt(String(p.receipt_no).split('/').pop(),10)||0));
+ return `${pre}/RCPT/${y}/${m}/${String(mx+1).padStart(4,'0')}`}
+// older customer payments get their receipt number the first time the receipt is opened
+function ensureReceipt(p){if(!p||p.direction!=='IN'||p.receipt_no)return p;const q={...p,receipt_no:nextReceiptNo(p.date)};save('payments',q);return pay(p.id)||q}
+// "Received via Online payment (IMPS Ref no 634320458119)"
+function payVia(p){const m=p.mode||'',r=String(p.ref||'').trim();
+ if(ONLINE_MODES.has(m))return `Online payment (${m==='Bank transfer'?'bank transfer':m}${r?` Ref no ${r}`:''})`;
+ if(m==='Cheque')return `Cheque${r?` No. ${r}`:''}`;
+ if(m==='Cash')return 'Cash';return `${m||'Payment'}${r?` (Ref ${r})`:''}`}
+// customer payments against one invoice, oldest first; the receipt shows the balance after each
+function invPays(iid){return db.payments.filter(p=>p.direction==='IN'&&p.invoice_id===iid).sort((a,b)=>a.date!==b.date?(a.date<b.date?-1:1):String(a.receipt_no||'~')<String(b.receipt_no||'~')?-1:1)}
+function rcptMaths(p){const i=inv(p.invoice_id);if(!i)return null;const L=invPays(i.id),k=L.findIndex(x=>x.id===p.id);
+ const before=sum(L.slice(0,k<0?L.length:k),x=>x.amount);return {i,total:Number(i.amount)||0,before,after:Math.round(((Number(i.amount)||0)-before-(Number(p.amount)||0))*100)/100}}
+const inWords=n=>{n=Number(n)||0;const paise=Math.round((n%1)*100);return 'Indian Rupee '+words(Math.floor(n))+(paise?' and '+words(paise)+' Paise':'')+' Only'};
+const payerOf=p=>{const c=cust(p.customer_id)||{},N=nokOf(c);return String(p.payer||'').trim()||N.name||c.name||''};
+function receiptHTML(p){
+ const c=cust(p.customer_id)||{},S=db.settings,A=db.assets||{},R=rcptMaths(p),i=R&&R.i,full=R&&R.after<=0.005,payer=payerOf(p);
+ const row=(l,v)=>`<tr><td>${l}</td><td class="n">${v}</td></tr>`;
+ return `<div class="paper">
+ <div class="hd"><div class="brand">${A.logo?`<img src="${A.logo}" alt="">`:''}<div><b>${esc(S.company)}</b>${S.address?`<div>${esc(S.address).replace(/\n/g,'<br>')}</div>`:''}${S.contact?`<div>${esc(S.contact)}</div>`:''}</div></div>
+ <div class="ti"><h1>PAYMENT RECEIPT</h1><div>Receipt No. <b>${esc(p.receipt_no||'–')}</b></div></div></div>
+ <div class="ack"><span>✓ PAYMENT ACKNOWLEDGED</span><small>${R?(full?'Invoice fully paid':'Part payment received'):'Advance received'}</small></div>
+ <table class="mt"><tr><td class="l">Receipt Date</td><td><b>: ${fmtD(p.date)}</b></td><td class="l bl">Invoice No.</td><td><b>: ${esc(i?i.number:'– (advance)')}</b></td></tr>
+ <tr><td class="l">Payment Date</td><td><b>: ${fmtD(p.date)}</b></td><td class="l bl">Invoice Date</td><td><b>: ${i?fmtD(i.date):'–'}</b></td></tr></table>
+ <div class="cu">Received From : <b>${esc(payer)}</b>${payer!==c.name&&c.name?` &nbsp;·&nbsp; On behalf of : <b>${esc(c.name)}</b>`:''}${c.phone?` &nbsp;·&nbsp; Phone : ${esc(c.phone)}`:''}${c.address?`<br>Address : ${esc(c.address)}`:''}</div>
+ <div class="rtxt">Received with thanks from <b>${esc(payer)}</b> the sum of <b>${inWords(p.amount)} (${inr(p.amount)})</b> via <b>${esc(payVia(p))}</b> on ${fmtD(p.date)}${i?` towards Invoice No. <b>${esc(i.number)}</b> dated ${fmtD(i.date)} for services from ${fmtD(i.period_from)} to ${fmtD(i.period_to)}`:' as an advance for care services'}${c.name?` for ${esc(c.name)}`:''}.</div>
+ <table class="it"><tr><th style="width:42px">S.No.</th><th>Particulars</th><th class="n" style="width:150px">Amount</th></tr>
+ ${R?`<tr><td>1</td><td>Invoice ${esc(i.number)} total</td><td class="n">${inr(R.total)}</td></tr><tr><td>2</td><td>Received earlier against this invoice</td><td class="n">${inr(R.before)}</td></tr><tr><td>3</td><td><b>Received with this receipt</b></td><td class="n"><b>${inr(p.amount)}</b></td></tr>`
+  :`<tr><td>1</td><td><b>Advance received</b></td><td class="n"><b>${inr(p.amount)}</b></td></tr>`}</table>
+ <div class="ft"><div class="lf"><div style="color:#555">Amount Received In Words</div><b><i>${inWords(p.amount)}</i></b>
+  <div class="bk"><div><div style="margin-bottom:3px"><b>Payment details</b></div><table>
+  <tr><td>Mode of Payment</td><td>: ${esc(ONLINE_MODES.has(p.mode)?'Online payment – '+p.mode:p.mode||'–')}</td></tr>
+  ${p.ref?`<tr><td>${p.mode==='Cheque'?'Cheque No.':ONLINE_MODES.has(p.mode)?'Transaction Ref':'Reference'}</td><td>: ${esc(p.ref)}</td></tr>`:''}
+  <tr><td>Date Received</td><td>: ${fmtD(p.date)}</td></tr></table></div></div></div>
+ <div class="rt"><table class="tt">${R?`<tr><td>Invoice Total</td><td class="n">${inr(R.total)}</td></tr><tr><td>Received Earlier</td><td class="n">(−) ${inr(R.before)}</td></tr>`:''}<tr><td><b>Amount Received</b></td><td class="n"><b>${inr(p.amount)}</b></td></tr>${R?`<tr><td style="font-size:15px"><b>Balance Remaining</b></td><td class="n" style="font-size:15px"><b>${inr(Math.max(0,R.after))}</b></td></tr>`:''}</table>
+  <div style="text-align:right;margin-top:16px"><b>${esc(S.company.toUpperCase())}</b><br><br><br>${esc(S.signatory)}<br><span style="color:#555">Authorized Signature</span></div></div></div>
+ <div class="note">This is a computer generated receipt and does not require a signature.${p.mode==='Cheque'?' Subject to realisation of the cheque.':''}</div></div>`}
+function viewReceipt(id){let p=ensureReceipt(pay(id));if(!p)return;
+ modal(esc(p.receipt_no),`<div class="bar"><button class="b p" data-act="rcptPdf" data-id="${p.id}">⬇ Download PDF</button><button class="b wa" data-act="sendRcpt" data-id="${p.id}" style="color:#128c4a;border-color:#bbf7d0;background:#f0fdf4">💬 Send to ${nokOf(cust(p.customer_id)||{}).phone?'NOK':'customer'}</button>${p.invoice_id?`<button class="b" data-act="viewInv" data-id="${p.invoice_id}">Open invoice</button>`:''}<button class="b" data-act="editPay" data-id="${p.id}">Edit</button></div>
+ <div id="prev" style="overflow:auto"><div id="prevIn" style="transform-origin:0 0">${receiptHTML(p)}</div></div>`,
+ {wide:1,mount:()=>{const w=Math.min(1,($('#prev').clientWidth-2)/794);if(w<1){$('#prevIn').style.transform=`scale(${w})`;$('#prev').style.height=($('#prevIn').firstElementChild.offsetHeight*w+4)+'px'}}})}
+const rcptFile=p=>String(p.receipt_no||'receipt').replace(/\//g,'-')+'.pdf';
+async function makeRcptPdf(p){
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';host.innerHTML=receiptHTML(p);document.body.appendChild(host);
+ try{return html2pdf().set({margin:0,filename:rcptFile(p),image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,x:0,y:0,width:794,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['avoid-all']}}).from(host.firstElementChild)}
+ finally{setTimeout(()=>host.remove(),20000)}}
+async function rcptPdf(id){const p=ensureReceipt(pay(id));if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}toast('Preparing PDF…');try{await (await makeRcptPdf(p)).save();toast('PDF downloaded')}catch(e){toast('PDF failed: '+e.message)}}
+function receiptMessage(p,name){const R=rcptMaths(p);
+ return (db.settings.rcptMsg||DEFAULT_SETTINGS.rcptMsg).replace(/\{name\}/g,name||'').replace(/\{amount\}/g,inr(p.amount)).replace(/\{date\}/g,fmtD(p.date))
+  .replace(/\{invoice\}/g,R?R.i.number:'advance').replace(/\{balance\}/g,R?inr(Math.max(0,R.after)):inr(0)).replace(/\{receipt\}/g,p.receipt_no||'')}
+async function sendReceipt(id){const p=ensureReceipt(pay(id)),c=cust(p.customer_id)||{},N=nokOf(c),to=N.phone?{phone:N.phone,name:N.name||c.name,who:'NOK'}:{phone:c.phone,name:c.name,who:'customer'},msg=receiptMessage(p,to.name);
+ if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}
+ toast('Preparing PDF…');
+ try{const blob=await (await makeRcptPdf(p)).outputPdf('blob');const file=new File([blob],rcptFile(p),{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});logAct('cust',c.id,'WhatsApp',`Receipt ${p.receipt_no} shared with ${to.who}`);return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=rcptFile(p);a.click();
+  if(intlNum(to.phone)){window.open(waLink(to.phone,to.name,msg),'_blank');logAct('cust',c.id,'WhatsApp',`Receipt ${p.receipt_no} sent to ${to.who}`);toast(`PDF downloaded – attach it in the WhatsApp chat with ${to.name}`)}else toast('PDF downloaded – no phone number for the customer or NOK')}
+ catch(e){if(e.name!=='AbortError')toast('Could not send: '+e.message)}}
+/* bank credit SMS -> amount, date, mode and reference, for review before saving. Example:
+   "Your a/c no. XXXXXXXX602 is credited by Rs. 20250.00 on 09-Dec-26 by a/c linked to mobile XXXXXXXXX679 (IMPS Ref no 634320458119 ). Team IDFC FIRST Bank" */
+function parseBankSms(t){t=String(t||'').replace(/\s+/g,' ');const o={};
+ const a=t.match(/(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{1,2})?)/i);if(a)o.amount=+a[1].replace(/,/g,'');
+ o.debit=/\bdebited\b/i.test(t)&&!/\bcredited\b/i.test(t);
+ const d=t.match(/\b(\d{1,2})[-\/ .]([A-Za-z]{3,9}|\d{1,2})[-\/ .](\d{2,4})\b/);
+ if(d){let m=+d[2];if(isNaN(m))m=MON.findIndex(x=>x.toLowerCase()===d[2].slice(0,3).toLowerCase())+1;let y=+d[3];if(y<100)y+=2000;
+  if(m>=1&&m<=12&&+d[1]>=1&&+d[1]<=31)o.date=`${y}-${String(m).padStart(2,'0')}-${String(+d[1]).padStart(2,'0')}`}
+ const md=t.match(/\b(IMPS|NEFT|RTGS|UPI)\b/i);if(md)o.mode=md[1].toUpperCase();
+ const r=t.match(/(?:ref(?:erence)?\.?\s*(?:no\.?|number|#)?|UTR\s*(?:no\.?)?|txn\s*(?:id|no\.?)?)\s*[:\-]?\s*([A-Z0-9]{6,})/i);if(r)o.ref=r[1];
+ const b=t.match(/Team ([A-Za-z ]+?Bank)|-\s*([A-Za-z ]+Bank)\s*$/i);if(b)o.bank=(b[1]||b[2]).trim();
+ return o}
+
+/* ============ WHATSAPP VENDOR QUEUE ============ */
+// free, no API: each Send opens WhatsApp Business with the message filled in; replies are marked by hand
+const REQ_ST=['Open','Filled','Cancelled'],OR_ST=['Sent','Interested','Declined','No response'];
+const ORTAG={Sent:'',Interested:'g',Declined:'r','No response':'w'};
+const vreq=id=>db.vendor_reqs.find(r=>r.id===id);
+const orOf=rid=>db.outreach.filter(o=>o.req_id===rid);
+let oq={req:'',ids:[],area:null,all:false,pick:null};
+function reqText(r){
+ const svc=SVC[r.service]||STYPE[r.service]||r.service||'carer',cg=r.cgender&&r.cgender!=='Any'?r.cgender+' ':'';
+ const pt=[r.age?String(r.age).replace(/\D/g,'')+'-year-old':'',r.pgender?r.pgender.toLowerCase():''].filter(Boolean).join(' ');
+ const an=/^(8|11|18)/.test(pt)?'an':'a';
+ let s=`${cg}${svc} for ${pt?an+' '+pt+' ':'a '}senior`;
+ if(r.shift)s+=`, ${r.shift}-hour duty`;
+ if(String(r.condition||'').trim())s+=`. Condition: ${String(r.condition).trim().replace(/\.$/,'')}`;
+ if(String(r.special||'').trim())s+=`. Special requests: ${String(r.special).trim().replace(/\.$/,'')}`;
+ return s}
+const vName=v=>String((v&&(v.name||v.company))||'').trim();
+function reqMsg(r,v){return (r.message||db.settings.vendorMsg||DEFAULT_SETTINGS.vendorMsg).replace(/\{name\}/g,v?vName(v):'{name}').replace(/\{requirement\}/g,reqText(r)).replace(/\.\./g,'.')}
+function remindMsg(r,v){return (db.settings.vendorRemind||DEFAULT_SETTINGS.vendorRemind).replace(/\{name\}/g,vName(v)).replace(/\{requirement\}/g,reqText(r)).replace(/\.\./g,'.')}
+const vOffers=(v,svc)=>offersOf(v.id).some(o=>o.service===svc)||String(v.services||'').toUpperCase().split(/[^A-Z]+/).includes(svc);
+// vendors for a requirement: active, with a phone, offering the service (or all), in the area first
+function reqPool(r,all,area){return db.vendors.filter(v=>v.active!=='No'&&intlNum(v.phone)&&(all||!r.service||vOffers(v,r.service))&&(!area||areasOf(v).includes(area)||!areasOf(v).length))
+ .sort((a,b)=>(area?(areasOf(b).includes(area)-areasOf(a).includes(area)):0)||((b.kyc==='Done')-(a.kyc==='Done'))||vName(a).localeCompare(vName(b)))}
+const remindDue=()=>db.outreach.filter(o=>o.status==='Sent'&&!o.reminded_at&&o.remind_on&&o.remind_on<=today()&&(vreq(o.req_id)||{}).status==='Open');
+function rOutreach(){if(oq.req&&vreq(oq.req))return reqDetail(oq.req);oq.req='';
+ const list=[...db.vendor_reqs].sort((a,b)=>(a.status==='Open')!==(b.status==='Open')?(a.status==='Open'?-1:1):a.created<b.created?1:-1),due=remindDue();
+ $('#view').innerHTML=`<h2>Vendor outreach <span class="m">(WhatsApp)</span></h2>
+ <div class="bar"><span class="m">Make a requirement, tick 8–10 vendors, tap Send for each one. Mark replies by hand.</span><span class="sp"></span><button class="b p" data-act="newReq">+ New requirement</button></div>
+ ${due.length?`<div class="panel" style="border-color:#fcd34d;background:#fffbeb;margin-bottom:12px"><b>${due.length} vendor reminder${due.length>1?'s':''} due today</b><div class="m">Vendors messaged yesterday or earlier with no reply yet.</div></div>`:''}
+ <div class="cards">${list.map(r=>{const L=orOf(r.id),n=k=>L.filter(o=>o.status===k).length,d=due.filter(o=>o.req_id===r.id).length,x=r.ref==='lead'?db.leads.find(l=>l.id===r.ref_id):r.ref==='cust'?cust(r.ref_id):null;
+  return `<div class="card"${r.status!=='Open'?' style="opacity:.65"':''}><h4>${esc(SVC[r.service]||r.service)} · ${r.shift?esc(r.shift)+' hr':''} <span class="tag ${r.status==='Open'?'g':''}">${esc(r.status)}</span></h4>
+  <div class="m">${esc(reqText(r))}</div>${x?`<div class="m">For ${esc(x.name)}</div>`:''}<div class="m">Created ${fmtD(String(r.created).slice(0,10))}</div>
+  <div style="margin-top:6px"><span class="tag">Sent ${L.length}</span><span class="tag g">Interested ${n('Interested')}</span><span class="tag r">Declined ${n('Declined')}</span><span class="tag w">Waiting ${n('Sent')}</span>${d?`<span class="tag w">⏰ ${d} reminder${d>1?'s':''} due</span>`:''}</div>
+  <div class="row"><button class="b s p" data-act="openReq" data-id="${r.id}">Open</button></div></div>`}).join('')||'<p class="m">No requirements yet. Tap + New requirement.</p>'}</div>`}
+function reqForm(id,pre){
+ const E=id?vreq(id):null,P=pre||{};
+ const d=E||{id:uid(),created:nowStamp(),ref:P.ref||'',ref_id:P.ref_id||'',service:'GDA',pgender:'',age:'',condition:'',shift:'24',cgender:'Any',special:'',message:'',status:'Open',area:''};
+ if(!E&&P.ref){const x=P.ref==='lead'?db.leads.find(l=>l.id===P.ref_id):cust(P.ref_id);if(x)Object.assign(d,fromRef(P.ref,x))}
+ const refOpts=[['','– Not linked –'],...db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)).map(l=>['lead:'+l.id,'Lead · '+l.name]),...db.customers.filter(c=>c.status!=='Closed').map(c=>['cust:'+c.id,'Customer · '+c.name])];
+ modal(E?'Edit requirement':'New vendor requirement',`<form id="rqf"><div class="g">
+ ${F.s('For (fills the details below)','refsel',d.ref?d.ref+':'+d.ref_id:'',refOpts,{id:'rq_ref',wide:1})}
+ ${F.s('Service','service',d.service,Object.entries(SVC),{id:'rq_svc'})}${F.s('Duty','shift',d.shift,[['24','24-hour'],['12','12-hour']],{id:'rq_sh'})}
+ ${F.s('Carer gender wanted','cgender',d.cgender||'Any',['Any','Female','Male'],{id:'rq_cg'})}${F.s('Senior: gender','pgender',d.pgender,[['','– not stated –'],'Female','Male'],{id:'rq_pg'})}
+ ${F.t('Senior: age','age',d.age,{id:'rq_age',inp:1})}${F.s('Area (only to pick vendors, not in the message)','area',d.area,[['','Any area'],...allAreas()],{id:'rq_ar'})}
+ <label class="f wide"><span>Condition of the senior (optional)</span><input name="condition" id="rq_cd" value="${esc(d.condition)}" placeholder="e.g. bedridden after hip surgery, diabetic"></label>
+ <label class="f wide"><span>Special requests (optional)</span><input name="special" id="rq_sp" value="${esc(d.special)}" placeholder="e.g. Hindi speaking, vegetarian, can cook"></label>
+ <label class="f wide"><span>Message ({name} = vendor name, {requirement} = the line below). Blank = default from Settings</span><textarea name="message" id="rq_msg" rows="3" placeholder="${esc(db.settings.vendorMsg||DEFAULT_SETTINGS.vendorMsg)}">${esc(d.message)}</textarea></label>
+ </div><div class="hint" style="white-space:pre-wrap" id="rq_pv"></div>
+ <div class="act">${E?`<button type="button" class="b d" id="rq_del">Delete</button><span class="sp"></span>`:''}<button type="button" class="b" data-close>Cancel</button><button class="b p">${E?'Save':'Save and pick vendors'}</button></div></form>`,
+ {mount:()=>{const g=x=>$('#'+x),pv=()=>{const f=fdata($('#rqf'));g('rq_pv').textContent='Preview:\n'+reqMsg({...d,...f},{name:'Ramesh'})};
+  $('#rqf').oninput=pv;$('#rqf').onchange=pv;
+  g('rq_ref').onchange=()=>{const [k,i]=g('rq_ref').value.split(':');const x=k==='lead'?db.leads.find(l=>l.id===i):k==='cust'?cust(i):null;if(!x){pv();return}
+   const v=fromRef(k,x);[['rq_svc','service'],['rq_sh','shift'],['rq_pg','pgender'],['rq_age','age'],['rq_cg','cgender'],['rq_cd','condition'],['rq_ar','area']].forEach(([el,f])=>{if(v[f]!==undefined&&v[f]!==''&&[...(g(el).options||[{value:v[f]}])].some(o=>o.value===String(v[f])))g(el).value=v[f]});pv()};
+  pv();
+  if(E)g('rq_del').onclick=()=>confirmDo('Delete this requirement and its list of vendors contacted?',()=>{orOf(E.id).forEach(o=>remove('outreach',o.id));remove('vendor_reqs',E.id);oq.req='';closeModal();render()});
+  $('#rqf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target),[rk,ri]=String(f.refsel||'').split(':');delete f.refsel;
+   const row={...d,...f,ref:rk||'',ref_id:ri||'',message:String(f.message||'').trim()};save('vendor_reqs',row);closeModal();
+   if(!E){oq={req:row.id,ids:[],area:null,all:false,pick:null};tab='outreach';shell()}else render();toast('Requirement saved')}}})}
+// lead / customer -> requirement fields (service code, 12 / 24 hr, senior's age and gender, carer gender wanted, condition, area)
+function fromRef(k,x){const svc=String(x.service||(String(x.services||'').split(',')[0])||'').trim();const sh=/12/.test(String(x.shift))?'12':/24/.test(String(x.shift))?'24':'';
+ const gp=String(x.gender_pref||'');return {service:SVC[svc]?svc:'GDA',shift:sh||'24',age:String(x.age||'').replace(/\D/g,''),pgender:/^f/i.test(x.gender)?'Female':/^m/i.test(x.gender)?'Male':'',
+  cgender:/^f/i.test(gp)?'Female':/^m/i.test(gp)?'Male':'Any',condition:k==='lead'?String(x.clinical||'').slice(0,160):'',area:k==='lead'&&allAreas().includes(x.area)?x.area:''}}
+function reqDetail(id){const r=vreq(id),L=orOf(id).sort((a,b)=>a.sent_at<b.sent_at?1:-1),done=new Set(L.map(o=>o.vendor_id)),t=today();
+ const area=oq.area===null?(r.area||''):oq.area,pool=reqPool(r,oq.all,area).filter(v=>!done.has(v.id)),batch=+db.settings.vendorBatch||10;
+ if(!oq.pick||oq.pick.req!==id)oq.pick={req:id,set:new Set(pool.slice(0,batch).map(v=>v.id))};
+ const sel=oq.pick.set,due=L.filter(o=>o.status==='Sent'&&!o.reminded_at&&o.remind_on&&o.remind_on<=t);
+ const vrow=(o)=>{const v=vend(o.vendor_id)||{};return `<tr><td><b>${esc(v.company||v.name||'(deleted vendor)')}</b><div class="m">${esc(v.name||'')} · ${esc(v.phone||'')}</div></td><td>${esc(String(o.sent_at).replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1'))}${o.reminded_at?`<div class="m">Reminded ${esc(fmtD(String(o.reminded_at).slice(0,10)))}</div>`:o.status==='Sent'&&o.remind_on?`<div class="m">Reminder ${o.remind_on<=t?'<b style="color:var(--warn)">due</b>':fmtD(o.remind_on)}</div>`:''}</td>
+  <td><select data-orst="${o.id}">${OR_ST.map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></td>
+  <td class="n">${v.phone?`<a class="b s wa" href="${esc(waLink(v.phone,v.name,''))}" target="_blank" rel="noopener">💬 Chat</a>`:''}</td></tr>`};
+ $('#view').innerHTML=`<div class="bar"><button class="b s" data-act="reqBack">← All requirements</button><span class="sp"></span><button class="b s" data-act="editReq" data-id="${id}">Edit</button>
+  <select id="rq_st">${REQ_ST.map(s=>`<option ${r.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+ <h2>${esc(SVC[r.service]||r.service)} · ${esc(r.shift)} hr <span class="tag ${r.status==='Open'?'g':''}">${esc(r.status)}</span></h2>
+ <div class="panel" style="margin-bottom:12px"><div class="m">Message (example for a vendor called Ramesh)</div><div style="white-space:pre-wrap;margin-top:4px">${esc(reqMsg(r,{name:'Ramesh'}))}</div></div>
+ ${due.length?`<h3>⏰ Reminders due (${due.length})</h3><p class="m">No reply since the first message. Tap Send reminder, or mark the reply below.</p><div class="tw"><table class="sm"><tr><th>Vendor</th><th>First sent</th><th></th></tr>
+  ${due.map(o=>{const v=vend(o.vendor_id)||{};return `<tr><td><b>${esc(v.company||v.name)}</b><div class="m">${esc(v.name||'')}</div></td><td>${esc(String(o.sent_at).slice(0,10).split('-').reverse().join('/'))}</td><td class="n"><a class="b s wa" href="${esc(waLink(v.phone,v.name,remindMsg(r,v)))}" target="_blank" rel="noopener" data-orrem="${o.id}">💬 Send reminder</a> <button class="b s" data-act="orNoResp" data-id="${o.id}">No response</button></td></tr>`}).join('')}</table></div>`:''}
+ <h3>Contacted (${L.length})</h3>${L.length?`<div class="tw"><table class="sm"><tr><th>Vendor</th><th>Sent</th><th>Reply</th><th></th></tr>${L.map(vrow).join('')}</table></div>`:'<p class="m">Nobody yet. Pick vendors below.</p>'}
+ ${r.status==='Open'?`<h3>Next lot to message</h3>
+ <div class="bar"><select id="oq_ar"><option value="">Any area</option>${allAreas().map(a=>`<option ${a===area?'selected':''}>${esc(a)}</option>`).join('')}</select>
+  <label class="m" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" id="oq_all" ${oq.all?'checked':''}> Show vendors without ${esc(r.service)}</label><span class="sp"></span>
+  <button class="b s" data-act="oqPick" data-n="${batch}">Pick next ${batch}</button><button class="b s" data-act="oqPick" data-n="0">Clear</button></div>
+ ${pool.length?`<div class="tw"><table class="sm"><tr><th style="width:34px"></th><th>Vendor</th><th>Offers</th><th>Areas</th></tr>${pool.map(v=>`<tr><td><input type="checkbox" style="width:auto" data-oqv="${v.id}" ${sel.has(v.id)?'checked':''}></td><td><b>${esc(v.company||v.name)}</b><div class="m">${esc(v.name)} · ${esc(v.phone)}${v.kyc==='Done'?' · KYC ✓':''}</div></td><td>${esc(offersOf(v.id).map(o=>o.name||SVC[o.service]).join(', ')||v.services||'')}</td><td>${esc(areasOf(v).join(', ')||'–')}</td></tr>`).join('')}</table></div>`:'<p class="m">Every matching vendor has been messaged. Tick "Show vendors without …" or change the area to see more.</p>'}
+ <div id="oq_send"></div>`:''}`;
+ const drawSend=()=>{const box=$('#oq_send');if(!box)return;const vs=[...sel].map(vend).filter(Boolean);
+  box.innerHTML=vs.length?`<h3>Send queue (${vs.length})</h3><p class="m">Tap Send on each row. WhatsApp Business opens with the message filled in; press send there, then come back for the next one.</p><div class="tw"><table class="sm">${vs.map(v=>`<tr><td><b>${esc(v.company||v.name)}</b><div class="m">Hi ${esc(vName(v))}…</div></td><td class="n"><a class="b s wa" href="${esc(waLink(v.phone,v.name,reqMsg(r,v)))}" target="_blank" rel="noopener" data-orsend="${v.id}" data-req="${id}">💬 Send</a></td></tr>`).join('')}</table></div>`:''};
+ drawSend();
+ $('#rq_st').onchange=e=>{save('vendor_reqs',{...r,status:e.target.value});reqDetail(id)};
+ const ar=$('#oq_ar');if(ar)ar.onchange=e=>{oq.area=e.target.value;oq.pick=null;reqDetail(id)};
+ const al=$('#oq_all');if(al)al.onchange=e=>{oq.all=e.target.checked;oq.pick=null;reqDetail(id)};
+ $('#view').querySelectorAll('[data-oqv]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.oqv):sel.delete(c.dataset.oqv);drawSend()});
+ $('#view').querySelectorAll('[data-orst]').forEach(s=>s.onchange=()=>{const o=db.outreach.find(x=>x.id===s.dataset.orst);save('outreach',{...o,status:s.value,updated:nowStamp()});reqDetail(id)});
+ labelTables($('#view'))}
+// a tap on Send / Send reminder records it (the link itself opens WhatsApp)
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-orsend],a[data-orrem]');if(!a)return;
+ if(a.dataset.orsend){const vid=a.dataset.orsend,rid=a.dataset.req;if(!db.outreach.some(o=>o.req_id===rid&&o.vendor_id===vid))save('outreach',{id:uid(),req_id:rid,vendor_id:vid,sent_at:nowStamp(),status:'Sent',remind_on:addDays(today(),1),reminded_at:'',updated:nowStamp(),notes:''});
+  if(oq.pick)oq.pick.set.delete(vid);setTimeout(()=>{if(tab==='outreach')reqDetail(rid)},400)}
+ else{const o=db.outreach.find(x=>x.id===a.dataset.orrem);if(o){save('outreach',{...o,reminded_at:nowStamp(),updated:nowStamp()});setTimeout(()=>{if(tab==='outreach')reqDetail(o.req_id)},400)}}},true);
 
 /* ============ LEDGER ============ */
 function rLedger(){
@@ -1404,7 +1600,7 @@ function rLedger(){
  <h3>Payable by vendor (all customers)</h3><div class="tw"><table class="sm"><tr><th>Vendor</th><th class="n">Payable</th><th class="n">Paid</th><th class="n">Balance to vendor</th></tr>
  ${Object.entries(vs).map(([id,x])=>`<tr><td>${esc((vend(id)||{}).company||(vend(id)||{}).name||id)}</td><td class="n">${inr(x.payable)}</td><td class="n">${inr(x.paid)}</td><td class="n"><b>${inr(x.payable-x.paid)}</b></td></tr>`).join('')||'<tr><td colspan="4" class="m">Nothing yet.</td></tr>'}</table></div>
  <h3>All payments</h3><div class="tw"><table class="sm"><tr><th>Date</th><th>Type</th><th>Customer</th><th>Vendor</th><th>Invoice</th><th class="n">Amount</th><th>Reference</th><th></th></tr>
- ${[...db.payments].sort((a,b)=>a.date<b.date?1:-1).map(p=>{const c=cust(p.customer_id),i=inv(p.invoice_id),v=vend(p.vendor_id||(c||{}).vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To vendor'}</span></td><td>${esc(c?c.name:'–')}</td><td>${p.direction==='OUT'?esc(v?(v.company||v.name):'–'):'–'}</td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div></td><td class="n"><button class="b s d" data-act="delPay" data-id="${p.id}">✕</button></td></tr>`}).join('')||'<tr><td colspan="8" class="m">No payments recorded.</td></tr>'}</table></div>`}
+ ${[...db.payments].sort((a,b)=>a.date<b.date?1:-1).map(p=>{const c=cust(p.customer_id),i=inv(p.invoice_id),v=vend(p.vendor_id||(c||{}).vendor_id);return `<tr><td>${fmtD(p.date)}</td><td><span class="tag ${p.direction==='IN'?'g':'w'}">${p.direction==='IN'?'From customer':'To vendor'}</span></td><td>${esc(c?c.name:'–')}</td><td>${p.direction==='OUT'?esc(v?(v.company||v.name):'–'):'–'}</td><td>${esc(i?i.number:'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(p.ref)}<div class="m">${esc(p.mode)}</div></td><td class="n">${p.direction==='IN'?`<button class="b s" data-act="viewRcpt" data-id="${p.id}">🧾 Receipt</button> `:''}<button class="b s" data-act="editPay" data-id="${p.id}">Edit</button> <button class="b s d" data-act="delPay" data-id="${p.id}">✕</button></td></tr>`}).join('')||'<tr><td colspan="8" class="m">No payments recorded.</td></tr>'}</table></div>`}
 function ledgerDetail(id){
  const c=cust(id),s=stats(c),invs=db.invoices.filter(i=>i.customer_id===id).sort((a,b)=>a.period_from<b.period_from?-1:1);
  const linked=sum(invs,invVendorPaid),unl=s.vpaid-linked;
@@ -1436,6 +1632,10 @@ function rSettings(){
  ${F.t('WhatsApp opening message ({name} = contact name)','waMsg',S.waMsg,{wide:1})}${F.t('Swayam Care address (carer, family and profile links open here)','careUrl',S.careUrl||CARE_URL_DEF,{wide:1})}${F.t('Swayam Office address','officeUrl',S.officeUrl||OFFICE_URL_DEF,{wide:1})}
  <label class="f wide"><span>Invoice message ({name}, {start}, {end}, {total})</span><textarea name="invMsg" rows="4">${esc(S.invMsg)}</textarea></label>
  <label class="f wide"><span>Lead intake message ({form} = the list of questions, {name} = NOK name)</span><textarea name="intakeMsg" rows="4">${esc(S.intakeMsg)}</textarea></label>
+ <label class="f wide"><span>Payment receipt message ({name}, {amount}, {date}, {invoice}, {balance}, {receipt})</span><textarea name="rcptMsg" rows="3">${esc(S.rcptMsg)}</textarea></label>
+ <label class="f wide"><span>Vendor requirement message ({name} = vendor name, {requirement})</span><textarea name="vendorMsg" rows="3">${esc(S.vendorMsg)}</textarea></label>
+ <label class="f wide"><span>Vendor reminder message, sent the next day ({name}, {requirement})</span><textarea name="vendorRemind" rows="3">${esc(S.vendorRemind)}</textarea></label>
+ ${F.t('Vendors picked per WhatsApp batch','vendorBatch',S.vendorBatch||10,{type:'number'})}
  ${F.s('On Android phones open','waBiz',S.waBiz===false?'no':'yes',[['yes','WhatsApp Business'],['no','Normal WhatsApp']])}
  ${F.s('Year starts in (dashboard quarter / year)','fyStart',S.fyStart||4,MON.map((x,i)=>[i+1,x+(i===3?' (Indian financial year)':'')]))}
  ${F.s('Care chart day starts at','chartStart',S.chartStart||9,Array.from({length:24},(_,h)=>[h,`${String(h%12||12).padStart(2,'0')}:00 ${h<12?'AM':'PM'}`]))}</div>
@@ -1459,7 +1659,7 @@ function rSettings(){
  <h3>Data</h3><div class="bar"><button class="b" data-act="backup">⬇ Download backup (JSON)</button>${store.mode==='local'?'<button class="b" data-act="restore">⬆ Restore backup</button>':''}<button class="b d" data-act="signout">Disconnect this device</button>${isMaster()?'<button class="b d" data-act="signoutAll">Sign out all devices</button>':''}</div>
  <p class="m">Mode: ${store.mode==='local'?'data stored only in this browser':'synced to your Google Sheet'}. Vendor phone numbers and customer details are never stored in the website code itself.</p>`;
  $('#sf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
-  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,careUrl:normUrl(f.careUrl,CARE_URL_DEF),officeUrl:normUrl(f.officeUrl,OFFICE_URL_DEF),invMsg:f.invMsg,intakeMsg:f.intakeMsg,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,chartStart:f.chartStart===''?9:+f.chartStart,logsSheet:(f.logsSheet||'').trim(),icuLines:String(f.icuLines||'').split(',').map(x=>x.trim()).filter(Boolean),ranges:Object.fromEntries(Object.keys(RNG_DEF).map(k=>{const g=(x,i,j)=>{const v=String(f[`rg_${k}_${x}`]??'').trim();return v===''||isNaN(+v)?RNG_DEF[k][j][i]:+v};return [k,{n:[g('n0',0,'n'),g('n1',1,'n')],a:[g('a0',0,'a'),g('a1',1,'a')]}]})),
+  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,careUrl:normUrl(f.careUrl,CARE_URL_DEF),officeUrl:normUrl(f.officeUrl,OFFICE_URL_DEF),invMsg:f.invMsg,intakeMsg:f.intakeMsg,rcptMsg:f.rcptMsg||DEFAULT_SETTINGS.rcptMsg,vendorMsg:f.vendorMsg||DEFAULT_SETTINGS.vendorMsg,vendorRemind:f.vendorRemind||DEFAULT_SETTINGS.vendorRemind,vendorBatch:+f.vendorBatch||10,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,chartStart:f.chartStart===''?9:+f.chartStart,logsSheet:(f.logsSheet||'').trim(),icuLines:String(f.icuLines||'').split(',').map(x=>x.trim()).filter(Boolean),ranges:Object.fromEntries(Object.keys(RNG_DEF).map(k=>{const g=(x,i,j)=>{const v=String(f[`rg_${k}_${x}`]??'').trim();return v===''||isNaN(+v)?RNG_DEF[k][j][i]:+v};return [k,{n:[g('n0',0,'n'),g('n1',1,'n')],a:[g('a0',0,'a'),g('a1',1,'a')]}]})),
    bank:{name:f.b_name,bank:f.b_bank,branch:f.b_branch,account:f.b_account,ifsc:f.b_ifsc,swift:f.b_swift},rates:{}};
   Object.keys(SVC).forEach(k=>{n.rates[k]={};['vendor','short','long'].forEach(x=>{const v=f[`r_${k}_${x}`];n.rates[k][x]=v===''?'':Number(v)})});
   db.settings=n;saveSettings();toast('Settings saved')};
@@ -2168,6 +2368,10 @@ const A={
  sendIntake:d=>sendIntake(d.id),capIntake:d=>captureIntake(d.id||null),capIntakeC:d=>captureIntake(null,d.id),
  payIn:d=>d.inv?paymentForm('IN',null,d.id):paymentForm('IN',d.id),payOut:d=>paymentForm('OUT',d.id),
  delPay:d=>confirmDo('Delete this payment record?',()=>{remove('payments',d.id);render()}),
+ editPay:d=>paymentForm(null,null,null,null,d.id),viewRcpt:d=>viewReceipt(d.id),rcptPdf:d=>rcptPdf(d.id),sendRcpt:d=>sendReceipt(d.id),
+ newReq:d=>reqForm(null,d.ref?{ref:d.ref,ref_id:d.id}:null),editReq:d=>reqForm(d.id),openReq:d=>{oq={req:d.id,ids:[],area:null,all:false,pick:null};render()},reqBack:()=>{oq.req='';render()},
+ oqPick:d=>{oq.pick=+d.n?null:{req:oq.req,set:new Set()};render()},
+ orNoResp:d=>{const o=db.outreach.find(x=>x.id===d.id);if(o){save('outreach',{...o,status:'No response',updated:nowStamp()});render()}},
  ledgerDetail:d=>ledgerDetail(d.id),
  day:(d)=>{toggleDay(cal.cid,d.d);openCust(cal.cid)},
  calnav:d=>{cal.m+=+d.n;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}openCust(cal.cid)},
