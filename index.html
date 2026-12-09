@@ -239,7 +239,7 @@ table.sm{font-size:13px}
 <div class="foot"><span id="sync"></span><span class="sp" style="flex:1"></span><button class="b s" data-act="lockNow" id="lockBtn" style="display:none">Lock</button></div></aside>
 <div id="scrim" data-act="drawer"></div>
 <div id="app"><div class="topbar" id="topbar"><button class="ib" data-act="drawer" aria-label="Menu" id="menuBtn" style="visibility:hidden"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><b id="ttl">Swayam Senior Care</b><span id="sync2" class="m"></span><button class="b s" data-act="signout" id="soBtn" style="display:none;margin-left:8px">Sign out</button></div>
-<div id="sbanner" style="margin:12px 16px 0"><span id="sbtxt"></span><button class="b s" data-act="retrySync">Retry now</button></div>
+<div id="sbanner" style="margin:12px 16px 0"><span id="sbtxt"></span><button class="b s" data-act="retrySync">Retry now</button> <button class="b s p" data-act="fixConn" id="sbfix" style="display:none">Check connection</button></div>
 <main id="view"></main></div>
 <nav id="bnav"></nav>
 <div id="lock"><div class="box"><div class="lg"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h2 style="margin:0 0 6px">Locked</h2><p class="m" id="lockMsg">Use your fingerprint, face or device PIN to open.</p><button class="b p" style="width:100%;margin-top:8px" data-act="unlock">Unlock</button><p class="m" style="margin-top:16px">Can't unlock? <a href="#" data-act="lockReset">Disconnect this device</a> (needs the passcode to reconnect)</p></div></div>
@@ -352,7 +352,8 @@ function clogFlush(){const u=store.url||window.SSC_URL||'';if(!u||!CLOG.length)r
 addEventListener('error',e=>clog('error',`${e.message} @${(e.filename||'').split('/').pop()}:${e.lineno}`));
 addEventListener('unhandledrejection',e=>clog('promise',e.reason&&e.reason.message||e.reason));
 addEventListener('pagehide',()=>{const u=store.url||window.SSC_URL||'';if(u&&CLOG.length&&navigator.sendBeacon)navigator.sendBeacon(u,JSON.stringify({action:'clientlog',entries:CLOG.splice(0,20)}))});
-function showFail(){failPut();const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML=`<b>Update the Google script.</b> This app needs script version ${NEED_VER}; the deployed one is version ${scriptVer||'1'}. Paste the new Code.gs into the Swayam Senior Care Apps Script project and deploy a New version (same deployment). Until then some changes are not saved.`;b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=scriptOld&&store.mode==='sheet'?`${failed.length} change${failed.length>1?'s are':' is'} kept on this device, waiting for the Google script update (this connection has version ${scriptVer||'1'}, the app needs ${NEED_VER}). Once updated, reopen the app and tap Retry.`:`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
+const urlTail=u=>{const m=String(u||'').match(/\/s\/([^/]+)\//);return m?m[1].slice(-6):'?'};
+function showFail(){failPut();const b=$('#sbanner'),fx=$('#sbfix');if(fx)fx.style.display=scriptOld&&store.mode==='sheet'?'':'none';if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML=`<b>Update the Google script.</b> This app needs script version ${NEED_VER}; the script this device is connected to (address ending <b>…${esc(urlTail(store.url))}/exec</b>) is version ${scriptVer||'1'}. Tap Check connection to see the address and switch to the updated one. Until then some changes are not saved.`;b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=scriptOld&&store.mode==='sheet'?`${failed.length} change${failed.length>1?'s are':' is'} kept on this device, waiting for the Google script update (this connection has version ${scriptVer||'1'}, the app needs ${NEED_VER}). Once updated, reopen the app and tap Retry.`:`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
 function normalise(t,r){(NUMF[t]||[]).forEach(f=>{r[f]=(r[f]===''||r[f]==null)?(BLANK_OK.has(f)?'':0):Number(r[f])});SCHEMA[t].forEach(f=>{if(r[f]==null)r[f]=''; if(typeof r[f]!=='number')r[f]=String(r[f])});return r}
 const mergeDeep=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))a[k]=mergeDeep(a[k]||{},b[k]);else a[k]=b[k]}return a};
 async function remote(action,payload={}){
@@ -386,6 +387,17 @@ addEventListener('beforeunload',e=>{if(obq.length||(typeof cq!=='undefined'&&cq.
 function enqueueOne(action,payload){
  setSync('Saving…','#fef9c3');
  queue=queue.then(()=>remote(action,payload)).then(()=>{if(!failed.length)setSync('Saved ✓','#dcfce7')},e=>{failed.push({action,payload,err:e.message});clog('save',`${action} ${payload&&payload.table||''}: ${e.message}`);setSync('Not saved','#fee2e2');showFail()})}
+// shows which Apps Script address this device uses, and lets you switch to another deployment of the same script (same passcode)
+function fixConn(){const cur=store.url||'';
+ modal('Google script connection',`<p>This device is connected to:</p><div class="panel" style="word-break:break-all;font-family:monospace;font-size:13px">${esc(cur)}</div>
+ <p class="m">Version ${scriptVer||'1'} answers at this address; the app needs ${NEED_VER}. In Apps Script › Deploy › Manage deployments, the Web app URL you updated must end in <b>…${esc(urlTail(cur))}/exec</b>. If it ends differently, copy that URL and paste it below.</p>
+ <form id="fcf"><label class="f wide"><span>Updated Web app URL</span><input name="u" id="fc_u" placeholder="https://script.google.com/macros/s/…/exec" required></label><div class="hint" id="fc_h"></div>
+ <div class="act"><button type="button" class="b" id="fc_cp">Copy current address</button><span class="sp"></span><button type="button" class="b" data-close>Close</button><button class="b p">Test and switch</button></div></form>`,
+ {mount:()=>{$('#fc_cp').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(cur).then(()=>toast('Address copied'),()=>toast('Could not copy'))};
+  $('#fcf').onsubmit=async e=>{e.preventDefault();const u=$('#fc_u').value.trim(),h=$('#fc_h');if(!/^https:\/\/script\.google\.com\/.+\/exec/.test(u)){h.textContent='That is not an Apps Script Web app URL (it should end in /exec).';return}
+   h.textContent='Testing…';let v=0;try{const j=await (await fetch(u)).json();v=+j.version||0}catch(x){h.textContent='No answer from that address: '+x.message;return}
+   if(v<NEED_VER){h.innerHTML=`That address is also on version ${v||'1'}. Paste the new Code.gs there, then Deploy › Manage deployments › edit (pencil) › Version: <b>New version</b> › Deploy.`;return}
+   const old=store.url;store.url=u;try{await loadAll();localStorage.setItem('ssc_cfg',JSON.stringify(store));localStorage.setItem('ssc_lasturl',u);closeModal();shell();toast('Connected to version '+scriptVer);if(failed.length)retrySync()}catch(x){store.url=old;h.textContent='Version '+v+' answers, but sign-in failed: '+x.message+'. Sign out and sign in with this URL and your passcode.'}}}})}
 async function retrySync(){const list=failed;failed=[];showFail();setSync('Saving…','#fef9c3');
  for(const f of list){try{await remote(f.action,f.payload)}catch(e){failed.push({...f,err:e.message})}}
  showFail();if(failed.length){setSync('Not saved','#fee2e2');if(!scriptOld&&confirm(`${failed.length} change${failed.length>1?'s':''} still not saved: ${failed[0].err}\n\nDiscard them? (Cancel keeps them on this device to try again later.)`)){failed=[];showFail();setSync('Synced ✓');return}toast('Still not saved: '+failed[0].err)}else{setSync('Saved ✓','#dcfce7');toast('All changes saved to the Sheet')}}
@@ -2513,7 +2525,7 @@ const A={
  tab:d=>{tab=d.t;render();window.scrollTo(0,0)},
  drawer:()=>document.body.classList.toggle('drawer'),
  period:d=>{period=d.p;render()},ck:d=>{filters.ck=d.k;render()},ost:d=>{filters.ost=d.k;render()},ostGo:d=>{filters.ost=d.k;tab='orders';render();window.scrollTo(0,0)},
- retrySync:()=>retrySync(),
+ retrySync:()=>retrySync(),fixConn:()=>fixConn(),
  lockOn:async()=>{try{await lockOn();toast('Lock turned on for this device');shell()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on lock: '+e.message)}},
  lockOff:async()=>{try{if(!await verifyUser())return;localStorage.removeItem('ssc_lock');toast('Lock turned off');shell()}catch(e){toast('Not verified')}},
  lockNow:()=>lockScreen(),unlock:()=>tryUnlock(),
