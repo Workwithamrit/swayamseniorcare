@@ -335,7 +335,10 @@ const saving=()=>(typeof obq!=='undefined'&&obq.length)||(typeof cq!=='undefined
 const nCh=n=>n+(n>1?' changes':' change');
 function soLock(){const b=!!saving();document.querySelectorAll('[data-act=signout],[data-act=carerOut],[data-act=lockReset]').forEach(x=>{x.classList.toggle('busy',b);x.title=b?'Saving, please wait':''})}
 function holdOut(){if(!saving())return false;toast('Saving, please wait. Sign out works once everything is saved.');return true}
-let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=16;
+// changes the Sheet refused are kept on this device (ssc_failed) so a reload or an old script never loses them; Retry sends them again
+let failed=(()=>{try{return JSON.parse(localStorage.getItem('ssc_failed')||'[]')}catch(e){return[]}})(),scriptOld=false,scriptVer=0;
+const failPut=()=>{try{localStorage.setItem('ssc_failed',JSON.stringify(failed.slice(-300)))}catch(e){}};
+function failReapply(){failed.forEach(f=>{const pl=f.payload||{};if(!Array.isArray(db[pl.table]))return;if(f.action==='upsert'&&pl.row){const i=db[pl.table].findIndex(x=>x.id===pl.row.id);const row=normalise(pl.table,{...pl.row});if(i<0)db[pl.table].push(row);else db[pl.table][i]=row}else if(f.action==='delete')db[pl.table]=db[pl.table].filter(x=>x.id!==pl.id)})}const NEED_VER=16;
 // Master signed out every device: drop this device's sign-in and start again
 function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
 const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
@@ -348,7 +351,7 @@ function clogFlush(){const u=store.url||window.SSC_URL||'';if(!u||!CLOG.length)r
 addEventListener('error',e=>clog('error',`${e.message} @${(e.filename||'').split('/').pop()}:${e.lineno}`));
 addEventListener('unhandledrejection',e=>clog('promise',e.reason&&e.reason.message||e.reason));
 addEventListener('pagehide',()=>{const u=store.url||window.SSC_URL||'';if(u&&CLOG.length&&navigator.sendBeacon)navigator.sendBeacon(u,JSON.stringify({action:'clientlog',entries:CLOG.splice(0,20)}))});
-function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML=`<b>Update the Google script.</b> This app needs script version ${NEED_VER}; the deployed one is version ${scriptVer||'1'}. Paste the new Code.gs into the Swayam Senior Care Apps Script project and deploy a New version (same deployment). Until then some changes are not saved.`;b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
+function showFail(){failPut();const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML=`<b>Update the Google script.</b> This app needs script version ${NEED_VER}; the deployed one is version ${scriptVer||'1'}. Paste the new Code.gs into the Swayam Senior Care Apps Script project and deploy a New version (same deployment). Until then some changes are not saved.`;b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=scriptOld&&store.mode==='sheet'?`${failed.length} change${failed.length>1?'s are':' is'} kept on this device, waiting for the Google script update (this connection has version ${scriptVer||'1'}, the app needs ${NEED_VER}). Once updated, reopen the app and tap Retry.`:`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
 function normalise(t,r){(NUMF[t]||[]).forEach(f=>{r[f]=(r[f]===''||r[f]==null)?(BLANK_OK.has(f)?'':0):Number(r[f])});SCHEMA[t].forEach(f=>{if(r[f]==null)r[f]=''; if(typeof r[f]!=='number')r[f]=String(r[f])});return r}
 const mergeDeep=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))a[k]=mergeDeep(a[k]||{},b[k]);else a[k]=b[k]}return a};
 async function remote(action,payload={}){
@@ -384,7 +387,7 @@ function enqueueOne(action,payload){
  queue=queue.then(()=>remote(action,payload)).then(()=>{if(!failed.length)setSync('Saved ✓','#dcfce7')},e=>{failed.push({action,payload,err:e.message});clog('save',`${action} ${payload&&payload.table||''}: ${e.message}`);setSync('Not saved','#fee2e2');showFail()})}
 async function retrySync(){const list=failed;failed=[];showFail();setSync('Saving…','#fef9c3');
  for(const f of list){try{await remote(f.action,f.payload)}catch(e){failed.push({...f,err:e.message})}}
- showFail();if(failed.length){setSync('Not saved','#fee2e2');toast('Still not saved: '+failed[0].err)}else{setSync('Saved ✓','#dcfce7');toast('All changes saved to the Sheet')}}
+ showFail();if(failed.length){setSync('Not saved','#fee2e2');if(!scriptOld&&confirm(`${failed.length} change${failed.length>1?'s':''} still not saved: ${failed[0].err}\n\nDiscard them? (Cancel keeps them on this device to try again later.)`)){failed=[];showFail();setSync('Synced ✓');return}toast('Still not saved: '+failed[0].err)}else{setSync('Saved ✓','#dcfce7');toast('All changes saved to the Sheet')}}
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
  if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}postLoad();setSync('This device only');return}
@@ -395,7 +398,7 @@ async function loadAll(){
  cfgGap=Object.keys(DEFAULT_SETTINGS).some(k=>!(k in sj));
  const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
  ['logo','qr'].forEach(n=>{db.assets[n]=ar.filter(r=>r.id.startsWith('asset:'+n+':')).sort((a,b)=>+a.id.split(':')[2]-+b.id.split(':')[2]).map(r=>r.json).join('')});
- postLoad();setSync('Synced ✓');obReapply()}
+ postLoad();setSync('Synced ✓');failReapply();obReapply();showFail()}
 // old stage name; and once: each existing customer becomes one order with one service line, its invoices linked to it
 function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});
  if(store.mode==='sheet'&&scriptOld)return;
@@ -1576,7 +1579,7 @@ function reqDetail(id){const r=vreq(id),L=orOf(id).sort((a,b)=>a.sent_at<b.sent_
  ${r.status==='Open'?`<h3>Next lot to message</h3>
  <div class="bar"><select id="oq_ar"><option value="">Any area</option>${allAreas().map(a=>`<option ${a===area?'selected':''}>${esc(a)}</option>`).join('')}</select>
   <label class="m" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" id="oq_all" ${oq.all?'checked':''}> Show vendors without ${esc(r.service)}</label><span class="sp"></span>
-  <button class="b s" data-act="oqPick" data-n="${batch}">Pick next ${batch}</button><button class="b s" data-act="oqPick" data-n="0">Clear</button></div>
+  <button class="b s" data-act="oqPick" data-n="${batch}">Pick next ${batch}</button><button class="b s" data-act="oqPick" data-n="0">Clear</button><button class="b s" data-act="oqMark">Mark ticked as already sent</button></div>
  ${pool.length?`<div class="tw"><table class="sm"><tr><th style="width:34px"></th><th>Vendor</th><th>Offers</th><th>Areas</th></tr>${pool.map(v=>`<tr><td><input type="checkbox" style="width:auto" data-oqv="${v.id}" ${sel.has(v.id)?'checked':''}></td><td><b>${esc(v.company||v.name)}</b><div class="m">${esc(v.name)} · ${esc(v.phone)}${v.kyc==='Done'?' · KYC ✓':''}</div></td><td>${esc(offersOf(v.id).map(o=>o.name||SVC[o.service]).join(', ')||v.services||'')}</td><td>${esc(areasOf(v).join(', ')||'–')}</td></tr>`).join('')}</table></div>`:'<p class="m">Every matching vendor has been messaged. Tick "Show vendors without …" or change the area to see more.</p>'}
  <div id="oq_send"></div>`:''}`;
  const drawSend=()=>{const box=$('#oq_send');if(!box)return;const vs=[...sel].map(vend).filter(Boolean);
@@ -2494,6 +2497,9 @@ const A={
  viewVch:d=>viewVoucher(d.id),vchPdf:d=>vchPdf(d.id),sendVch:d=>sendVoucher(d.id),payVendor:d=>voucherForm({vid:d.id}),adjVendor:d=>adjVendor(d.id),vendLedger:d=>vendorLedger(d.id),
  delAdj:d=>confirmDo('Remove this correction?',()=>{remove('payments',d.id);render();vendorLedger(d.v)}),viewRcpt:d=>viewReceipt(d.id),rcptPdf:d=>rcptPdf(d.id),sendRcpt:d=>sendReceipt(d.id),
  newReq:d=>reqForm(null,d.ref?{ref:d.ref,ref_id:d.id}:null),editReq:d=>reqForm(d.id),openReq:d=>{oq={req:d.id,ids:[],area:null,all:false,pick:null};render()},reqBack:()=>{oq.req='';render()},
+ oqMark:()=>{const r=vreq(oq.req),ids=oq.pick?[...oq.pick.set]:[];if(!r||!ids.length){toast('Tick the vendors you already messaged');return}
+  if(!confirm(`Mark ${ids.length} vendor${ids.length>1?'s':''} as already messaged today (no WhatsApp opens)?`))return;
+  ids.forEach(vid=>{if(!db.outreach.some(o=>o.req_id===r.id&&o.vendor_id===vid))save('outreach',{id:uid(),req_id:r.id,vendor_id:vid,sent_at:nowStamp(),status:'Sent',remind_on:addDays(today(),1),reminded_at:'',updated:nowStamp(),notes:'Marked by hand'})});oq.pick=null;render();toast('Marked as sent')},
  oqPick:d=>{oq.pick=+d.n?null:{req:oq.req,set:new Set()};render()},
  orNoResp:d=>{const o=db.outreach.find(x=>x.id===d.id);if(o){save('outreach',{...o,status:'No response',updated:nowStamp()});render()}},
  ledgerDetail:d=>ledgerDetail(d.id),
