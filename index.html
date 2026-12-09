@@ -1465,16 +1465,16 @@ function viewReceipt(id){let p=ensureReceipt(pay(id));if(!p)return;
 const rcptFile=p=>String(p.receipt_no||'receipt').replace(/\//g,'-')+'.pdf';
 async function makeRcptPdf(p){
  const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';host.innerHTML=receiptHTML(p);document.body.appendChild(host);
- try{return html2pdf().set({margin:0,filename:rcptFile(p),image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,x:0,y:0,width:794,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['avoid-all']}}).from(host.firstElementChild)}
+ try{return {w:html2pdf().set({margin:0,filename:rcptFile(p),image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,x:0,y:0,width:794,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['avoid-all']}}).from(host.firstElementChild)}} // wrapped: the html2pdf worker is a thenable, so awaiting it directly loses it
  finally{setTimeout(()=>host.remove(),20000)}}
-async function rcptPdf(id){const p=ensureReceipt(pay(id));if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}toast('Preparing PDF…');try{await (await makeRcptPdf(p)).save();toast('PDF downloaded')}catch(e){toast('PDF failed: '+e.message)}}
+async function rcptPdf(id){const p=ensureReceipt(pay(id));if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}toast('Preparing PDF…');try{const {w}=await makeRcptPdf(p);await w.save();toast('PDF downloaded')}catch(e){toast('PDF failed: '+e.message)}}
 function receiptMessage(p,name){const R=rcptMaths(p);
  return (db.settings.rcptMsg||DEFAULT_SETTINGS.rcptMsg).replace(/\{name\}/g,name||'').replace(/\{amount\}/g,inr(p.amount)).replace(/\{date\}/g,fmtD(p.date))
   .replace(/\{invoice\}/g,R?R.i.number:'advance').replace(/\{balance\}/g,R?inr(Math.max(0,R.after)):inr(0)).replace(/\{receipt\}/g,p.receipt_no||'')}
 async function sendReceipt(id){const p=ensureReceipt(pay(id)),c=cust(p.customer_id)||{},N=nokOf(c),to=N.phone?{phone:N.phone,name:N.name||c.name,who:'NOK'}:{phone:c.phone,name:c.name,who:'customer'},msg=receiptMessage(p,to.name);
  if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}
  toast('Preparing PDF…');
- try{const blob=await (await makeRcptPdf(p)).outputPdf('blob');const file=new File([blob],rcptFile(p),{type:'application/pdf'});
+ try{const {w}=await makeRcptPdf(p);const blob=await w.outputPdf('blob');const file=new File([blob],rcptFile(p),{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});logAct('cust',c.id,'WhatsApp',`Receipt ${p.receipt_no} shared with ${to.who}`);return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=rcptFile(p);a.click();
   if(intlNum(to.phone)){window.open(waLink(to.phone,to.name,msg),'_blank');logAct('cust',c.id,'WhatsApp',`Receipt ${p.receipt_no} sent to ${to.who}`);toast(`PDF downloaded – attach it in the WhatsApp chat with ${to.name}`)}else toast('PDF downloaded – no phone number for the customer or NOK')}
