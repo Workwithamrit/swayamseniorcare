@@ -698,7 +698,7 @@ var CONFIG_ABOUT = {
   waBiz: ['WhatsApp', 'Use WhatsApp Business on phones'], waMsg: ['WhatsApp', 'Opening message for Call / WhatsApp'],
   invMsg: ['WhatsApp', 'Message sent with an invoice'], intakeMsg: ['WhatsApp', 'Lead intake form message'],
   rcptMsg: ['WhatsApp', 'Message sent with a payment receipt'], vendorMsg: ['WhatsApp', 'Vendor requirement message'],
-  vendorRemind: ['WhatsApp', 'Vendor reminder message (next day)'], vendorBatch: ['WhatsApp', 'Vendors picked per batch'], vchMsg: ['WhatsApp', 'Message sent with a vendor payment voucher'],
+  vendorRemind: ['WhatsApp', 'Vendor reminder message (every day until they reply)'], leadNudge: ['WhatsApp', 'Lead nudge message'], vendorBatch: ['WhatsApp', 'Vendors picked per batch'], vchMsg: ['WhatsApp', 'Message sent with a vendor payment voucher'],
   chartStart: ['Care', 'Hour the care chart day starts (0-23)'], logsSheet: ['Care', 'Care logs Google Sheet link'],
   icuLines: ['Care', 'Values offered for ICU lines'], careUrl: ['Apps', 'Swayam Care address (carers, care team, family links)'],
   officeUrl: ['Apps', 'Swayam Office address'], catalog: ['Services', 'Service list'], uoms: ['Services', 'Units of measure']

@@ -320,7 +320,8 @@ Object.assign(DEFAULT_SETTINGS,{careUrl:'https://carerwithswayam.vercel.app/',of
  uoms:[],catalog:[],
  rcptMsg:'Hi {name}, we acknowledge with thanks your payment of {amount} received on {date} towards invoice {invoice}. Balance remaining: {balance}. Please find receipt {receipt} attached.\n\nThanks for choosing Team Swayam for Care',
  vendorMsg:"Hi {name}, Amrit here from Swayam Senior Care. I'm currently looking for a {requirement}. Please let me know if you have a profile that you can share.",
- vendorRemind:"Hi {name}, following up on my message yesterday. I'm still looking for a {requirement}. Please let me know if you have a profile that you can share.",
+ leadNudge:"Hi {name}, Amrit here from Swayam Senior Care. Just checking in about the care you were looking for. Please let me know if you'd like us to go ahead, or if you have any questions.",
+ vendorRemind:"Hi {name}, following up on my earlier message. I'm still looking for a {requirement}. Please let me know if you have a profile that you can share.",
  vendorBatch:10,
  vchMsg:'Hi {name}, we have paid {amount} on {date} against your invoice {vinvoice} (Ref {ref}). Please find payment voucher {voucher} attached.\n\nTeam Swayam Senior Care',
  intakeMsg:'Hello{name}, greetings from Team Swayam. To plan the right care, please reply to this message with these details:\n\n{form}\n\nThank you.'});
@@ -335,7 +336,10 @@ const saving=()=>(typeof obq!=='undefined'&&obq.length)||(typeof cq!=='undefined
 const nCh=n=>n+(n>1?' changes':' change');
 function soLock(){const b=!!saving();document.querySelectorAll('[data-act=signout],[data-act=carerOut],[data-act=lockReset]').forEach(x=>{x.classList.toggle('busy',b);x.title=b?'Saving, please wait':''})}
 function holdOut(){if(!saving())return false;toast('Saving, please wait. Sign out works once everything is saved.');return true}
-let failed=[],scriptOld=false,scriptVer=0;const NEED_VER=16;
+// changes the Sheet refused are kept on this device (ssc_failed) so a reload or an old script never loses them; Retry sends them again
+let failed=(()=>{try{return JSON.parse(localStorage.getItem('ssc_failed')||'[]')}catch(e){return[]}})(),scriptOld=false,scriptVer=0;
+const failPut=()=>{try{localStorage.setItem('ssc_failed',JSON.stringify(failed.slice(-300)))}catch(e){}};
+function failReapply(){failed.forEach(f=>{const pl=f.payload||{};if(!Array.isArray(db[pl.table]))return;if(f.action==='upsert'&&pl.row){const i=db[pl.table].findIndex(x=>x.id===pl.row.id);const row=normalise(pl.table,{...pl.row});if(i<0)db[pl.table].push(row);else db[pl.table][i]=row}else if(f.action==='delete')db[pl.table]=db[pl.table].filter(x=>x.id!==pl.id)})}const NEED_VER=16;
 // Master signed out every device: drop this device's sign-in and start again
 function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
 const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
@@ -348,7 +352,7 @@ function clogFlush(){const u=store.url||window.SSC_URL||'';if(!u||!CLOG.length)r
 addEventListener('error',e=>clog('error',`${e.message} @${(e.filename||'').split('/').pop()}:${e.lineno}`));
 addEventListener('unhandledrejection',e=>clog('promise',e.reason&&e.reason.message||e.reason));
 addEventListener('pagehide',()=>{const u=store.url||window.SSC_URL||'';if(u&&CLOG.length&&navigator.sendBeacon)navigator.sendBeacon(u,JSON.stringify({action:'clientlog',entries:CLOG.splice(0,20)}))});
-function showFail(){const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML=`<b>Update the Google script.</b> This app needs script version ${NEED_VER}; the deployed one is version ${scriptVer||'1'}. Paste the new Code.gs into the Swayam Senior Care Apps Script project and deploy a New version (same deployment). Until then some changes are not saved.`;b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
+function showFail(){failPut();const b=$('#sbanner');if(!failed.length){if(scriptOld&&store.mode==='sheet'){$('#sbtxt').innerHTML=`<b>Update the Google script.</b> This app needs script version ${NEED_VER}; the deployed one is version ${scriptVer||'1'}. Paste the new Code.gs into the Swayam Senior Care Apps Script project and deploy a New version (same deployment). Until then some changes are not saved.`;b.classList.add('on');b.querySelector('button').style.display='none'}else b.classList.remove('on');return}b.querySelector('button').style.display='';$('#sbtxt').textContent=scriptOld&&store.mode==='sheet'?`${failed.length} change${failed.length>1?'s are':' is'} kept on this device, waiting for the Google script update (this connection has version ${scriptVer||'1'}, the app needs ${NEED_VER}). Once updated, reopen the app and tap Retry.`:`${failed.length} change${failed.length>1?'s':''} NOT saved to the Google Sheet: ${failed[failed.length-1].err}`;b.classList.add('on')}
 function normalise(t,r){(NUMF[t]||[]).forEach(f=>{r[f]=(r[f]===''||r[f]==null)?(BLANK_OK.has(f)?'':0):Number(r[f])});SCHEMA[t].forEach(f=>{if(r[f]==null)r[f]=''; if(typeof r[f]!=='number')r[f]=String(r[f])});return r}
 const mergeDeep=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k]))a[k]=mergeDeep(a[k]||{},b[k]);else a[k]=b[k]}return a};
 async function remote(action,payload={}){
@@ -384,7 +388,7 @@ function enqueueOne(action,payload){
  queue=queue.then(()=>remote(action,payload)).then(()=>{if(!failed.length)setSync('Saved ✓','#dcfce7')},e=>{failed.push({action,payload,err:e.message});clog('save',`${action} ${payload&&payload.table||''}: ${e.message}`);setSync('Not saved','#fee2e2');showFail()})}
 async function retrySync(){const list=failed;failed=[];showFail();setSync('Saving…','#fef9c3');
  for(const f of list){try{await remote(f.action,f.payload)}catch(e){failed.push({...f,err:e.message})}}
- showFail();if(failed.length){setSync('Not saved','#fee2e2');toast('Still not saved: '+failed[0].err)}else{setSync('Saved ✓','#dcfce7');toast('All changes saved to the Sheet')}}
+ showFail();if(failed.length){setSync('Not saved','#fee2e2');if(!scriptOld&&confirm(`${failed.length} change${failed.length>1?'s':''} still not saved: ${failed[0].err}\n\nDiscard them? (Cancel keeps them on this device to try again later.)`)){failed=[];showFail();setSync('Synced ✓');return}toast('Still not saved: '+failed[0].err)}else{setSync('Saved ✓','#dcfce7');toast('All changes saved to the Sheet')}}
 function persist(){localStorage.setItem('ssc_db',JSON.stringify(db))}
 async function loadAll(){
  if(store.mode==='local'){const d=JSON.parse(localStorage.getItem('ssc_db')||'null');if(d){Object.keys(SCHEMA).forEach(t=>db[t]=(d[t]||[]).map(r=>normalise(t,r)));db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),d.settings||{});db.assets=Object.assign({logo:'',qr:''},d.assets||{})}postLoad();setSync('This device only');return}
@@ -395,7 +399,7 @@ async function loadAll(){
  cfgGap=Object.keys(DEFAULT_SETTINGS).some(k=>!(k in sj));
  const ar=(j.data.settings||[]).filter(r=>String(r.id).startsWith('asset:'));db.assets={logo:'',qr:''};
  ['logo','qr'].forEach(n=>{db.assets[n]=ar.filter(r=>r.id.startsWith('asset:'+n+':')).sort((a,b)=>+a.id.split(':')[2]-+b.id.split(':')[2]).map(r=>r.json).join('')});
- postLoad();setSync('Synced ✓');obReapply()}
+ postLoad();setSync('Synced ✓');failReapply();obReapply();showFail()}
 // old stage name; and once: each existing customer becomes one order with one service line, its invoices linked to it
 function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});
  if(store.mode==='sheet'&&scriptOld)return;
@@ -562,7 +566,10 @@ const telLink=p=>{const n=intlNum(p);return n?'tel:+'+n:''};
 function callWa(phone,name,small=true,ref,rid){if(!intlNum(phone))return '';const s=small?' s':'';const lg=k=>ref&&rid?` data-lref="${ref}" data-lid="${esc(rid)}" data-lk="${k}"`:'';
  return `<a class="b call${s}" href="${esc(telLink(phone))}"${lg('Call')}>📞 Call</a><a class="b wa${s}" href="${esc(waLink(phone,name))}" target="_blank" rel="noopener"${lg('WhatsApp')}>💬 WhatsApp</a>`}
 // calls and WhatsApp started from the app are logged against the lead / customer / source
-document.addEventListener('click',e=>{const a=e.target.closest('a[data-lref]');if(a)logAct(a.dataset.lref,a.dataset.lid,a.dataset.lk,'')},true);
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-lref]');if(a)logAct(a.dataset.lref,a.dataset.lid,a.dataset.lk,a.dataset.ltxt||'')},true);
+const nudgeMsg=n=>(db.settings.leadNudge||DEFAULT_SETTINGS.leadNudge).replace(/\{name\}/g,n||'').trim();
+function nudgeBtn(ref,x){const ph=ref==='lead'?(x.nok_phone||x.phone):(nokOf(x).phone||x.phone),nm=ref==='lead'?(x.nok_name||x.name):(nokOf(x).name||x.name);if(!intlNum(ph))return '';
+ return `<a class="b s wa" href="${esc(waLink(ph,nm,nudgeMsg(nm)))}" target="_blank" rel="noopener" data-lref="${ref}" data-lid="${esc(x.id)}" data-lk="WhatsApp" data-ltxt="Nudge sent">💬 Nudge</a>`}
 
 /* ============ HOME ============ */
 function todos(){
@@ -636,8 +643,8 @@ function rHome(){
    <div style="margin-top:12px">${live.slice(0,8).map(c=>{const on=activeAsg(c.id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean);return `<div class="r" style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);cursor:pointer" data-act="openCust" data-id="${c.id}"><span style="flex:1"><b style="font-size:14px">${esc(c.name)}</b><div class="m">${esc(SVC[c.service]||'')} · ${c.shift} hr · ${on.length?esc(on.join(', ')):'no carer on duty'}</div></span><span class="tag ${c.status==='Active'?'g':'w'}">${esc(c.status)}</span></div>`}).join('')}</div>`:'<p class="m">No active cases.</p>'}</div>
   <div class="panel"><h4>Vendor payout</h4>${Object.keys(vs).length?`<table class="sm"><tr><th>Vendor</th><th class="n">Payable</th><th class="n">Paid</th><th class="n">Balance</th></tr>${Object.entries(vs).sort((a,b)=>(b[1].payable-b[1].paid)-(a[1].payable-a[1].paid)).slice(0,8).map(([id,x])=>`<tr><td>${esc((vend(id)||{}).company||(vend(id)||{}).name||id)}</td><td class="n">${inr0(x.payable)}</td><td class="n">${inr0(x.paid)}</td><td class="n"><b>${inr0(x.payable-x.paid)}</b></td></tr>`).join('')}</table>`:'<p class="m">No vendor costs yet. Mark delivered days on a customer to see payouts.</p>'}</div></div>
  ${leadPanels(R)}
- ${(()=>{const fu=[...db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)).map(l=>['lead',l,nextFU('lead',l.id)]),...db.sources.filter(s=>s.active!=='No').map(s=>['src',s,nextFU('src',s.id)])].filter(x=>x[2]&&x[2]<=t).sort((a,b)=>a[2]<b[2]?-1:1);
-  return fu.length?`<h3>Follow-ups due</h3><div class="cards">${fu.map(([k,x,dd])=>`<div class="card"><h4>${esc(x.name)} <span class="tag ${k==='lead'?leadTag(x.status):'src'}">${k==='lead'?esc(x.status):'Partner'}</span></h4><div class="m">Follow up ${fmtD(dd)}${dd<t?' (overdue)':''}${(acts(k,x.id)[0]||{}).text?' · '+esc(acts(k,x.id)[0].text):''}</div><div class="row"><button class="b s p" data-act="${k==='lead'?'openLead':'openSource'}" data-id="${x.id}">Open</button>${callWa(k==='lead'?(x.phone||x.nok_phone):x.phone,x.name,true,k,x.id)}</div></div>`).join('')}</div>`:''})()}
+ ${(()=>{const fu=[...db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)).map(l=>['lead',l,nextFU('lead',l.id)]),...db.customers.filter(c=>c.status!=='Closed').map(c=>['cust',c,nextFU('cust',c.id)]),...db.sources.filter(s=>s.active!=='No').map(s=>['src',s,nextFU('src',s.id)])].filter(x=>x[2]&&x[2]<=t).sort((a,b)=>a[2]<b[2]?-1:1);
+  return fu.length?`<h3>Follow-ups due</h3><div class="cards">${fu.map(([k,x,dd])=>`<div class="card"><h4>${esc(x.name)} <span class="tag ${k==='lead'?leadTag(x.status):k==='cust'?'g':'src'}">${k==='lead'?esc(x.status):k==='cust'?'Customer':'Partner'}</span></h4><div class="m">Follow up ${fmtD(dd)}${dd<t?' (overdue)':''}${(acts(k,x.id)[0]||{}).text?' · '+esc(acts(k,x.id)[0].text):''}</div><div class="row"><button class="b s p" data-act="${k==='lead'?'openLead':k==='cust'?'openCust':'openSource'}" data-id="${x.id}">Open</button>${callWa(k==='lead'?(x.phone||x.nok_phone):x.phone,x.name,true,k,x.id)}${k==='lead'?nudgeBtn('lead',x):''}</div></div>`).join('')}</div>`:''})()}
  ${remindDue().length?`<h3>Vendor reminders due</h3><div class="cards"><div class="card"><h4>⏰ ${remindDue().length} vendor${remindDue().length>1?'s':''} to remind on WhatsApp</h4><div class="m">Messaged yesterday or earlier, no reply marked yet.</div><div class="row"><button class="b s p" data-act="tab" data-t="outreach">Open vendor outreach</button></div></div></div>`:''}
  <h3>To do</h3>
  ${td.length?`<div class="cards">${td.map(([m,c,k,act,lab])=>`<div class="card"><h4>${esc(c.name)}</h4><div class="m">${esc(m)}</div><div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${act?`<button class="b s" data-act="${act}" data-id="${c.id}">${lab}</button>`:''}</div></div>`).join('')}</div>`:'<p class="m">Nothing pending. 🎉</p>'}
@@ -877,8 +884,8 @@ function rLeads(){
  <div style="margin-top:6px">${l.priority==='High'?'<span class="tag r">High priority</span>':''}${s?`<span class="tag src">${esc(s.name)}</span>`:''}${leadSvcs(l).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
  <div class="m">${last?`Last contacted ${ago(last.date)} · ${esc(last.kind)}${last.text?': '+esc(last.text.length>70?last.text.slice(0,70)+'…':last.text):''}`:'Not contacted yet'}</div>
  ${nx&&!['Onboarded','Lost'].includes(l.status)?`<div class="m" ${nx<=today()?'style="color:var(--bad)"':''}>Follow up ${fmtD(nx)}</div>`:''}
- ${careSummary(l)?`<div class="m">🩺 ${careSummary(l)}</div>`:''}
- <div class="row"><button class="b s p" data-act="openLead" data-id="${l.id}">Open</button>${callWa(ph,l.nok_name||l.name,true,'lead',l.id)}${C?`<button class="b s" data-act="openCust" data-id="${C.id}">Customer</button>`:l.status!=='Lost'?`<button class="b s" data-act="onboard" data-id="${l.id}">Mark onboarded</button>`:''}</div></div>`}).join('')||'<p class="m">No leads.</p>'}</div>`;
+ ${careSummary(l)?`<div class="m">🩺 ${careSummary(l)}</div>`:''}${reqBadge('lead',l.id)}
+ <div class="row"><button class="b s p" data-act="openLead" data-id="${l.id}">Open</button>${callWa(ph,l.nok_name||l.name,true,'lead',l.id)}${['Onboarded','Lost'].includes(l.status)?'':nudgeBtn('lead',l)+`<button class="b s" data-act="checkVendors" data-k="lead" data-id="${l.id}">🔎 Check with vendors</button>`}${C?`<button class="b s" data-act="openCust" data-id="${C.id}">Customer</button>`:l.status!=='Lost'?`<button class="b s" data-act="onboard" data-id="${l.id}">Mark onboarded</button>`:''}</div></div>`}).join('')||'<p class="m">No leads.</p>'}</div>`;
  $('#lst').onchange=e=>{filters.lst=e.target.value;rLeads()};$('#lsrc').onchange=e=>{filters.lsrc=e.target.value;rLeads()}}
 function svcChecks(sel){const names=[...Object.values(SVC),...(db.settings.catalog||[]).map(x=>x.name)];const set=new Set(sel.map(x=>x.toLowerCase()));
  const other=sel.filter(x=>!names.some(n=>n.toLowerCase()===x.toLowerCase()));
@@ -891,7 +898,8 @@ function leadForm(id){
  ${F.t('Elder / customer name','name',l.name,{req:1})}${F.t('Phone','phone',l.phone,{type:'tel'})}
  ${srcInput(src(l.source_id))}${F.s('Priority','priority',l.priority||'Normal',PRIO)}
  ${svcChecks(id?leadSvcs(l):[])}
- ${F.s('Stage','status',l.status,LEAD_ST)}${F.t('Expected start date','expected_start',l.expected_start,{type:'date'})}</div>
+ ${F.s('Stage','status',l.status,LEAD_ST)}${F.t('Expected start date','expected_start',l.expected_start,{type:'date'})}
+ ${id?'':`<label class="f wide" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="chkv" value="1" style="width:auto"> <span>Check with vendors after saving (opens a vendor requirement filled from this lead)</span></label>`}</div>
  <details class="more" ${id?'open':''}><summary>More details: family, address, preferences, care profile</summary>
  <h3>Next of kin</h3><div class="g">${F.t('Name','nok_name',l.nok_name)}${F.t('Relationship','nok_relation',l.nok_relation)}${F.t('Phone','nok_phone',l.nok_phone,{type:'tel'})}${F.t('Email ID','email',l.email||'',{type:'email'})}</div>
  <h3>Address</h3><div class="g">${F.t('Area / locality','area',l.area)}${F.t('Full address','address',l.address)}</div>
@@ -905,21 +913,21 @@ function leadForm(id){
  <div class="act">${id?'<button type="button" class="b d" id="ldel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
  {mount:()=>{$('#lf').onsubmit=e=>{e.preventDefault();const form=e.target,f=fdata(form);const svcs=readSvcs(form);
    const code=Object.keys(SVC).find(k=>svcs.some(x=>x.toLowerCase()===SVC[k].toLowerCase()));
-   const row={...l,...f,id:l.id,created:l.created,services:svcs.join(', '),service:code||l.service||'GDA',source_id:srcByName(f.src_name)};delete row.svc;delete row.svc_other;delete row.src_name;
-   save('leads',row);closeModal();render();if(!id)openLead(row.id);toast('Lead saved')};
+   const row={...l,...f,id:l.id,created:l.created,services:svcs.join(', '),service:code||l.service||'GDA',source_id:srcByName(f.src_name)};delete row.svc;delete row.svc_other;delete row.src_name;const chk=row.chkv;delete row.chkv;
+   save('leads',row);closeModal();render();if(!id){if(chk)checkVendors('lead',row.id);else openLead(row.id)}toast('Lead saved')};
   const d=$('#ldel');if(d)d.onclick=()=>confirmDo('Delete this lead?',()=>{acts('lead',l.id).forEach(a=>remove('activities',a.id));remove('leads',l.id);closeModal();render()})}})}
 function openLead(id){const l=lead(id);if(!l)return;const s=src(l.source_id),C=db.customers.find(c=>c.lead_id===id),ph=l.phone||l.nok_phone;
  const kv=(k,v)=>v?`<div class="r"><span class="m">${k}</span><span>${v}</span></div>`:'';
  modal(esc(l.name),`<div class="chips2"><span><small>Stage</small><b><span class="tag ${leadTag(l.status)}" style="margin:0">${esc(l.status)}</span></b></span><span><small>Source</small><b>${s?esc(s.name):'–'}</b></span><span><small>Priority</small><b>${esc(l.priority||'Normal')}</b></span><span><small>Created</small><b>${fmtD(l.created)}</b></span><span><small>Last contacted</small><b>${acts('lead',id)[0]?ago(acts('lead',id)[0].date):'never'}</b></span></div>
  <div style="margin:8px 0">${leadSvcs(l).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
- <div class="bar" style="margin:6px 0 12px">${callWa(ph,l.nok_name||l.name,true,'lead',id)}<button class="b s" data-act="sendIntake" data-id="${id}">📋 ${l.intake_sent?'Resend':'Send'} intake form</button><button class="b s" data-act="capIntake" data-id="${id}">Paste reply</button><button class="b s" data-act="editLead" data-id="${id}">Edit</button>
+ <div class="bar" style="margin:6px 0 12px">${callWa(ph,l.nok_name||l.name,true,'lead',id)}${nudgeBtn('lead',l)}<button class="b s" data-act="checkVendors" data-k="lead" data-id="${id}">🔎 Check with vendors</button><button class="b s" data-act="sendIntake" data-id="${id}">📋 ${l.intake_sent?'Resend':'Send'} intake form</button><button class="b s" data-act="capIntake" data-id="${id}">Paste reply</button><button class="b s" data-act="editLead" data-id="${id}">Edit</button>
  ${C?`<button class="b s p" data-act="openCust" data-id="${C.id}">Open customer</button>`:l.status!=='Lost'?`<button class="b s p" data-act="onboard" data-id="${id}">Mark onboarded</button>`:''}
  <select id="lstg" style="width:auto">${LEAD_ST.filter(x=>x!=='Onboarded'||l.status==='Onboarded').map(x=>`<option ${x===l.status?'selected':''}>${x}</option>`).join('')}</select></div>
  <div class="dash d2"><div class="panel"><h4>Captured details</h4><div class="slist">
  ${kv('Phone',esc(l.phone))}${kv('Next of kin',esc([l.nok_name,l.nok_relation&&'('+l.nok_relation+')',l.nok_phone].filter(Boolean).join(' ')))}${kv('Email',esc(l.email))}${kv('Address',esc([l.address,l.area].filter(Boolean).join(', ')))}
  ${kv('Shift',l.shift?esc(l.shift)+' hr':'')}${kv('Expected start',fmtD(l.expected_start))}${kv('Expected stay',l.expected_stay==='short'?'Under 15 days':'15 days or more')}
  ${kv('Preferences',esc([l.gender_pref!=='No preference'&&l.gender_pref&&l.gender_pref+' carer',l.language,l.religion,l.food].filter(Boolean).join(' · ')))}${kv('Care profile',careSummary(l))}${kv('Asked for',esc(l.service_req))}${kv('Assessment',esc(l.assess_at))}${kv('Notes',esc(l.notes))}</div></div>
- <div class="panel"><h4>Contact log</h4>${actLog('lead',id)}</div></div>`,
+ <div class="panel"><h4>Contact log</h4>${reqBadge('lead',id)}${actLog('lead',id)}</div></div>`,
  {wide:1,mount:m=>{bindActForms(m,()=>openLead(id));$('#lstg').onchange=e=>{save('leads',{...l,status:e.target.value});logAct('lead',id,'Note','Stage changed to '+e.target.value);render();openLead(id)}}})}
 function onboardLead(id){const l=lead(id);if(!l)return;const ex=db.customers.find(c=>c.lead_id===id);if(ex){openCust(ex.id);return}
  if(!confirm(`Mark ${l.name} as onboarded? A customer is created with the same details.`))return;
@@ -1010,7 +1018,8 @@ function rCustomers(){
  <div class="m">${esc(db.orders.filter(o=>o.customer_id===c.id).flatMap(o=>oLines(o.id).map(l=>l.name)).filter((x,i,a)=>a.indexOf(x)===i).join(', ')||'No order yet')}</div>
  <div class="m">${nokOf(c).name?'NOK '+esc(nokOf(c).name)+' · ':''}since ${fmtD(c.start_date)} · ${db.orders.filter(o=>o.customer_id===c.id).length} order(s)</div>
  <div class="m">Invoiced ${inr0(s.invoiced)} · Received ${inr0(s.received)} · Due ${inr0(s.recv)}</div>
- <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${callWa(c.phone,c.name,true,'cust',c.id)}<button class="b s" data-act="newOrder" data-id="${c.id}">+ Order</button></div></div>`}).join('')||'<p class="m">No customers yet.</p>'}</div>`;
+ ${(()=>{const nx=nextFU('cust',c.id);return nx&&c.status!=='Closed'?`<div class="m" ${nx<=today()?'style="color:var(--bad)"':''}>Follow up ${fmtD(nx)}</div>`:''})()}${reqBadge('cust',c.id)}
+ <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${callWa(c.phone,c.name,true,'cust',c.id)}${c.status==='Closed'?'':`<button class="b s" data-act="checkVendors" data-k="cust" data-id="${c.id}">🔎 Check with vendors</button>`}<button class="b s" data-act="newOrder" data-id="${c.id}">+ Order</button></div></div>`}).join('')||'<p class="m">No customers yet.</p>'}</div>`;
  $('#cst').onchange=e=>{filters.cst=e.target.value;rCustomers()}}
 let cal={y:0,m:0,cid:'',asg:''},pendingAsg='';
 const asgLabel=a=>{const st=staff(a.staff_id);return `${st?sLabel(st):'Carer'} · ${a.shift} · ${fmtD(a.start_date)}–${a.end_date?fmtD(a.end_date):'ongoing'}`};
@@ -1503,7 +1512,7 @@ const REQ_ST=['Open','Filled','Cancelled'],OR_ST=['Sent','Interested','Declined'
 const ORTAG={Sent:'',Interested:'g',Declined:'r','No response':'w'};
 const vreq=id=>db.vendor_reqs.find(r=>r.id===id);
 const orOf=rid=>db.outreach.filter(o=>o.req_id===rid);
-let oq={req:'',ids:[],area:null,all:false,pick:null};
+let oq={req:'',ids:[],area:null,all:false,pick:null,view:''};
 function reqText(r){
  const svc=SVC[r.service]||STYPE[r.service]||r.service||'carer',cg=r.cgender&&r.cgender!=='Any'?r.cgender+' ':'';
  const pt=[r.age?String(r.age).replace(/\D/g,'')+'-year-old':'',r.pgender?r.pgender.toLowerCase():''].filter(Boolean).join(' ');
@@ -1520,12 +1529,19 @@ const vOffers=(v,svc)=>offersOf(v.id).some(o=>o.service===svc)||String(v.service
 // vendors for a requirement: active, with a phone, offering the service (or all), in the area first
 function reqPool(r,all,area){return db.vendors.filter(v=>v.active!=='No'&&intlNum(v.phone)&&(all||!r.service||vOffers(v,r.service))&&(!area||areasOf(v).includes(area)||!areasOf(v).length))
  .sort((a,b)=>(area?(areasOf(b).includes(area)-areasOf(a).includes(area)):0)||((b.kyc==='Done')-(a.kyc==='Done'))||vName(a).localeCompare(vName(b)))}
-const remindDue=()=>db.outreach.filter(o=>o.status==='Sent'&&!o.reminded_at&&o.remind_on&&o.remind_on<=today()&&(vreq(o.req_id)||{}).status==='Open');
-function rOutreach(){if(oq.req&&vreq(oq.req))return reqDetail(oq.req);oq.req='';
+// reminders repeat every day until the vendor's reply is marked, and stop once the requirement is no longer Open
+const remindDue=()=>db.outreach.filter(o=>o.status==='Sent'&&o.remind_on&&o.remind_on<=today()&&(vreq(o.req_id)||{}).status==='Open');
+const remN=o=>(String(o.notes||'').match(/Reminders: (\d+)/)||[0,0])[1]*1;
+const remNote=o=>{const n=remN(o)+1,t=String(o.notes||'');return /Reminders: \d+/.test(t)?t.replace(/Reminders: \d+/,'Reminders: '+n):(t?t+' · ':'')+'Reminders: '+n};
+// requirements linked to a lead or customer, newest first
+const reqsFor=(k,id)=>db.vendor_reqs.filter(r=>r.ref===k&&r.ref_id===id).sort((a,b)=>a.created<b.created?1:-1);
+function reqBadge(k,id){const r=reqsFor(k,id)[0];if(!r)return '';const L=orOf(r.id),n=s=>L.filter(o=>o.status===s).length;
+ return `<div class="m">🔎 Vendors (${esc(r.status)}): sent ${L.length} · interested ${n('Interested')} · waiting ${n('Sent')}</div>`}
+function rOutreach(){if(oq.req&&vreq(oq.req))return reqDetail(oq.req);oq.req='';if(oq.view==='reg')return rRegister();
  const list=[...db.vendor_reqs].sort((a,b)=>(a.status==='Open')!==(b.status==='Open')?(a.status==='Open'?-1:1):a.created<b.created?1:-1),due=remindDue();
  $('#view').innerHTML=`<h2>Vendor outreach <span class="m">(WhatsApp)</span></h2>
- <div class="bar"><span class="m">Make a requirement, tick 8–10 vendors, tap Send for each one. Mark replies by hand.</span><span class="sp"></span><button class="b p" data-act="newReq">+ New requirement</button></div>
- ${due.length?`<div class="panel" style="border-color:#fcd34d;background:#fffbeb;margin-bottom:12px"><b>${due.length} vendor reminder${due.length>1?'s':''} due today</b><div class="m">Vendors messaged yesterday or earlier with no reply yet.</div></div>`:''}
+ <div class="bar"><span class="m">Make a requirement, tick 8–10 vendors, tap Send for each one. Mark replies by hand.</span><span class="sp"></span><button class="b" data-act="orView" data-v="reg">📋 Demand register</button><button class="b p" data-act="newReq">+ New requirement</button></div>
+ ${due.length?`<div class="panel" style="border-color:#fcd34d;background:#fffbeb;margin-bottom:12px"><b>${due.length} vendor reminder${due.length>1?'s':''} due today</b><div class="m">Vendors with no reply marked yet. Open a requirement to send them.</div></div>`:''}
  <div class="cards">${list.map(r=>{const L=orOf(r.id),n=k=>L.filter(o=>o.status===k).length,d=due.filter(o=>o.req_id===r.id).length,x=r.ref==='lead'?db.leads.find(l=>l.id===r.ref_id):r.ref==='cust'?cust(r.ref_id):null;
   return `<div class="card"${r.status!=='Open'?' style="opacity:.65"':''}><h4>${esc(SVC[r.service]||r.service)} · ${r.shift?esc(r.shift)+' hr':''} <span class="tag ${r.status==='Open'?'g':''}">${esc(r.status)}</span></h4>
   <div class="m">${esc(reqText(r))}</div>${x?`<div class="m">For ${esc(x.name)}</div>`:''}<div class="m">Created ${fmtD(String(r.created).slice(0,10))}</div>
@@ -1554,7 +1570,7 @@ function reqForm(id,pre){
   if(E)g('rq_del').onclick=()=>confirmDo('Delete this requirement and its list of vendors contacted?',()=>{orOf(E.id).forEach(o=>remove('outreach',o.id));remove('vendor_reqs',E.id);oq.req='';closeModal();render()});
   $('#rqf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target),[rk,ri]=String(f.refsel||'').split(':');delete f.refsel;
    const row={...d,...f,ref:rk||'',ref_id:ri||'',message:String(f.message||'').trim()};save('vendor_reqs',row);closeModal();
-   if(!E){oq={req:row.id,ids:[],area:null,all:false,pick:null};tab='outreach';shell()}else render();toast('Requirement saved')}}})}
+   if(!E){oq={req:row.id,ids:[],area:null,all:false,pick:null,view:''};tab='outreach';shell()}else render();toast('Requirement saved')}}})}
 // lead / customer -> requirement fields (service code, 12 / 24 hr, senior's age and gender, carer gender wanted, condition, area)
 function fromRef(k,x){const svc=String(x.service||(String(x.services||'').split(',')[0])||'').trim();const sh=/12/.test(String(x.shift))?'12':/24/.test(String(x.shift))?'24':'';
  const gp=String(x.gender_pref||'');return {service:SVC[svc]?svc:'GDA',shift:sh||'24',age:String(x.age||'').replace(/\D/g,''),pgender:/^f/i.test(x.gender)?'Female':/^m/i.test(x.gender)?'Male':'',
@@ -1562,21 +1578,21 @@ function fromRef(k,x){const svc=String(x.service||(String(x.services||'').split(
 function reqDetail(id){const r=vreq(id),L=orOf(id).sort((a,b)=>a.sent_at<b.sent_at?1:-1),done=new Set(L.map(o=>o.vendor_id)),t=today();
  const area=oq.area===null?(r.area||''):oq.area,pool=reqPool(r,oq.all,area).filter(v=>!done.has(v.id)),batch=+db.settings.vendorBatch||10;
  if(!oq.pick||oq.pick.req!==id)oq.pick={req:id,set:new Set(pool.slice(0,batch).map(v=>v.id))};
- const sel=oq.pick.set,due=L.filter(o=>o.status==='Sent'&&!o.reminded_at&&o.remind_on&&o.remind_on<=t);
- const vrow=(o)=>{const v=vend(o.vendor_id)||{};return `<tr><td><b>${esc(v.company||v.name||'(deleted vendor)')}</b><div class="m">${esc(v.name||'')} · ${esc(v.phone||'')}</div></td><td>${esc(String(o.sent_at).replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1'))}${o.reminded_at?`<div class="m">Reminded ${esc(fmtD(String(o.reminded_at).slice(0,10)))}</div>`:o.status==='Sent'&&o.remind_on?`<div class="m">Reminder ${o.remind_on<=t?'<b style="color:var(--warn)">due</b>':fmtD(o.remind_on)}</div>`:''}</td>
-  <td><select data-orst="${o.id}">${OR_ST.map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></td>
+ const sel=oq.pick.set,due=r.status==='Open'?L.filter(o=>o.status==='Sent'&&o.remind_on&&o.remind_on<=t):[];
+ const vrow=(o)=>{const v=vend(o.vendor_id)||{};return `<tr><td><b>${esc(v.company||v.name||'(deleted vendor)')}</b><div class="m">${esc(v.name||'')} · ${esc(v.phone||'')}</div></td><td>${esc(String(o.sent_at).replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3/$2/$1'))}${o.reminded_at?`<div class="m">Last reminded ${esc(fmtD(String(o.reminded_at).slice(0,10)))}${remN(o)>1?` (${remN(o)} times)`:''}</div>`:''}${o.status==='Sent'&&r.status==='Open'?`<div class="m">Next follow-up ${o.remind_on&&o.remind_on<=t?'<b style="color:var(--warn)">due</b>':''}</div><input type="date" data-ornext="${o.id}" value="${esc(o.remind_on||'')}" style="width:140px">`:''}</td>
+  <td><select data-orst="${o.id}">${OR_ST.map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select><input data-ornote="${o.id}" value="${esc(String(o.notes||'').replace(/ ?·? ?Reminders: \d+/,'').replace(/^Marked by hand$/,''))}" placeholder="Notes (e.g. profile shared)" style="margin-top:4px"></td>
   <td class="n">${v.phone?`<a class="b s wa" href="${esc(waLink(v.phone,v.name,''))}" target="_blank" rel="noopener">💬 Chat</a>`:''}</td></tr>`};
  $('#view').innerHTML=`<div class="bar"><button class="b s" data-act="reqBack">← All requirements</button><span class="sp"></span><button class="b s" data-act="editReq" data-id="${id}">Edit</button>
   <select id="rq_st">${REQ_ST.map(s=>`<option ${r.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
  <h2>${esc(SVC[r.service]||r.service)} · ${esc(r.shift)} hr <span class="tag ${r.status==='Open'?'g':''}">${esc(r.status)}</span></h2>
  <div class="panel" style="margin-bottom:12px"><div class="m">Message (example for a vendor called Ramesh)</div><div style="white-space:pre-wrap;margin-top:4px">${esc(reqMsg(r,{name:'Ramesh'}))}</div></div>
- ${due.length?`<h3>⏰ Reminders due (${due.length})</h3><p class="m">No reply since the first message. Tap Send reminder, or mark the reply below.</p><div class="tw"><table class="sm"><tr><th>Vendor</th><th>First sent</th><th></th></tr>
-  ${due.map(o=>{const v=vend(o.vendor_id)||{};return `<tr><td><b>${esc(v.company||v.name)}</b><div class="m">${esc(v.name||'')}</div></td><td>${esc(String(o.sent_at).slice(0,10).split('-').reverse().join('/'))}</td><td class="n"><a class="b s wa" href="${esc(waLink(v.phone,v.name,remindMsg(r,v)))}" target="_blank" rel="noopener" data-orrem="${o.id}">💬 Send reminder</a> <button class="b s" data-act="orNoResp" data-id="${o.id}">No response</button></td></tr>`}).join('')}</table></div>`:''}
- <h3>Contacted (${L.length})</h3>${L.length?`<div class="tw"><table class="sm"><tr><th>Vendor</th><th>Sent</th><th>Reply</th><th></th></tr>${L.map(vrow).join('')}</table></div>`:'<p class="m">Nobody yet. Pick vendors below.</p>'}
+ ${due.length?`<h3>⏰ Reminders due (${due.length})</h3><p class="m">No reply yet. Reminders come back every day until you mark a reply, set a later date, or mark the requirement Filled.</p><div class="tw"><table class="sm"><tr><th>Vendor</th><th>First sent</th><th>Reminded</th><th></th></tr>
+  ${due.map(o=>{const v=vend(o.vendor_id)||{};return `<tr><td><b>${esc(v.company||v.name)}</b><div class="m">${esc(v.name||'')}</div></td><td>${esc(String(o.sent_at).slice(0,10).split('-').reverse().join('/'))}</td><td>${remN(o)?remN(o)+' time'+(remN(o)>1?'s':''):'–'}</td><td class="n"><a class="b s wa" href="${esc(waLink(v.phone,v.name,remindMsg(r,v)))}" target="_blank" rel="noopener" data-orrem="${o.id}">💬 Send reminder</a> <button class="b s" data-act="orNoResp" data-id="${o.id}">No response</button></td></tr>`}).join('')}</table></div>`:''}
+ <h3>Contacted (${L.length})</h3>${L.length?`<div class="tw"><table class="sm"><tr><th>Vendor</th><th>Sent / follow-up</th><th>Reply and notes</th><th></th></tr>${L.map(vrow).join('')}</table></div>`:'<p class="m">Nobody yet. Pick vendors below.</p>'}
  ${r.status==='Open'?`<h3>Next lot to message</h3>
  <div class="bar"><select id="oq_ar"><option value="">Any area</option>${allAreas().map(a=>`<option ${a===area?'selected':''}>${esc(a)}</option>`).join('')}</select>
   <label class="m" style="display:flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" id="oq_all" ${oq.all?'checked':''}> Show vendors without ${esc(r.service)}</label><span class="sp"></span>
-  <button class="b s" data-act="oqPick" data-n="${batch}">Pick next ${batch}</button><button class="b s" data-act="oqPick" data-n="0">Clear</button></div>
+  <button class="b s" data-act="oqPick" data-n="${batch}">Pick next ${batch}</button><button class="b s" data-act="oqPick" data-n="0">Clear</button><button class="b s" data-act="oqMark">Mark ticked as already sent</button></div>
  ${pool.length?`<div class="tw"><table class="sm"><tr><th style="width:34px"></th><th>Vendor</th><th>Offers</th><th>Areas</th></tr>${pool.map(v=>`<tr><td><input type="checkbox" style="width:auto" data-oqv="${v.id}" ${sel.has(v.id)?'checked':''}></td><td><b>${esc(v.company||v.name)}</b><div class="m">${esc(v.name)} · ${esc(v.phone)}${v.kyc==='Done'?' · KYC ✓':''}</div></td><td>${esc(offersOf(v.id).map(o=>o.name||SVC[o.service]).join(', ')||v.services||'')}</td><td>${esc(areasOf(v).join(', ')||'–')}</td></tr>`).join('')}</table></div>`:'<p class="m">Every matching vendor has been messaged. Tick "Show vendors without …" or change the area to see more.</p>'}
  <div id="oq_send"></div>`:''}`;
  const drawSend=()=>{const box=$('#oq_send');if(!box)return;const vs=[...sel].map(vend).filter(Boolean);
@@ -1587,12 +1603,52 @@ function reqDetail(id){const r=vreq(id),L=orOf(id).sort((a,b)=>a.sent_at<b.sent_
  const al=$('#oq_all');if(al)al.onchange=e=>{oq.all=e.target.checked;oq.pick=null;reqDetail(id)};
  $('#view').querySelectorAll('[data-oqv]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.oqv):sel.delete(c.dataset.oqv);drawSend()});
  $('#view').querySelectorAll('[data-orst]').forEach(s=>s.onchange=()=>{const o=db.outreach.find(x=>x.id===s.dataset.orst);save('outreach',{...o,status:s.value,updated:nowStamp()});reqDetail(id)});
+ $('#view').querySelectorAll('[data-ornext]').forEach(s=>s.onchange=()=>{const o=db.outreach.find(x=>x.id===s.dataset.ornext);if(o&&s.value){save('outreach',{...o,remind_on:s.value,updated:nowStamp()});reqDetail(id)}});
+ $('#view').querySelectorAll('[data-ornote]').forEach(s=>s.onchange=()=>{const o=db.outreach.find(x=>x.id===s.dataset.ornote);if(!o)return;const rm=remN(o),t=s.value.trim();save('outreach',{...o,notes:[t,rm?'Reminders: '+rm:''].filter(Boolean).join(' · '),updated:nowStamp()});toast('Note saved')});
  labelTables($('#view'))}
 // a tap on Send / Send reminder records it (the link itself opens WhatsApp)
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-orsend],a[data-orrem]');if(!a)return;
  if(a.dataset.orsend){const vid=a.dataset.orsend,rid=a.dataset.req;if(!db.outreach.some(o=>o.req_id===rid&&o.vendor_id===vid))save('outreach',{id:uid(),req_id:rid,vendor_id:vid,sent_at:nowStamp(),status:'Sent',remind_on:addDays(today(),1),reminded_at:'',updated:nowStamp(),notes:''});
   if(oq.pick)oq.pick.set.delete(vid);setTimeout(()=>{if(tab==='outreach')reqDetail(rid)},400)}
- else{const o=db.outreach.find(x=>x.id===a.dataset.orrem);if(o){save('outreach',{...o,reminded_at:nowStamp(),updated:nowStamp()});setTimeout(()=>{if(tab==='outreach')reqDetail(o.req_id)},400)}}},true);
+ else{const o=db.outreach.find(x=>x.id===a.dataset.orrem);if(o){save('outreach',{...o,reminded_at:nowStamp(),remind_on:addDays(today(),1),notes:remNote(o),updated:nowStamp()});setTimeout(()=>{if(tab==='outreach')reqDetail(o.req_id)},400)}}},true);
+
+/* ============ DEMAND REGISTER: every requirement with each vendor's status ============ */
+let rg={st:'Open',svc:'',rep:'',from:'',to:''};
+const reqFor=r=>{const x=r.ref==='lead'?lead(r.ref_id):r.ref==='cust'?cust(r.ref_id):null;return x?(r.ref==='lead'?'Lead · ':'Customer · ')+x.name:''};
+function regRows(){const t=today();const out=[];
+ db.vendor_reqs.filter(r=>(rg.st==='All'||r.status===rg.st)&&(!rg.svc||r.service===rg.svc)&&(!rg.from||String(r.created).slice(0,10)>=rg.from)&&(!rg.to||String(r.created).slice(0,10)<=rg.to))
+  .sort((a,b)=>a.created<b.created?1:-1).forEach(r=>{const L=orOf(r.id).filter(o=>!rg.rep||(rg.rep==='Due'?o.status==='Sent'&&r.status==='Open'&&o.remind_on&&o.remind_on<=t:o.status===rg.rep)).sort((a,b)=>a.sent_at<b.sent_at?-1:1);
+  if(!L.length&&!rg.rep)out.push({r,o:null});L.forEach(o=>out.push({r,o}))});return out}
+const regDate=x=>x?String(x).slice(0,10).split('-').reverse().join('/'):'';
+function regLine(r,o){const v=o?vend(o.vendor_id)||{}:{},nt=o?String(o.notes||'').replace(/^Marked by hand$/,''):'';
+ return [regDate(r.created),reqFor(r),SVC[r.service]||r.service,r.shift?r.shift+' hr':'',r.cgender&&r.cgender!=='Any'?r.cgender+' carer':'Any carer',reqText(r),r.status,
+  o?vend(o.vendor_id)?(v.company||v.name):'(deleted vendor)':'Not sent yet',o?v.phone||'':'',o?regDate(o.sent_at):'',o?(o.status==='Sent'?'Waiting':o.status):'',o?regDate(o.reminded_at):'',o?remN(o):'',o&&o.status==='Sent'&&r.status==='Open'?regDate(o.remind_on):'',nt]}
+const REG_HEAD=['Requirement date','For','Service','Duty','Carer','Requirement','Requirement status','Vendor','Vendor phone','Sent on','Vendor reply','Last reminder','Reminders','Next follow-up','Notes'];
+function regCsv(){const rows=regRows();if(!rows.length){toast('Nothing to download for these filters');return}
+ const q=x=>{const t=String(x??'');return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+ const csv=[REG_HEAD,...rows.map(x=>regLine(x.r,x.o))].map(a=>a.map(q).join(',')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=`demand-register-${today()}.csv`;a.click();toast(rows.length+' rows downloaded. Open the file in Excel.')}
+function rRegister(){const rows=regRows(),t=today(),rs=[...new Set(rows.map(x=>x.r))],os=rows.filter(x=>x.o).map(x=>x.o);
+ const n=k=>os.filter(o=>o.status===k).length,due=os.filter(o=>{const r=vreq(o.req_id);return o.status==='Sent'&&r.status==='Open'&&o.remind_on&&o.remind_on<=t}).length;
+ const sel=(id,v,opts)=>`<select id="${id}">${opts.map(x=>{const [a,b]=Array.isArray(x)?x:[x,x];return `<option value="${esc(a)}" ${a===v?'selected':''}>${esc(b)}</option>`}).join('')}</select>`;
+ let last='';
+ $('#view').innerHTML=`<div class="bar"><button class="b s" data-act="orView" data-v="">← Requirements</button><span class="sp"></span><button class="b p" data-act="regCsv">⬇ Download for Excel</button></div>
+ <h2>Demand register</h2>
+ <div class="bar">${sel('rg_st',rg.st,[['Open','Open requirements'],['Filled','Filled'],['Cancelled','Cancelled'],['All','All requirements']])}${sel('rg_svc',rg.svc,[['','All services'],...Object.entries(SVC)])}
+  ${sel('rg_rep',rg.rep,[['','Any vendor reply'],['Due','Follow-up due'],...OR_ST.map(x=>[x,x==='Sent'?'Waiting for reply':x])])}
+  <label class="m" style="display:flex;gap:6px;align-items:center">From <input type="date" id="rg_from" value="${esc(rg.from)}" style="width:140px"></label><label class="m" style="display:flex;gap:6px;align-items:center">To <input type="date" id="rg_to" value="${esc(rg.to)}" style="width:140px"></label></div>
+ <div style="margin:4px 0 10px"><span class="tag">${rs.length} requirement${rs.length===1?'':'s'}</span><span class="tag">Vendors contacted ${os.length}</span><span class="tag g">Interested ${n('Interested')}</span><span class="tag w">Waiting ${n('Sent')}</span><span class="tag r">Declined ${n('Declined')}</span><span class="tag">No response ${n('No response')}</span>${due?`<span class="tag w">⏰ ${due} follow-up${due>1?'s':''} due</span>`:''}</div>
+ ${rows.length?`<div class="tw"><table class="sm"><tr><th>Vendor</th><th>Sent</th><th>Reply</th><th>Follow-up</th><th>Notes</th></tr>${rows.map(({r,o})=>{let h='';
+  if(r.id!==last){last=r.id;h=`<tr class="rqh"><td colspan="5" style="background:#f8fafc"><b>${esc(SVC[r.service]||r.service)} · ${esc(r.shift)} hr</b> <span class="tag ${r.status==='Open'?'g':''}">${esc(r.status)}</span> <span class="m">${regDate(r.created)}${reqFor(r)?' · '+esc(reqFor(r)):''}</span><div class="m">${esc(reqText(r))}</div><button class="b s" data-act="openReq" data-id="${r.id}" style="margin-top:4px">Open</button></td></tr>`}
+  if(!o)return h+`<tr><td colspan="5" class="m">No vendors messaged yet.</td></tr>`;
+  const v=vend(o.vendor_id)||{},isDue=o.status==='Sent'&&r.status==='Open'&&o.remind_on&&o.remind_on<=t,nt=String(o.notes||'').replace(/^Marked by hand$/,'');
+  return h+`<tr><td><b>${esc(v.company||v.name||'(deleted vendor)')}</b><div class="m">${esc(v.phone||'')}</div></td><td>${regDate(o.sent_at)}</td><td><span class="tag ${o.status==='Interested'?'g':o.status==='Declined'?'r':o.status==='Sent'?'w':''}">${esc(o.status==='Sent'?'Waiting':o.status)}</span></td>
+  <td>${o.reminded_at?`<div class="m">Last ${regDate(o.reminded_at)}${remN(o)?` (${remN(o)}×)`:''}</div>`:''}${o.status==='Sent'&&r.status==='Open'?(isDue?'<b style="color:var(--warn)">Due</b>':'Next '+regDate(o.remind_on)):'–'}</td><td class="m">${esc(nt)}</td></tr>`}).join('')}</table></div>`:'<p class="m">Nothing matches these filters.</p>'}`;
+ const on=(id,k)=>{$('#'+id).onchange=e=>{rg[k]=e.target.value;rRegister()}};on('rg_st','st');on('rg_svc','svc');on('rg_rep','rep');on('rg_from','from');on('rg_to','to');labelTables($('#view'))}
+// "Check with vendors" from a lead or customer: open its live requirement, or start one filled from their details
+function checkVendors(k,id){closeModal();const r=reqsFor(k,id).find(x=>x.status==='Open');
+ if(r){oq={req:r.id,ids:[],area:null,all:false,pick:null,view:''};tab='outreach';shell();return}
+ tab='outreach';oq={req:'',ids:[],area:null,all:false,pick:null,view:''};shell();reqForm(null,{ref:k,ref_id:id})}
 
 /* ============ VENDOR PAYMENT VOUCHERS ============ */
 // one OUT payment = one voucher; lines = carers and service periods it pays for (JSON), each tagged with its duty and patient
@@ -1755,7 +1811,8 @@ function rSettings(){
  <label class="f wide"><span>Lead intake message ({form} = the list of questions, {name} = NOK name)</span><textarea name="intakeMsg" rows="4">${esc(S.intakeMsg)}</textarea></label>
  <label class="f wide"><span>Payment receipt message ({name}, {amount}, {date}, {invoice}, {balance}, {receipt})</span><textarea name="rcptMsg" rows="3">${esc(S.rcptMsg)}</textarea></label>
  <label class="f wide"><span>Vendor requirement message ({name} = vendor name, {requirement})</span><textarea name="vendorMsg" rows="3">${esc(S.vendorMsg)}</textarea></label>
- <label class="f wide"><span>Vendor reminder message, sent the next day ({name}, {requirement})</span><textarea name="vendorRemind" rows="3">${esc(S.vendorRemind)}</textarea></label>
+ <label class="f wide"><span>Vendor reminder message, sent every day until they reply ({name}, {requirement})</span><textarea name="vendorRemind" rows="3">${esc(S.vendorRemind)}</textarea></label>
+ <label class="f wide"><span>Lead nudge on WhatsApp ({name} = NOK or lead name)</span><textarea name="leadNudge" rows="3">${esc(S.leadNudge||DEFAULT_SETTINGS.leadNudge)}</textarea></label>
  <label class="f wide"><span>Vendor payment voucher message ({name}, {amount}, {date}, {vinvoice}, {ref}, {voucher})</span><textarea name="vchMsg" rows="3">${esc(S.vchMsg)}</textarea></label>
  ${F.t('Vendors picked per WhatsApp batch','vendorBatch',S.vendorBatch||10,{type:'number'})}
  ${F.s('On Android phones open','waBiz',S.waBiz===false?'no':'yes',[['yes','WhatsApp Business'],['no','Normal WhatsApp']])}
@@ -1781,7 +1838,7 @@ function rSettings(){
  <h3>Data</h3><div class="bar"><button class="b" data-act="backup">⬇ Download backup (JSON)</button>${store.mode==='local'?'<button class="b" data-act="restore">⬆ Restore backup</button>':''}<button class="b d" data-act="signout">Disconnect this device</button>${isMaster()?'<button class="b d" data-act="signoutAll">Sign out all devices</button>':''}</div>
  <p class="m">Mode: ${store.mode==='local'?'data stored only in this browser':'synced to your Google Sheet'}. Vendor phone numbers and customer details are never stored in the website code itself.</p>`;
  $('#sf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
-  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,careUrl:normUrl(f.careUrl,CARE_URL_DEF),officeUrl:normUrl(f.officeUrl,OFFICE_URL_DEF),invMsg:f.invMsg,intakeMsg:f.intakeMsg,rcptMsg:f.rcptMsg||DEFAULT_SETTINGS.rcptMsg,vendorMsg:f.vendorMsg||DEFAULT_SETTINGS.vendorMsg,vendorRemind:f.vendorRemind||DEFAULT_SETTINGS.vendorRemind,vendorBatch:+f.vendorBatch||10,vchMsg:f.vchMsg||DEFAULT_SETTINGS.vchMsg,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,chartStart:f.chartStart===''?9:+f.chartStart,logsSheet:(f.logsSheet||'').trim(),icuLines:String(f.icuLines||'').split(',').map(x=>x.trim()).filter(Boolean),ranges:Object.fromEntries(Object.keys(RNG_DEF).map(k=>{const g=(x,i,j)=>{const v=String(f[`rg_${k}_${x}`]??'').trim();return v===''||isNaN(+v)?RNG_DEF[k][j][i]:+v};return [k,{n:[g('n0',0,'n'),g('n1',1,'n')],a:[g('a0',0,'a'),g('a1',1,'a')]}]})),
+  const n={...S,company:f.company,prefix:f.prefix,address:f.address,contact:f.contact,signatory:f.signatory,dueDays:+f.dueDays||3,evalDays:+f.evalDays||0,firstDays:+f.firstDays||15,waMsg:f.waMsg,careUrl:normUrl(f.careUrl,CARE_URL_DEF),officeUrl:normUrl(f.officeUrl,OFFICE_URL_DEF),invMsg:f.invMsg,intakeMsg:f.intakeMsg,rcptMsg:f.rcptMsg||DEFAULT_SETTINGS.rcptMsg,vendorMsg:f.vendorMsg||DEFAULT_SETTINGS.vendorMsg,vendorRemind:f.vendorRemind||DEFAULT_SETTINGS.vendorRemind,leadNudge:f.leadNudge||DEFAULT_SETTINGS.leadNudge,vendorBatch:+f.vendorBatch||10,vchMsg:f.vchMsg||DEFAULT_SETTINGS.vchMsg,waBiz:f.waBiz!=='no',fyStart:+f.fyStart||4,chartStart:f.chartStart===''?9:+f.chartStart,logsSheet:(f.logsSheet||'').trim(),icuLines:String(f.icuLines||'').split(',').map(x=>x.trim()).filter(Boolean),ranges:Object.fromEntries(Object.keys(RNG_DEF).map(k=>{const g=(x,i,j)=>{const v=String(f[`rg_${k}_${x}`]??'').trim();return v===''||isNaN(+v)?RNG_DEF[k][j][i]:+v};return [k,{n:[g('n0',0,'n'),g('n1',1,'n')],a:[g('a0',0,'a'),g('a1',1,'a')]}]})),
    bank:{name:f.b_name,bank:f.b_bank,branch:f.b_branch,account:f.b_account,ifsc:f.b_ifsc,swift:f.b_swift},rates:{}};
   Object.keys(SVC).forEach(k=>{n.rates[k]={};['vendor','short','long'].forEach(x=>{const v=f[`r_${k}_${x}`];n.rates[k][x]=v===''?'':Number(v)})});
   db.settings=n;saveSettings();toast('Settings saved')};
@@ -2493,7 +2550,11 @@ const A={
  editPay:d=>(pay(d.id)||{}).direction==='OUT'?voucherForm({edit:d.id}):paymentForm(null,null,null,null,d.id),
  viewVch:d=>viewVoucher(d.id),vchPdf:d=>vchPdf(d.id),sendVch:d=>sendVoucher(d.id),payVendor:d=>voucherForm({vid:d.id}),adjVendor:d=>adjVendor(d.id),vendLedger:d=>vendorLedger(d.id),
  delAdj:d=>confirmDo('Remove this correction?',()=>{remove('payments',d.id);render();vendorLedger(d.v)}),viewRcpt:d=>viewReceipt(d.id),rcptPdf:d=>rcptPdf(d.id),sendRcpt:d=>sendReceipt(d.id),
- newReq:d=>reqForm(null,d.ref?{ref:d.ref,ref_id:d.id}:null),editReq:d=>reqForm(d.id),openReq:d=>{oq={req:d.id,ids:[],area:null,all:false,pick:null};render()},reqBack:()=>{oq.req='';render()},
+ newReq:d=>reqForm(null,d.ref?{ref:d.ref,ref_id:d.id}:null),editReq:d=>reqForm(d.id),openReq:d=>{oq={req:d.id,ids:[],area:null,all:false,pick:null,view:oq.view,back:oq.view};render()},reqBack:()=>{oq.req='';oq.view=oq.back||'';render()},orView:d=>{oq.view=d.v;oq.req='';render()},regCsv:()=>regCsv(),
+ checkVendors:d=>checkVendors(d.k,d.id),
+ oqMark:()=>{const r=vreq(oq.req),ids=oq.pick?[...oq.pick.set]:[];if(!r||!ids.length){toast('Tick the vendors you already messaged');return}
+  if(!confirm(`Mark ${ids.length} vendor${ids.length>1?'s':''} as already messaged today (no WhatsApp opens)?`))return;
+  ids.forEach(vid=>{if(!db.outreach.some(o=>o.req_id===r.id&&o.vendor_id===vid))save('outreach',{id:uid(),req_id:r.id,vendor_id:vid,sent_at:nowStamp(),status:'Sent',remind_on:addDays(today(),1),reminded_at:'',updated:nowStamp(),notes:'Marked by hand'})});oq.pick=null;render();toast('Marked as sent')},
  oqPick:d=>{oq.pick=+d.n?null:{req:oq.req,set:new Set()};render()},
  orNoResp:d=>{const o=db.outreach.find(x=>x.id===d.id);if(o){save('outreach',{...o,status:'No response',updated:nowStamp()});render()}},
  ledgerDetail:d=>ledgerDetail(d.id),
