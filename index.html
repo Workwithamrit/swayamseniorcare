@@ -373,7 +373,8 @@ async function obFlush(){clearTimeout(obT);if(obBusy||!obq.length)return;obBusy=
  obBusy=false;showFail();
  if(obq.length)obFlush();else setSync(failed.length?'Not saved':'Saved ✓',failed.length?'#fee2e2':'#dcfce7')}
 // changes still waiting are shown again after a reload, then sent
-function obReapply(){if(!obq.length)return;obq.forEach(o=>{delete o.s;if(!db[o.table])return;if(o.action==='upsert'){const i=db[o.table].findIndex(x=>x.id===o.row.id);const row=normalise(o.table,{...o.row});if(i<0)db[o.table].push(row);else db[o.table][i]=row}else if(o.action==='delete')db[o.table]=db[o.table].filter(x=>x.id!==o.id)});obFlush()}
+function obReapply(){if(!obq.length)return;obq.forEach(o=>{delete o.s;if(!Array.isArray(db[o.table]))return; // settings and asset saves are not table rows: they are just sent
+ if(o.action==='upsert'){const i=db[o.table].findIndex(x=>x.id===o.row.id);const row=normalise(o.table,{...o.row});if(i<0)db[o.table].push(row);else db[o.table][i]=row}else if(o.action==='delete')db[o.table]=db[o.table].filter(x=>x.id!==o.id)});obFlush()}
 addEventListener('online',()=>{obFlush();if(typeof cqFlush==='function')cqFlush()});
 addEventListener('beforeunload',e=>{if(obq.length||(typeof cq!=='undefined'&&cq.length)){e.preventDefault();e.returnValue=''}});
 function enqueueOne(action,payload){
