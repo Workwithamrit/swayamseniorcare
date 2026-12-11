@@ -59,8 +59,13 @@ button.b.p,a.b.p{background:var(--pri);border-color:var(--pri);color:#fff}
 button.b.p:hover{background:var(--pri2)}
 button.b.d{color:var(--bad)}
 button.b.s,a.b.s{padding:5px 10px;font-size:13px}
-a.b.wa{color:#128c4a;border-color:#bbf7d0;background:#f0fdf4}
-a.b.call{color:var(--pri);border-color:#bfdbfe;background:#eff6ff}
+a.b.wa,button.b.wa{color:#128c4a;border-color:#bbf7d0;background:#f0fdf4}
+a.b.call,button.b.call{color:var(--pri);border-color:#bfdbfe;background:#eff6ff}
+#nkpick{position:fixed;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:center;justify-content:center;z-index:90}
+.nkbox{background:#fff;border-radius:12px;padding:16px;width:min(92vw,380px);box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.nkopt{display:flex;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:8px;align-items:flex-start;cursor:pointer}
+.nkopt input{width:auto;margin-top:3px}
+.nkbox .act{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 input,select,textarea{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;width:100%;background:#fff;color:var(--ink)}
 input:focus,select:focus,textarea:focus{outline:2px solid #bfdbfe;border-color:var(--pri)}
 .bar input,.bar select{width:auto;min-width:140px}
@@ -286,8 +291,8 @@ const SCHEMA={
  vendors:['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas',...Object.keys(SVC).map(k=>'r_'+k)],
  vendor_offerings:['id','vendor_id','service','name','uom','price','notes'],
  files:['id','owner','owner_id','name','mime','size','drive_id','created','by','notes'],
- leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender'],
- customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on'],
+ leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
+ customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
  deliveries:['id','customer_id','date','shifts','assignment_id'],
  invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
  payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id','receipt_no','payer','voucher_no','vinv_no','vinv_date','vinv_amount','lines'],
@@ -324,7 +329,8 @@ Object.assign(DEFAULT_SETTINGS,{careUrl:'https://carerwithswayam.vercel.app/',of
  vendorRemind:"Hi {name}, following up on my earlier message. I'm still looking for a {requirement}. Please let me know if you have a profile that you can share.",
  vendorBatch:10,
  vchMsg:'Hi {name}, we have paid {amount} on {date} against your invoice {vinvoice} (Ref {ref}). Please find payment voucher {voucher} attached.\n\nTeam Swayam Senior Care',
- intakeMsg:'Hello{name}, greetings from Team Swayam. To plan the right care, please reply to this message with these details:\n\n{form}\n\nThank you.'});
+ intakeMsg:'Hi {name},\nIt was great connecting with you and understanding your care needs. Can you please help share below details to take this forward\n\n{form}'});
+const OLD_INTAKE_MSG='Hello{name}, greetings from Team Swayam. To plan the right care, please reply to this message with these details:\n\n{form}\n\nThank you.';
 
 /* ============ data layer (local device or Google Sheet via Apps Script) ============ */
 const store={mode:'',url:'',token:''};let cfgGap=false;
@@ -339,7 +345,7 @@ function holdOut(){if(!saving())return false;toast('Saving, please wait. Sign ou
 // changes the Sheet refused are kept on this device (ssc_failed) so a reload or an old script never loses them; Retry sends them again
 let failed=(()=>{try{return JSON.parse(localStorage.getItem('ssc_failed')||'[]')}catch(e){return[]}})(),scriptOld=false,scriptVer=0;
 const failPut=()=>{try{localStorage.setItem('ssc_failed',JSON.stringify(failed.slice(-300)))}catch(e){}};
-function failReapply(){failed.forEach(f=>{const pl=f.payload||{};if(!Array.isArray(db[pl.table]))return;if(f.action==='upsert'&&pl.row){const i=db[pl.table].findIndex(x=>x.id===pl.row.id);const row=normalise(pl.table,{...pl.row});if(i<0)db[pl.table].push(row);else db[pl.table][i]=row}else if(f.action==='delete')db[pl.table]=db[pl.table].filter(x=>x.id!==pl.id)})}const NEED_VER=16;
+function failReapply(){failed.forEach(f=>{const pl=f.payload||{};if(!Array.isArray(db[pl.table]))return;if(f.action==='upsert'&&pl.row){const i=db[pl.table].findIndex(x=>x.id===pl.row.id);const row=normalise(pl.table,{...pl.row});if(i<0)db[pl.table].push(row);else db[pl.table][i]=row}else if(f.action==='delete')db[pl.table]=db[pl.table].filter(x=>x.id!==pl.id)})}const NEED_VER=17;
 // Master signed out every device: drop this device's sign-in and start again
 function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
 const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
@@ -413,7 +419,7 @@ async function loadAll(){
  ['logo','qr'].forEach(n=>{db.assets[n]=ar.filter(r=>r.id.startsWith('asset:'+n+':')).sort((a,b)=>+a.id.split(':')[2]-+b.id.split(':')[2]).map(r=>r.json).join('')});
  postLoad();setSync('Synced ✓');failReapply();obReapply();showFail()}
 // old stage name; and once: each existing customer becomes one order with one service line, its invoices linked to it
-function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});
+function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.status='Contacted'});if(db.settings&&db.settings.intakeMsg===OLD_INTAKE_MSG)db.settings.intakeMsg=DEFAULT_SETTINGS.intakeMsg;
  if(store.mode==='sheet'&&scriptOld)return;
  if(isCareTeam())return;
  if(cfgGap){cfgGap=false;saveSettings()}
@@ -505,7 +511,25 @@ function logAct(ref,id,kind,text,next){if(!id)return;save('activities',{id:uid()
 const ago=s=>{if(!s)return '';const d=diffDays(String(s).slice(0,10),today());return d<=0?'today':d===1?'yesterday':d+' days ago'};
 const leadSvcs=l=>{const a=String(l.services||'').split(',').map(x=>x.trim()).filter(Boolean);return a.length?a:[SVC[l.service]||l.service].filter(Boolean)};
 const srcOf=c=>src(c.source_id||(lead(c.lead_id)||{}).source_id);
-const nokOf=c=>{const L=lead(c.lead_id)||{};return {name:c.nok_name||L.nok_name||'',rel:c.nok_relation||L.nok_relation||'',phone:c.nok_phone||L.nok_phone||''}};
+const nokOf=c=>{const L=lead(c.lead_id)||{};return {name:c.nok_name||L.nok_name||'',rel:c.nok_relation||L.nok_relation||'',phone:c.nok_phone||L.nok_phone||'',gender:c.nok_gender||L.nok_gender||''}};
+const nok2Of=c=>{const L=lead(c.lead_id)||{};return {name:c.nok2_name||L.nok2_name||'',rel:c.nok2_relation||L.nok2_relation||'',phone:c.nok2_phone||L.nok2_phone||'',gender:c.nok2_gender||L.nok2_gender||''}};
+// NOK 1 and NOK 2 that have a usable phone number. ref: 'lead', 'cust' or 'p' (the patient on a care page)
+function noksOf(ref,x){if(!x)return [];const a=ref==='cust'?[nokOf(x),nok2Of(x)]:[{name:x.nok_name,rel:x.nok_relation,phone:x.nok_phone},{name:x.nok2_name,rel:x.nok2_relation,phone:x.nok2_phone}];
+ return a.map((k,i)=>({name:k.name||'',rel:k.rel||'',phone:k.phone||'',n:i+1})).filter(k=>intlNum(k.phone))}
+// asks "NOK 1 or NOK 2?" (NOK 1 ticked) when both have a number; with one or none it goes straight on
+function pickNok(ns,cb,what){if(ns.length<2){cb(ns[0]);return}
+ const o=document.createElement('div');o.id='nkpick';
+ o.innerHTML=`<div class="nkbox"><b>${esc(what||'Send to')}</b>${ns.map((k,i)=>`<label class="nkopt"><input type="radio" name="nkp" value="${i}" ${i?'':'checked'}><span><b>NOK ${k.n}</b> · ${esc(k.name||'(no name)')}${k.rel?' ('+esc(k.rel)+')':''}<div class="m">${esc(k.phone)}</div></span></label>`).join('')}<div class="act"><button type="button" class="b" data-x>Cancel</button><button type="button" class="b p" data-go>Continue</button></div></div>`;
+ document.body.appendChild(o);
+ o.onclick=e=>{e.stopPropagation();if(e.target===o||e.target.closest('[data-x]'))o.remove();else if(e.target.closest('[data-go]')){const i=+o.querySelector('input[name=nkp]:checked').value;o.remove();cb(ns[i])}}}
+// a Call / WhatsApp / message button: a plain link with one NOK, a button that asks NOK 1 or 2 with two
+const NKF={};let nkSeq=0;
+function nkBtn(ns,{cls,label,mk,ref,id,kind,txt}){if(!ns.length)return '';
+ if(ns.length<2){const h=mk(ns[0]);if(!h)return '';return `<a class="${cls}" href="${esc(h)}"${/^tel:/.test(h)?'':' target="_blank" rel="noopener"'}${ref&&id?` data-lref="${ref}" data-lid="${esc(id)}" data-lk="${kind}"${txt?` data-ltxt="${esc(txt)}"`:''}`:''}>${label}</a>`}
+ const k='nk'+(++nkSeq);NKF[k]={ns,mk,ref,id,kind,txt};return `<button type="button" class="${cls}" data-act="nkGo" data-k="${k}">${label}</button>`}
+function nkGo(k){const o=NKF[k];if(!o)return;pickNok(o.ns,n=>{const h=o.mk(n);if(!h)return;if(/^tel:/.test(h))location.href=h;else window.open(h,'_blank');
+ if(o.ref&&o.id)logAct(o.ref,o.id,o.kind,[o.txt,`to NOK ${n.n}${n.name?' ('+n.name+')':''}`].filter(Boolean).join(' '))},o.kind==='Call'?'Call':'Send to')}
+const firstName=n=>{const w=String(n||'').trim().replace(/^(mr|mrs|ms|miss|dr|smt|shri|sri|prof)\.?\s+/i,'').split(/\s+/)[0]||'';return w};
 // finds a source by name, or creates it (channel Other) so a lead can be tagged by just typing
 function srcByName(name){const n=String(name||'').trim();if(!n)return '';const ex=db.sources.find(s=>s.name.toLowerCase()===n.toLowerCase());if(ex)return ex.id;
  const s={id:uid(),created:today(),name:n,channel:'Other',org:'',contact:'',phone:'',email:'',area:'',notes:'',active:'Yes'};save('sources',s);return s.id}
@@ -580,7 +604,15 @@ function callWa(phone,name,small=true,ref,rid){if(!intlNum(phone))return '';cons
 // calls and WhatsApp started from the app are logged against the lead / customer / source
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-lref]');if(a)logAct(a.dataset.lref,a.dataset.lid,a.dataset.lk,a.dataset.ltxt||'')},true);
 const nudgeMsg=n=>(db.settings.leadNudge||DEFAULT_SETTINGS.leadNudge).replace(/\{name\}/g,n||'').trim();
-function nudgeBtn(ref,x){const ph=ref==='lead'?(x.nok_phone||x.phone):(nokOf(x).phone||x.phone),nm=ref==='lead'?(x.nok_name||x.name):(nokOf(x).name||x.name);if(!intlNum(ph))return '';
+// next-of-kin block on a customer: NOK 1, and NOK 2 when saved, each with its own Call / WhatsApp
+function nokPanel(c,id){const N=nokOf(c),N2=nok2Of(c),two=!!(N2.name||N2.phone),kv=(k,v)=>v?`<div class="r"><span class="m">${k}</span><span>${v}</span></div>`:'';
+ const blk=(t,k)=>`<h4 style="margin-top:14px">${t}</h4>`+(k.name||k.phone?`<div class="slist">${kv('Name',esc(k.name))}${kv('Gender',esc(k.gender))}${kv('Relationship',esc(k.rel))}${kv('Phone',esc(k.phone))}</div><div class="row">${callWa(k.phone,k.name,true,'cust',id)}</div>`:'');
+ return blk(two?'Next of kin (NOK 1)':'Next of kin',N)+(two?blk('Next of kin (NOK 2)',N2):'')}
+// Call + WhatsApp for a lead: its phone (or NOK phone) as before; once a NOK 2 is saved, asks NOK 1 or NOK 2
+function leadCallWa(l){const ns=noksOf('lead',l);if(ns.length<2)return callWa(l.phone||l.nok_phone,l.nok_name||l.name,true,'lead',l.id);
+ return nkBtn(ns,{cls:'b call s',label:'📞 Call',mk:n=>telLink(n.phone),ref:'lead',id:l.id,kind:'Call'})+nkBtn(ns,{cls:'b wa s',label:'💬 WhatsApp',mk:n=>waLink(n.phone,n.name),ref:'lead',id:l.id,kind:'WhatsApp'})}
+function nudgeBtn(ref,x){const ns=noksOf(ref,x);if(ns.length>1)return nkBtn(ns,{cls:'b s wa',label:'💬 Nudge',mk:n=>waLink(n.phone,n.name,nudgeMsg(n.name||x.name)),ref,id:x.id,kind:'WhatsApp',txt:'Nudge sent'});
+ const ph=ref==='lead'?(x.nok_phone||x.phone):(nokOf(x).phone||x.phone),nm=ref==='lead'?(x.nok_name||x.name):(nokOf(x).name||x.name);if(!intlNum(ph))return '';
  return `<a class="b s wa" href="${esc(waLink(ph,nm,nudgeMsg(nm)))}" target="_blank" rel="noopener" data-lref="${ref}" data-lid="${esc(x.id)}" data-lk="WhatsApp" data-ltxt="Nudge sent">💬 Nudge</a>`}
 
 /* ============ HOME ============ */
@@ -657,6 +689,8 @@ function rHome(){
  ${leadPanels(R)}
  ${(()=>{const fu=[...db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)).map(l=>['lead',l,nextFU('lead',l.id)]),...db.customers.filter(c=>c.status!=='Closed').map(c=>['cust',c,nextFU('cust',c.id)]),...db.sources.filter(s=>s.active!=='No').map(s=>['src',s,nextFU('src',s.id)])].filter(x=>x[2]&&x[2]<=t).sort((a,b)=>a[2]<b[2]?-1:1);
   return fu.length?`<h3>Follow-ups due</h3><div class="cards">${fu.map(([k,x,dd])=>`<div class="card"><h4>${esc(x.name)} <span class="tag ${k==='lead'?leadTag(x.status):k==='cust'?'g':'src'}">${k==='lead'?esc(x.status):k==='cust'?'Customer':'Partner'}</span></h4><div class="m">Follow up ${fmtD(dd)}${dd<t?' (overdue)':''}${(acts(k,x.id)[0]||{}).text?' · '+esc(acts(k,x.id)[0].text):''}</div><div class="row"><button class="b s p" data-act="${k==='lead'?'openLead':k==='cust'?'openCust':'openSource'}" data-id="${x.id}">Open</button>${callWa(k==='lead'?(x.phone||x.nok_phone):x.phone,x.name,true,k,x.id)}${k==='lead'?nudgeBtn('lead',x):''}</div></div>`).join('')}</div>`:''})()}
+ ${(()=>{const as=db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)&&isISO(l.assess_at)&&l.assess_at<=addDays(t,7)).sort((a,b)=>a.assess_at<b.assess_at?-1:1);
+  return as.length?`<h3>Nursing assessments</h3><div class="cards">${as.map(l=>`<div class="card"><h4>${esc(l.name)} <span class="tag ${leadTag(l.status)}">${esc(l.status)}</span></h4><div class="m" ${l.assess_at<t?'style="color:var(--bad)"':''}>Assessment ${fmtD(l.assess_at)}${l.assess_at<t?' (date passed)':l.assess_at===t?' (today)':''}${l.area?' · '+esc(l.area):''}</div><div class="row"><button class="b s p" data-act="openLead" data-id="${l.id}">Open</button>${leadCallWa(l)}</div></div>`).join('')}</div>`:''})()}
  ${remindDue().length?`<h3>Vendor reminders due</h3><div class="cards"><div class="card"><h4>⏰ ${remindDue().length} vendor${remindDue().length>1?'s':''} to remind on WhatsApp</h4><div class="m">Messaged yesterday or earlier, no reply marked yet.</div><div class="row"><button class="b s p" data-act="tab" data-t="outreach">Open vendor outreach</button></div></div></div>`:''}
  <h3>To do</h3>
  ${td.length?`<div class="cards">${td.map(([m,c,k,act,lab])=>`<div class="card"><h4>${esc(c.name)}</h4><div class="m">${esc(m)}</div><div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${act?`<button class="b s" data-act="${act}" data-id="${c.id}">${lab}</button>`:''}</div></div>`).join('')}</div>`:'<p class="m">Nothing pending. 🎉</p>'}
@@ -896,35 +930,49 @@ function rLeads(){
  <div style="margin-top:6px">${l.priority==='High'?'<span class="tag r">High priority</span>':''}${s?`<span class="tag src">${esc(s.name)}</span>`:''}${leadSvcs(l).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
  <div class="m">${last?`Last contacted ${ago(last.date)} · ${esc(last.kind)}${last.text?': '+esc(last.text.length>70?last.text.slice(0,70)+'…':last.text):''}`:'Not contacted yet'}</div>
  ${nx&&!['Onboarded','Lost'].includes(l.status)?`<div class="m" ${nx<=today()?'style="color:var(--bad)"':''}>Follow up ${fmtD(nx)}</div>`:''}
- ${careSummary(l)?`<div class="m">🩺 ${careSummary(l)}</div>`:''}${reqBadge('lead',l.id)}
- <div class="row"><button class="b s p" data-act="openLead" data-id="${l.id}">Open</button>${callWa(ph,l.nok_name||l.name,true,'lead',l.id)}${['Onboarded','Lost'].includes(l.status)?'':nudgeBtn('lead',l)+`<button class="b s" data-act="checkVendors" data-k="lead" data-id="${l.id}">🔎 Check with vendors</button>`}${C?`<button class="b s" data-act="openCust" data-id="${C.id}">Customer</button>`:l.status!=='Lost'?`<button class="b s" data-act="onboard" data-id="${l.id}">Mark onboarded</button>`:''}</div></div>`}).join('')||'<p class="m">No leads.</p>'}</div>`;
+ ${careSummary(l,60)?`<div class="m">🩺 ${careSummary(l,60)}</div>`:''}${l.assess_at&&!['Onboarded','Lost'].includes(l.status)?`<div class="m">🗓 Nursing assessment ${esc(fmtAssess(l.assess_at))}</div>`:''}${reqBadge('lead',l.id)}
+ <div class="row"><button class="b s p" data-act="openLead" data-id="${l.id}">Open</button>${leadCallWa(l)}${['Onboarded','Lost'].includes(l.status)?'':nudgeBtn('lead',l)+`<button class="b s" data-act="checkVendors" data-k="lead" data-id="${l.id}">🔎 Check with vendors</button>`}${C?`<button class="b s" data-act="openCust" data-id="${C.id}">Customer</button>`:l.status!=='Lost'?`<button class="b s" data-act="onboard" data-id="${l.id}">Mark onboarded</button>`:''}</div></div>`}).join('')||'<p class="m">No leads.</p>'}</div>`;
  $('#lst').onchange=e=>{filters.lst=e.target.value;rLeads()};$('#lsrc').onchange=e=>{filters.lsrc=e.target.value;rLeads()}}
 function svcChecks(sel){const names=[...Object.values(SVC),...(db.settings.catalog||[]).map(x=>x.name)];const set=new Set(sel.map(x=>x.toLowerCase()));
  const other=sel.filter(x=>!names.some(n=>n.toLowerCase()===x.toLowerCase()));
  return `<div class="f wide"><span>Services needed (tick all that apply)</span><div class="chk">${names.map(n=>`<label><input type="checkbox" name="svc" value="${esc(n)}" ${set.has(n.toLowerCase())?'checked':''}> ${esc(n)}</label>`).join('')}</div>
  <input name="svc_other" value="${esc(other.join(', '))}" placeholder="Others, comma separated (e.g. Care Buddy, Night companion)" style="margin-top:8px"></div>`}
 function readSvcs(form){const a=[...form.querySelectorAll('input[name=svc]:checked')].map(x=>x.value);String(form.svc_other.value||'').split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!a.some(y=>y.toLowerCase()===x.toLowerCase()))a.push(x)});return a}
-function leadForm(id){
- const l=id?lead(id):{id:uid(),created:today(),name:'',phone:'',address:'',area:'',nok_name:'',nok_relation:'',nok_phone:'',service:'GDA',shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:'New',services:'',source_id:'',priority:'Normal'};
+// quick lead: NOK name and gender, elder name and gender, contact number (saved as the NOK's number)
+const GEN=['','Female','Male','Other'].map(x=>[x,x||'–']);
+function lightLeadForm(){
+ modal('New lead',`<form id="llf"><div class="g">${F.t('NOK name','nok_name','',{req:1})}${F.s('NOK gender','nok_gender','',GEN)}
+ ${F.t('Elder name','name','',{req:1})}${F.s('Elder gender','gender','',GEN)}${F.t('Contact number (NOK)','nok_phone','',{type:'tel',req:1,wide:1})}</div>
+ <p class="hint">After saving, use <b>Request more details</b> on the lead to send the WhatsApp form.</p>
+ <div class="act"><button type="button" class="b" id="llmore">More details</button><span class="sp" style="flex:1"></span><button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{$('#llmore').onclick=()=>leadForm(null,fdata($('#llf')));
+  $('#llf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(String(f.nok_phone).replace(/\D/g,'').length<10){toast('Enter the 10-digit contact number');return}
+   const row={id:uid(),created:today(),name:f.name.trim(),phone:'',address:'',area:'',nok_name:f.nok_name.trim(),nok_relation:'',nok_phone:f.nok_phone.trim(),nok_gender:f.nok_gender,gender:f.gender,service:'GDA',shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:'New',services:'',source_id:'',priority:'Normal'};
+   save('leads',row);closeModal();render();openLead(row.id);toast('Lead saved')}}})}
+function leadForm(id,pre){
+ if(!id&&!pre){lightLeadForm();return}
+ const l=id?lead(id):{...{id:uid(),created:today(),name:'',phone:'',address:'',area:'',nok_name:'',nok_relation:'',nok_phone:'',service:'GDA',shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:'New',services:'',source_id:'',priority:'Normal'},...(pre||{})};
  modal(id?'Edit lead':'New lead',`<form id="lf"><div class="g">
- ${F.t('Elder / customer name','name',l.name,{req:1})}${F.t('Phone','phone',l.phone,{type:'tel'})}
+ ${F.t('Elder name','name',l.name,{req:1})}${F.t('Elder phone (if any)','phone',l.phone,{type:'tel'})}
  ${srcInput(src(l.source_id))}${F.s('Priority','priority',l.priority||'Normal',PRIO)}
  ${svcChecks(id?leadSvcs(l):[])}
  ${F.s('Stage','status',l.status,LEAD_ST)}${F.t('Expected start date','expected_start',l.expected_start,{type:'date'})}
  ${id?'':`<label class="f wide" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="chkv" value="1" style="width:auto"> <span>Check with vendors after saving (opens a vendor requirement filled from this lead)</span></label>`}</div>
- <details class="more" ${id?'open':''}><summary>More details: family, address, preferences, care profile</summary>
- <h3>Next of kin</h3><div class="g">${F.t('Name','nok_name',l.nok_name)}${F.t('Relationship','nok_relation',l.nok_relation)}${F.t('Phone','nok_phone',l.nok_phone,{type:'tel'})}${F.t('Email ID','email',l.email||'',{type:'email'})}</div>
+ <details class="more" ${id||pre?'open':''}><summary>More details: family, address, preferences, care profile</summary>
+ <h3>Next of kin (NOK 1)</h3><div class="g">${F.t('Name','nok_name',l.nok_name)}${F.s('Gender','nok_gender',l.nok_gender||'',GEN)}${F.t('Relationship','nok_relation',l.nok_relation)}${F.t('Phone','nok_phone',l.nok_phone,{type:'tel'})}${F.t('Email ID','email',l.email||'',{type:'email',wide:1})}</div>
+ <h3>Additional NOK (NOK 2)</h3><div class="g">${F.t('Name','nok2_name',l.nok2_name||'')}${F.s('Gender','nok2_gender',l.nok2_gender||'',GEN)}${F.t('Relationship','nok2_relation',l.nok2_relation||'')}${F.t('Phone','nok2_phone',l.nok2_phone||'',{type:'tel'})}</div>
  <h3>Address</h3><div class="g">${F.t('Area / locality','area',l.area)}${F.t('Full address','address',l.address)}</div>
  <h3>Care needed</h3><div class="g">${F.s('Shift','shift',l.shift,[['12','12 hours'],['24','24 hours']])}${F.s('Expected stay','expected_stay',l.expected_stay,[['long','15 days or more'],['short','Under 15 days']])}
  ${F.t('Language preference','language',l.language,{ph:'e.g. Kannada, Hindi, Telugu'})}${F.t('Religion preference','religion',l.religion)}
  ${F.t('Food preference','food',l.food,{ph:'Veg / Non-veg / Jain…'})}${F.s('Gender preference','gender_pref',l.gender_pref,['No preference','Female','Male'])}
  ${F.a('Other preferences / notes','notes',l.notes)}</div>
- <h3>Care profile</h3><div class="g">${F.t('Age','age',l.age||'',{inp:1})}${F.s('Gender','gender',l.gender||'',['','Female','Male','Other'].map(x=>[x,x||'–']))}${F.t('Height','height',l.height||'')}${F.t('Weight','weight',l.weight||'')}
+ <h3>Care profile</h3><div class="g">${F.t('Elder age','age',l.age||'')}${F.s('Elder gender','gender',l.gender||'',GEN)}${F.t('Height','height',l.height||'',{ph:'e.g. 5 ft 4 in'})}${F.t('Weight','weight',l.weight||'')}
  <label class="f"><span>Clinical status</span><input name="clinical" list="clinL2" value="${esc(l.clinical||'')}"><datalist id="clinL2">${CLIN.map(x=>`<option value="${x}">`).join('')}</datalist></label>
- ${F.t('Service requested (as written)','service_req',l.service_req||'')}${F.t('Assessment by nursing team','assess_at',l.assess_at||'')}</div></details>
+ ${F.t('Service requested (as written)','service_req',l.service_req||'')}<label class="f"><span>Nursing assessment date</span><input name="assess_at" type="date" value="${esc(assessDate(l.assess_at))}">${l.assess_at&&!isISO(l.assess_at)?`<small class="m">As written: ${esc(l.assess_at)}</small>`:''}</label></div></details>
  <div class="act">${id?'<button type="button" class="b d" id="ldel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
  {mount:()=>{$('#lf').onsubmit=e=>{e.preventDefault();const form=e.target,f=fdata(form);const svcs=readSvcs(form);
    const code=Object.keys(SVC).find(k=>svcs.some(x=>x.toLowerCase()===SVC[k].toLowerCase()));
+   if(!f.assess_at&&l.assess_at&&!isISO(l.assess_at))f.assess_at=l.assess_at;f.height=ftIn(f.height);
    const row={...l,...f,id:l.id,created:l.created,services:svcs.join(', '),service:code||l.service||'GDA',source_id:srcByName(f.src_name)};delete row.svc;delete row.svc_other;delete row.src_name;const chk=row.chkv;delete row.chkv;
    save('leads',row);closeModal();render();if(!id){if(chk)checkVendors('lead',row.id);else openLead(row.id)}toast('Lead saved')};
   const d=$('#ldel');if(d)d.onclick=()=>confirmDo('Delete this lead?',()=>{acts('lead',l.id).forEach(a=>remove('activities',a.id));remove('leads',l.id);closeModal();render()})}})}
@@ -932,20 +980,20 @@ function openLead(id){const l=lead(id);if(!l)return;const s=src(l.source_id),C=d
  const kv=(k,v)=>v?`<div class="r"><span class="m">${k}</span><span>${v}</span></div>`:'';
  modal(esc(l.name),`<div class="chips2"><span><small>Stage</small><b><span class="tag ${leadTag(l.status)}" style="margin:0">${esc(l.status)}</span></b></span><span><small>Source</small><b>${s?esc(s.name):'–'}</b></span><span><small>Priority</small><b>${esc(l.priority||'Normal')}</b></span><span><small>Created</small><b>${fmtD(l.created)}</b></span><span><small>Last contacted</small><b>${acts('lead',id)[0]?ago(acts('lead',id)[0].date):'never'}</b></span></div>
  <div style="margin:8px 0">${leadSvcs(l).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
- <div class="bar" style="margin:6px 0 12px">${callWa(ph,l.nok_name||l.name,true,'lead',id)}${nudgeBtn('lead',l)}<button class="b s" data-act="checkVendors" data-k="lead" data-id="${id}">🔎 Check with vendors</button><button class="b s" data-act="sendIntake" data-id="${id}">📋 ${l.intake_sent?'Resend':'Send'} intake form</button><button class="b s" data-act="capIntake" data-id="${id}">Paste reply</button><button class="b s" data-act="editLead" data-id="${id}">Edit</button>
+ <div class="bar" style="margin:6px 0 12px">${leadCallWa(l)}${nudgeBtn('lead',l)}<button class="b s" data-act="checkVendors" data-k="lead" data-id="${id}">🔎 Check with vendors</button><button class="b s${l.intake_sent?'':' p'}" data-act="sendIntake" data-id="${id}">📋 ${l.intake_sent?'Request more details again':'Request more details'}</button><button class="b s" data-act="capIntake" data-id="${id}">Paste reply</button><button class="b s" data-act="editLead" data-id="${id}">Edit</button>
  ${C?`<button class="b s p" data-act="openCust" data-id="${C.id}">Open customer</button>`:l.status!=='Lost'?`<button class="b s p" data-act="onboard" data-id="${id}">Mark onboarded</button>`:''}
  <select id="lstg" style="width:auto">${LEAD_ST.filter(x=>x!=='Onboarded'||l.status==='Onboarded').map(x=>`<option ${x===l.status?'selected':''}>${x}</option>`).join('')}</select></div>
  <div class="dash d2"><div class="panel"><h4>Captured details</h4><div class="slist">
- ${kv('Phone',esc(l.phone))}${kv('Next of kin',esc([l.nok_name,l.nok_relation&&'('+l.nok_relation+')',l.nok_phone].filter(Boolean).join(' ')))}${kv('Email',esc(l.email))}${kv('Address',esc([l.address,l.area].filter(Boolean).join(', ')))}
+ ${kv('Phone',esc(l.phone))}${kv('NOK 1',esc([l.nok_name,(l.nok_relation||l.nok_gender)&&'('+[l.nok_relation,l.nok_gender].filter(Boolean).join(', ')+')',l.nok_phone].filter(Boolean).join(' ')))}${kv('NOK 2',esc([l.nok2_name,(l.nok2_relation||l.nok2_gender)&&'('+[l.nok2_relation,l.nok2_gender].filter(Boolean).join(', ')+')',l.nok2_phone].filter(Boolean).join(' ')))}${kv('More details requested',l.intake_sent?fmtD(l.intake_sent):'')}${kv('Email',esc(l.email))}${kv('Address',esc(fullAddr(l)))}
  ${kv('Shift',l.shift?esc(l.shift)+' hr':'')}${kv('Expected start',fmtD(l.expected_start))}${kv('Expected stay',l.expected_stay==='short'?'Under 15 days':'15 days or more')}
- ${kv('Preferences',esc([l.gender_pref!=='No preference'&&l.gender_pref&&l.gender_pref+' carer',l.language,l.religion,l.food].filter(Boolean).join(' · ')))}${kv('Care profile',careSummary(l))}${kv('Asked for',esc(l.service_req))}${kv('Assessment',esc(l.assess_at))}${kv('Notes',esc(l.notes))}</div></div>
+ ${kv('Preferences',esc([l.gender_pref!=='No preference'&&l.gender_pref&&l.gender_pref+' carer',l.language,l.religion,l.food].filter(Boolean).join(' · ')))}${kv('Care profile',careSummary(l))}${kv('Asked for',esc(l.service_req))}${kv('Nursing assessment',esc(fmtAssess(l.assess_at)))}${kv('Notes',esc(l.notes))}</div></div>
  <div class="panel"><h4>Contact log</h4>${reqBadge('lead',id)}${actLog('lead',id)}</div></div>`,
  {wide:1,mount:m=>{bindActForms(m,()=>openLead(id));$('#lstg').onchange=e=>{save('leads',{...l,status:e.target.value});logAct('lead',id,'Note','Stage changed to '+e.target.value);render();openLead(id)}}})}
 function onboardLead(id){const l=lead(id);if(!l)return;const ex=db.customers.find(c=>c.lead_id===id);if(ex){openCust(ex.id);return}
  if(!confirm(`Mark ${l.name} as onboarded? A customer is created with the same details.`))return;
  const es=l.expected_start&&l.expected_start>=today()?l.expected_start:today(),ed=+db.settings.evalDays||0,svc=l.service||'GDA';
- const c={id:uid(),lead_id:l.id,age:l.age||'',gender:l.gender||'',name:l.name,phone:l.phone||l.nok_phone,address:[l.address,l.area].filter(Boolean).join(', '),service:svc,shift:l.shift||'24',vendor_id:'',eval_start:es,eval_days:ed,start_date:addDays(es,ed),first_days:+db.settings.firstDays||15,
-  rate_customer:custRate(svc,l.expected_stay||'long'),rate_vendor:'',status:'Evaluation',end_date:'',notes:l.notes||'',nok_name:l.nok_name||'',nok_relation:l.nok_relation||'',nok_phone:l.nok_phone||'',email:l.email||'',source_id:l.source_id||'',pinned_note:''};
+ const c={id:uid(),lead_id:l.id,age:l.age||'',gender:l.gender||'',name:l.name,phone:l.phone||l.nok_phone,address:fullAddr(l),service:svc,shift:l.shift||'24',vendor_id:'',eval_start:es,eval_days:ed,start_date:addDays(es,ed),first_days:+db.settings.firstDays||15,
+  rate_customer:custRate(svc,l.expected_stay||'long'),rate_vendor:'',status:'Evaluation',end_date:'',notes:l.notes||'',nok_name:l.nok_name||'',nok_relation:l.nok_relation||'',nok_phone:l.nok_phone||'',nok_gender:l.nok_gender||'',nok2_name:l.nok2_name||'',nok2_relation:l.nok2_relation||'',nok2_phone:l.nok2_phone||'',nok2_gender:l.nok2_gender||'',email:l.email||'',source_id:l.source_id||'',pinned_note:''};
  save('customers',c);save('leads',{...l,status:'Onboarded'});logAct('lead',l.id,'Note','Onboarded as customer');
  tab='customers';custTab='orders';cal.cid='';shell();openCust(c.id,'orders');toast('Customer created. Next: + New order')}
 
@@ -993,7 +1041,7 @@ function vendorOptions(svc,sel){
  return `<optgroup label="Suggested for ${esc(SVC[svc]||svc)}">${match.map(o).join('')}</optgroup><optgroup label="Other vendors">${rest.map(o).join('')}</optgroup>${freeOpts(sel)}`}
 function onboardForm(leadId,custId){
  const L=leadId?lead(leadId):null,E=custId?cust(custId):null;
- const d=E||{id:uid(),lead_id:L.id,name:L.name,phone:L.phone,address:[L.address,L.area].filter(Boolean).join(', '),service:L.service,shift:L.shift,vendor_id:'',eval_start:L.expected_start||today(),eval_days:db.settings.evalDays,first_days:db.settings.firstDays,rate_customer:'',rate_vendor:'',status:'Evaluation',end_date:'',notes:'',stay:L.expected_stay};
+ const d=E||{id:uid(),lead_id:L.id,name:L.name,phone:L.phone,address:fullAddr(L),service:L.service,shift:L.shift,vendor_id:'',eval_start:L.expected_start||today(),eval_days:db.settings.evalDays,first_days:db.settings.firstDays,rate_customer:'',rate_vendor:'',status:'Evaluation',end_date:'',notes:'',stay:L.expected_stay};
  const stay=E?(E.rate_customer==custRate(E.service,'short')&&E.rate_customer!==custRate(E.service,'long')?'short':'long'):(d.stay||'long');
  modal(E?'Edit care schedule':'Confirm onboarding',`<form id="of">
  <p class="hint"><b>${esc(d.name)}</b> – ${esc(SVC[d.service])}, ${d.shift} hr shift. Evaluation first, then the first invoice is raised upfront.</p><div class="g">
@@ -1056,10 +1104,10 @@ function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
  if(custTab==='overview'){
   const kv=(k,x)=>x?`<div class="r"><span class="m">${k}</span><span>${x}</span></div>`:'';
   body=`<div class="dash d2"><div class="panel"><h4>Customer</h4><div class="slist">${kv('Phone',esc(c.phone))}${kv('Address',esc(c.address))}${kv('Email',esc(c.email||(L&&L.email)))}${kv('Notes',esc(c.notes))}</div><div class="row">${callWa(c.phone,c.name,true,'cust',id)}</div>
-  <h4 style="margin-top:14px">Next of kin</h4>${N.name||N.phone?`<div class="slist">${kv('Name',esc(N.name))}${kv('Relationship',esc(N.rel))}${kv('Phone',esc(N.phone))}</div><div class="row">${callWa(N.phone,N.name,true,'cust',id)}</div>`:'<p class="m">Not added.</p>'}
+  ${nokPanel(c,id)}${N.name||N.phone?``:'<p class="m">Not added.</p>'}
   <div class="row" style="margin-top:10px"><button class="b s" data-act="custDetails" data-id="${id}">Edit details</button></div></div>
   <div class="panel"><div style="display:flex;align-items:center;gap:8px"><h4 style="flex:1;margin:0">Care profile</h4><button class="b s" data-act="capIntakeC" data-id="${id}">${L&&careSummary(L)?'Edit / paste reply':'Paste WhatsApp reply'}</button></div>
-  ${L&&(careSummary(L)||L.assess_at||L.service_req)?`<div style="margin-top:6px">${careSummary(L)||''}</div>${L.service_req?`<div class="m">Asked for: ${esc(L.service_req)}</div>`:''}${L.assess_at?`<div class="m">Assessment: ${esc(L.assess_at)}</div>`:''}`:'<p class="m">No age, height, weight or clinical status yet.</p>'}
+  ${L&&(careSummary(L)||L.assess_at||L.service_req)?`<div style="margin-top:6px">${careSummary(L)||''}</div>${L.service_req?`<div class="m">Asked for: ${esc(L.service_req)}</div>`:''}${L.assess_at?`<div class="m">Assessment: ${esc(fmtAssess(L.assess_at))}</div>`:''}`:'<p class="m">No age, height, weight or clinical status yet.</p>'}
   ${L?`<div class="m" style="margin-top:6px">Preferences: ${[L.gender_pref!=='No preference'&&L.gender_pref,L.language,L.religion,L.food].filter(Boolean).map(esc).join(' · ')||'none'}</div><div class="m">Services asked: ${leadSvcs(L).map(esc).join(', ')||'–'}</div>`:''}
   <h4 style="margin-top:14px">Care schedule</h4><div class="m">${esc(SVC[c.service]||c.service)} · ${c.shift} hr shift · vendor ${esc(v?(v.company||v.name):'not set')}</div>
   <div class="m">Evaluation ${fmtD(c.eval_start)} – ${fmtD(evEnd)} (${c.eval_days} days) · billing from ${fmtD(c.start_date)}${c.end_date?' · ended '+fmtD(c.end_date):''}</div>
@@ -1094,11 +1142,12 @@ function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
   body=`<div class="panel">${actLog('cust',id,la.length?`<h4 style="margin-top:14px">Before onboarding (lead)</h4>${la.map(a=>`<div class="ti2"><b>${esc(a.kind)}</b> <span class="m">${fmtD(a.date.slice(0,10))}</span>${a.text?`<div>${esc(a.text)}</div>`:''}</div>`).join('')}`:'')}</div>`}
  else body=filesPanel(c);
  modal(esc(c.name),head+`<div style="margin-top:12px">${body}</div>`,{wide:1,mount:m=>{const ca=$('#calAsg');if(ca)ca.onchange=e=>{cal.asg=e.target.value;openCust(id)};bindActForms(m,()=>openCust(id))}})}
-function custDetails(id){const c=cust(id),N=nokOf(c),L=lead(c.lead_id);
+function custDetails(id){const c=cust(id),N=nokOf(c),N2=nok2Of(c),L=lead(c.lead_id);
  modal('Edit customer details',`<form id="cdf"><div class="g">${isCareTeam()?'':F.t('Name','name',c.name,{req:1})}${F.t('Mobile number (required)','phone',c.phone,{type:'tel',req:1})}
  ${F.t('Age','age',c.age||(L&&L.age)||'',{inp:1})}${F.s('Gender','gender',c.gender||(L&&L.gender)||'',['','Female','Male','Other'].map(x=>[x,x||'–']))}
  ${F.t('Address','address',c.address,{wide:1})}${isCareTeam()?'':F.t('Email','email',c.email||(L&&L.email)||'',{type:'email'})+srcInput(srcOf(c))}
- ${F.t('Next of kin name','nok_name',N.name)}${F.t('Relationship','nok_relation',N.rel)}${F.t('Next of kin phone','nok_phone',N.phone,{type:'tel'})}
+ ${F.t('NOK 1 name','nok_name',N.name)}${F.s('NOK 1 gender','nok_gender',N.gender,GEN)}${F.t('NOK 1 relationship','nok_relation',N.rel)}${F.t('NOK 1 phone','nok_phone',N.phone,{type:'tel'})}
+ ${F.t('NOK 2 name','nok2_name',N2.name)}${F.s('NOK 2 gender','nok2_gender',N2.gender,GEN)}${F.t('NOK 2 relationship','nok2_relation',N2.rel)}${F.t('NOK 2 phone','nok2_phone',N2.phone,{type:'tel'})}
  ${isCareTeam()?'':F.t("Care log Sheet (optional – leave blank to use the Care logs Sheet in Settings)",'logs_sheet',c.logs_sheet||'',{wide:1,ph:'https://docs.google.com/spreadsheets/d/…'})+F.a('Notes','notes',c.notes)}</div><div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
  {mount:()=>{$('#cdf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(String(f.phone||'').replace(/\D/g,'').length<10){toast('Enter the 10-digit mobile number');return}const row={...c,...f,id:c.id,source_id:'src_name' in f?srcByName(f.src_name):c.source_id};delete row.src_name;save('customers',row);closeModal();render();openCust(id);toast('Saved')}}})}
 function toggleDay(cid,ds){const ex=db.deliveries.find(d=>d.customer_id===cid&&d.date===ds&&(d.assignment_id||'')===cal.asg);if(ex)remove('deliveries',ex.id);else save('deliveries',{id:uid(),customer_id:cid,date:ds,shifts:1,assignment_id:cal.asg})}
@@ -1332,66 +1381,131 @@ async function downloadPdf(id){const i=inv(id);if(typeof html2pdf==='undefined')
 async function sharePdf(id){const i=inv(id);try{const {w}=await makePdf(i);const blob=await w.outputPdf('blob');const f=new File([blob],i.number.replace(/\//g,'-')+'.pdf',{type:'application/pdf'});if(navigator.canShare({files:[f]}))await navigator.share({files:[f],title:i.number});else toast('Sharing not supported – use Download')}catch(e){if(e.name!=='AbortError')toast('Share failed: '+e.message)}}
 
 /* ============ lead intake over WhatsApp ============ */
-// [lead field, label sent in the WhatsApp form, pattern that recognises the label in a reply]
+// [lead field, label sent in the WhatsApp form, pattern that recognises the label in a reply]. Order = order in the message.
 const INTAKE=[
- ['name','Uncle and Aunty Name',/uncle|aunty|aunt|elder'?s? name|patient/],
- ['age','Age',/^age\b/],
- ['height','Height',/height/],
- ['weight','Weight',/weight/],
+ ['name','Elder Name',/^(elder|uncle|aunty|aunt|patient|senior)\b.*\bname\b|^name$/],
+ ['age','Elder Age',/\bage\b/],
+ ['gender','Elder Gender',/^(?!.*\bnok\b).*\b(gender|sex)\b/],
+ ['height','Elder Height',/height/],
+ ['weight','Elder Weight',/weight/],
  ['clinical','Clinical Status',/clinical|condition/],
- ['nok_name','NOK Name',/nok\s*name|kin\s*name|your name/],
+ ['nok_name','NOK Name',/\bnok\b.*\bname\b|kin\s*name|your name/],
  ['nok_relation','Relationship with elder',/relation/],
  ['nok_phone','NOK Contact Number',/contact|phone|mobile|number/],
- ['address','Address',/address/],
+ ['address','Address',/^(?!.*e-?mail).*address/],
+ ['pincode','Pincode',/pin\s*code|^pin\b|postal|zip/],
  ['email','Email ID',/e-?mail/],
  ['service_req','Service Requested',/service/],
+ ['shift','Shift (12 / 24 hours)',/shift/],
  ['language','Language pref',/language/],
  ['assess_at','Tentative Date & Time for Assessment by Nursing Team',/tentative|assessment|nursing/]];
-const CLIN=['Independent','Requires companion'];
-const intakeForm=()=>INTAKE.map(([k,l])=>`* ${l}- ${k==='clinical'?'(Independent / Requires companion)':''}`).join('\n');
-function intakeMessage(l){return (db.settings.intakeMsg||DEFAULT_SETTINGS.intakeMsg).replace(/\{name\}/g,l&&l.nok_name?' '+l.nok_name:'').replace(/\{form\}/g,intakeForm())}
-// Reads a pasted WhatsApp reply ("* Age- 78", "Age: 78", bold *labels*, values over several lines)
+const CLIN=['Independent','Requires companion'],CLIN_HINT='(Independent / Requires companion)';
+const fullAddr=l=>{const a=String(l.address||'').trim(),r=String(l.area||'').trim();return r&&!a.toLowerCase().includes(r.toLowerCase())?[a,r].filter(Boolean).join(', '):a};
+const isISO=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''));
+const fmtAssess=v=>isISO(v)?fmtD(v):String(v||'');
+const pinOf=a=>(String(a||'').match(/\b\d{6}\b/)||[''])[0];
+// the list of questions; anything already known (from the lead, and the NOK it goes to) is filled in so they only confirm it
+function intakeForm(l,n){l=l||{};const k=n||{name:l.nok_name,rel:l.nok_relation,phone:l.nok_phone};
+ const addr=[l.address,l.area&&!String(l.address||'').toLowerCase().includes(String(l.area).toLowerCase())?l.area:''].filter(Boolean).join(', ');
+ const pre={name:l.name,age:l.age,gender:l.gender,height:l.height,weight:l.weight,clinical:l.clinical||CLIN_HINT,nok_name:k.name,nok_relation:k.rel,nok_phone:k.phone,address:addr,pincode:pinOf(addr),email:l.email,service_req:l.service_req,shift:'',language:l.language,assess_at:fmtAssess(l.assess_at)};
+ return INTAKE.map(([f,lab])=>`* ${lab}- ${pre[f]||''}`.trimEnd()).join('\n')}
+function intakeMessage(l,n){const nm=firstName(n?n.name:(l&&l.nok_name));
+ return (db.settings.intakeMsg||DEFAULT_SETTINGS.intakeMsg).replace(/ ?\{name\}/g,nm?' '+nm:'').replace(/\{form\}/g,intakeForm(l,n))}
+// height in feet and inches: 165cm / 1.65 m / 5'5" all become "5 ft 5 in"
+function ftIn(v){const t=String(v||'').trim();let m=t.match(/(\d+(?:\.\d+)?)\s*cm\b/i),cm=m?+m[1]:0;
+ if(!cm){m=t.match(/^(\d(?:\.\d+)?)\s*(?:m|mtr|metres?|meters?)\b/i);if(m&&+m[1]>0.5&&+m[1]<2.5)cm=+m[1]*100}
+ if(cm){let i=Math.round(cm/2.54),f=Math.floor(i/12);return `${f} ft ${i-f*12} in`}
+ m=t.match(/^(\d)\s*(?:'|’|ft|feet|foot)\s*(\d{1,2})?\s*(?:"|”|''|in|inch|inches)?\s*$/i);if(m)return `${m[1]} ft ${+(m[2]||0)} in`;return t}
+const CITY=/^(bengaluru|bangalore|mumbai|navi mumbai|thane|pune|delhi|new delhi|gurgaon|gurugram|noida|greater noida|ghaziabad|faridabad|hyderabad|secunderabad|chennai|kolkata|ahmedabad|mysuru|mysore|kochi|india|karnataka|maharashtra|telangana|tamil nadu|west bengal|haryana|uttar pradesh|gujarat|kerala)$/i;
+// area = the part just before the city ("…, Bellandur, Bengaluru 560103" → Bellandur)
+function areaOf(a){const p=String(a||'').split(',').map(x=>x.replace(/\b\d{6}\b/,'').replace(/[\s\-–]+$/,'').trim()).filter(Boolean);
+ while(p.length&&CITY.test(p[p.length-1]))p.pop();return p.length>1?p[p.length-1]:''}
+const MON_L=MON.map(x=>x.toLowerCase());
+// first (earliest) date in text such as "15/16 Dec, just before discharge", "Dec 15", "15-12-2026", "tomorrow 11 am"
+function assessDate(t){t=String(t||'').toLowerCase().trim();if(!t)return '';if(isISO(t))return t;
+ const mk=(d,mo,y)=>{d=+d;mo=+mo;if(!(mo>=1&&mo<=12&&d>=1&&d<=31))return '';const yy=y?(+y<100?2000+ +y:+y):+today().slice(0,4);let iso=`${yy}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(!y&&diffDays(iso,today())>60)iso=(yy+1)+iso.slice(4);return iso};
+ if(/\btoday\b/.test(t))return today();if(/\btomorrow\b/.test(t))return addDays(today(),1);
+ const sep='\\s*(?:/|&|,|and|or|-|–|to)\\s*',mon='(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?';
+ let m=t.match(new RegExp(`(\\d{1,2})(?:st|nd|rd|th)?((?:${sep}\\d{1,2}(?:st|nd|rd|th)?)*)\\s*(?:of\\s+)?${mon}(?:,?\\s*(\\d{4}))?`));
+ if(m)return mk(Math.min(+m[1],...(m[2].match(/\d{1,2}/g)||[]).map(Number)),MON_L.indexOf(m[3])+1,m[4]);
+ m=t.match(new RegExp(`${mon}\\s*(\\d{1,2})(?:st|nd|rd|th)?((?:${sep}\\d{1,2}(?:st|nd|rd|th)?)*)(?:,?\\s*(\\d{4}))?`));
+ if(m)return mk(Math.min(+m[2],...(m[3].match(/\d{1,2}/g)||[]).map(Number)),MON_L.indexOf(m[1])+1,m[4]);
+ m=t.match(/\b(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?\b/);if(m)return mk(m[1],m[2],m[3]);return ''}
+// service type from what they asked for: nursing first, then carer / companion words, then the rest
+function svcOf(t){t=String(t||'').toLowerCase();const hit=[['ICU',/\bicu\b/],['GNM',/gnm|staff nurse|registered nurse|nursing care/],['SEMI',/semi/],['BASIC',/basic nurse/],['GDA',/gda|attendant|caretaker|care taker|caregiver|care giver|companion|aya|buddy|helper/],['PHYSIO',/physio/],['EQUIP',/equipment|hospital bed|oxygen|wheel ?chair/],['DIAG',/lab test|diagnos|blood test/],['THERAPY',/therap|speech|swallow|occupational/]].find(([,r])=>r.test(t));return hit?hit[0]:''}
+const ZW=/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
+// Reads a pasted WhatsApp reply ("* Elder Age- 78", "Age: 78", bold *labels*, values over several lines)
 function parseIntake(txt){const out={};let last=null;
- String(txt||'').split(/\r?\n/).forEach(raw=>{const line=raw.replace(/^[\s*•·\-–—>]+/,'').trim();if(!line)return;
+ String(txt||'').replace(ZW,'').replace(/\u00A0/g,' ').split(/\r?\n/).forEach(raw=>{const line=raw.replace(/^[\s*•·\-–—>]+/,'').trim();if(!line)return;
   const m=line.match(/^([^:\-–—=]{2,80}?)\s*[:\-–—=]+\s*(.*)$/);
   const lab=m?m[1].replace(/[*_~]/g,'').trim().toLowerCase():'';const f=m&&INTAKE.find(x=>x[2].test(lab));
-  if(f){let v=m[2].replace(/^[*_~\s]+|[*_~\s]+$/g,'');if(f[0]==='clinical'&&/^\(?independent \/ requires companion\)?$/i.test(v))v='';out[f[0]]=v;last=f[0]}
+  if(f){let v=m[2].replace(/^[*_~\s]+|[*_~\s]+$/g,'');if(f[0]==='clinical')v=v.replace(/^\(?\s*independent\s*\/\s*requires companion\s*\)?\s*/i,'');out[f[0]]=v;last=f[0]}
   else if(last){out[last]=(out[last]?out[last]+', ':'')+line.replace(/[*_~]/g,'')}});
- if(out.service_req){const t=out.service_req.toLowerCase();const hit=[['ICU',/icu/],['GNM',/gnm|staff nurse|registered nurse/],['SEMI',/semi/],['BASIC',/basic nurse/],['PHYSIO',/physio/],['EQUIP',/equipment|bed|oxygen|wheel/],['DIAG',/lab|diagnos|test/],['THERAPY',/therap|speech|swallow|occupational/],['GDA',/gda|attendant|caretaker|care taker|companion|aya|buddy/]].find(([,r])=>r.test(t));if(hit)out.service=hit[0]}
+ if(out.gender){const g=out.gender.toLowerCase();out.gender=/^f|female|woman|lady/.test(g)?'Female':/^m|male|\bman\b|gent/.test(g)?'Male':g?'Other':''}
+ if(out.height)out.height=ftIn(out.height);
+ if(out.pincode){const pin=pinOf(out.pincode);if(pin&&out.address&&!out.address.includes(pin))out.address+=' '+pin;else if(pin&&!out.address)out.address=pin}delete out.pincode;
+ if(out.address){const a=areaOf(out.address);if(a)out.area=a}
+ if(out.shift){const s=/24/.test(out.shift)?'24':/12/.test(out.shift)?'12':'';if(s)out.shift=s;else delete out.shift}
+ if(out.service_req){const k=svcOf(out.service_req);if(k)out.service=k}
+ if(out.assess_at){out.assess_raw=out.assess_at;out.assess_at=assessDate(out.assess_at)}
  return out}
-function intakeFields(d){return `<div class="g">
- ${F.t('Uncle / Aunty name','name',d.name,{req:1})}${F.t('Age','age',d.age,{inp:1})}
- ${F.t('Height','height',d.height,{ph:'e.g. 5 ft 4 in'})}${F.t('Weight','weight',d.weight,{ph:'e.g. 62 kg'})}
+function intakeFields(d){const raw=d.assess_raw||(!isISO(d.assess_at)?d.assess_at:'')||'';return `<div class="g">
+ ${F.t('Elder name','name',d.name,{req:1})}${F.t('Elder age','age',d.age)}
+ ${F.s('Elder gender','gender',d.gender||'',['','Female','Male','Other'].map(x=>[x,x||'–']))}${F.t('Height','height',d.height,{ph:'e.g. 5 ft 4 in'})}
+ ${F.t('Weight','weight',d.weight,{ph:'e.g. 62 kg'})}
  <label class="f wide"><span>Clinical status</span><input name="clinical" list="clinL" value="${esc(d.clinical)}" placeholder="Independent / Requires companion"><datalist id="clinL">${CLIN.map(x=>`<option value="${x}">`).join('')}</datalist></label>
  ${F.t('NOK name','nok_name',d.nok_name)}${F.t('Relationship with elder','nok_relation',d.nok_relation)}
  ${F.t('NOK contact number','nok_phone',d.nok_phone,{type:'tel'})}${F.t('Email ID','email',d.email,{type:'email'})}
- ${F.t('Address','address',d.address,{wide:1})}
- ${F.t('Service requested (as written)','service_req',d.service_req)}${F.s('Service type','service',d.service||'GDA',Object.entries(SVC))}
- ${F.t('Language preference','language',d.language)}${F.t('Assessment by nursing team (date & time)','assess_at',d.assess_at,{ph:'e.g. 12 Dec, 11 am'})}</div>`}
-const careSummary=l=>l?[l.age&&`${esc(l.age)} yrs`,l.height&&esc(l.height),l.weight&&esc(l.weight),l.clinical&&esc(l.clinical)].filter(Boolean).join(' · '):'';
-function sendIntake(id){const l=lead(id);const ph=l.phone||l.nok_phone;if(!intlNum(ph)){toast('Add a phone number to this lead first');return}
- window.open(waLink(ph,'',intakeMessage(l)),'_blank');save('leads',{...l,intake_sent:today()});logAct('lead',l.id,'WhatsApp','Intake form sent');render();toast('Intake form opened in WhatsApp')}
+ ${F.t('Address','address',d.address,{wide:1})}${F.t('Area / locality','area',d.area)}
+ ${F.s('Shift','shift',d.shift||'',[['','–'],['12','12 hours'],['24','24 hours']])}
+ ${F.t('Service requested (as written)','service_req',d.service_req,{wide:1})}${F.s('Service type','service',d.service||'GDA',Object.entries(SVC))}
+ ${F.t('Language preference','language',d.language)}
+ <label class="f"><span>Nursing assessment date</span><input name="assess_at" type="date" value="${esc(isISO(d.assess_at)?d.assess_at:assessDate(d.assess_at))}"><small class="m" id="ias">${raw?'As written: '+esc(raw):''}</small></label><input type="hidden" name="assess_raw" value="${esc(raw)}"></div>`}
+const careSummary=(l,max)=>{if(!l)return '';let c=String(l.clinical||'');if(max&&c.length>max)c=c.slice(0,max).trim()+'…';return [l.age&&(/^\d+$/.test(String(l.age).trim())?`${esc(l.age)} yrs`:esc(l.age)),l.gender&&esc(l.gender),l.height&&esc(l.height),l.weight&&esc(l.weight),c&&esc(c)].filter(Boolean).join(' · ')};
+function sendIntake(id){const l=lead(id);if(!l)return;const ns=noksOf('lead',l);
+ if(!ns.length&&!intlNum(l.phone)){toast('Add the NOK contact number to this lead first');return}
+ pickNok(ns,n=>{const L=lead(id);window.open(waLink(n?n.phone:L.phone,'',intakeMessage(L,n)),'_blank');save('leads',{...L,intake_sent:today()});
+  logAct('lead',id,'WhatsApp','More details requested'+(n&&ns.length>1?` from NOK ${n.n}${n.name?' ('+n.name+')':''}`:''));render();if($('#modal.on'))openLead(id);toast('Message opened in WhatsApp')},'Request more details from')}
+// a choice in a small box over the page: opts = [[label, fn], …]
+function askChoice(title,text,opts){const o=document.createElement('div');o.id='nkpick';
+ o.innerHTML=`<div class="nkbox"><b>${esc(title)}</b><p class="m" style="margin:8px 0">${text}</p>${opts.map(([lab],i)=>`<button type="button" class="b${i?'':' p'}" style="width:100%;margin-top:8px" data-i="${i}">${esc(lab)}</button>`).join('')}<div class="act"><button type="button" class="b s" data-x>Cancel</button></div></div>`;
+ document.body.appendChild(o);o.onclick=e=>{e.stopPropagation();const b=e.target.closest('[data-i]');if(e.target===o||e.target.closest('[data-x]'))o.remove();else if(b){o.remove();opts[+b.dataset.i][1]()}}}
 // Paste a reply and save it to a lead (new or existing). For a customer, it updates (or creates) the customer's lead.
 function captureIntake(leadId,custId){
  const C=custId?cust(custId):null;let L=leadId?lead(leadId):(C&&C.lead_id?lead(C.lead_id):null);
- const base=L||{id:uid(),created:today(),name:C?C.name:'',phone:C?C.phone:'',address:C?C.address:'',area:'',nok_name:'',nok_relation:'',nok_phone:'',service:C?C.service:'GDA',shift:C?C.shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:C?'Onboarded':'New',age:'',height:'',weight:'',clinical:'',email:'',service_req:'',assess_at:'',intake_sent:'',intake_raw:''};
+ const base=L||{id:uid(),created:today(),name:C?C.name:'',phone:C?C.phone:'',address:C?C.address:'',area:'',nok_name:'',nok_relation:'',nok_phone:'',service:C?C.service:'GDA',shift:C?C.shift:'24',gender_pref:'No preference',language:'',religion:'',food:'',expected_stay:'long',expected_start:'',notes:'',status:C?'Onboarded':'New',age:'',height:'',weight:'',clinical:'',email:'',service_req:'',assess_at:'',intake_sent:'',intake_raw:'',gender:C?C.gender||'':''};
  modal(L?`Care details – ${esc(L.name)}`:C?`Care details – ${esc(C.name)}`:'New lead from WhatsApp reply',`
- <label class="f"><span>Paste the WhatsApp reply here</span><textarea id="ir" rows="6" placeholder="* Uncle and Aunty Name- …&#10;* Age- …">${esc(base.intake_raw)}</textarea></label>
+ <label class="f"><span>Paste the WhatsApp reply here</span><textarea id="ir" rows="6" placeholder="* Elder Name- …&#10;* Elder Age- …">${esc(base.intake_raw)}</textarea></label>
  <div class="bar" style="margin-top:8px"><button class="b p s" type="button" id="irr">Read reply</button><span class="hint" id="irh">Fields below fill in from the reply. Check them, then save.</span></div>
  <form id="itf">${intakeFields(base)}<div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save details</button></div></form>`,
  {mount:()=>{
-  $('#irr').onclick=()=>{const got=parseIntake($('#ir').value),f=$('#itf');let n=0;Object.entries(got).forEach(([k,v])=>{if(f[k]&&v!==''){f[k].value=v;n++}});
-   $('#irh').textContent=n?`${n} field${n>1?'s':''} read from the reply. Check them, then save.`:'Could not read any fields. Each line should look like "Age- 78".'};
-  $('#itf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);const row={...base,...f,id:base.id,intake_raw:$('#ir').value};
-   if(!row.phone&&row.nok_phone)row.phone=row.nok_phone;save('leads',row);
-   if(C){const upd={...C,lead_id:row.id};if(!C.address&&row.address)upd.address=row.address;save('customers',upd)}
-   closeModal();render();if(C)openCust(C.id);toast('Care details saved')}}})}
+  $('#irr').onclick=()=>{const got=parseIntake($('#ir').value),f=$('#itf');let n=0;
+   Object.entries(got).forEach(([k,v])=>{if(!f[k]||v==='')return;if(k==='area'&&f.area.value&&f.area.value!==base.area)return;f[k].value=v;n++});
+   $('#ias').textContent=got.assess_raw?'As written: '+got.assess_raw+(got.assess_at?'':' (no date found – pick it)'):'';
+   $('#irh').textContent=n?`${n} field${n>1?'s':''} read from the reply. Check them, then save.`:'Could not read any fields. Each line should look like "Elder Age- 78".'};
+  $('#itf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
+   const done=nk=>{const row={...base,...f,id:base.id,intake_raw:$('#ir').value};
+    if(nk==='nok2'){Object.assign(row,{nok2_name:f.nok_name,nok2_relation:f.nok_relation,nok2_phone:f.nok_phone,nok_name:base.nok_name,nok_relation:base.nok_relation,nok_phone:base.nok_phone})}
+    else if(nk==='keep'){Object.assign(row,{nok_name:base.nok_name,nok_relation:base.nok_relation,nok_phone:base.nok_phone})}
+    const raw=String(row.assess_raw||'').trim();delete row.assess_raw;
+    if(raw&&!isISO(raw)&&!String(row.notes||'').includes(raw))row.notes=[row.notes,'Assessment (as written): '+raw].filter(Boolean).join('\n');
+    if(SVC[row.service]){const a=String(row.services||'').split(',').map(x=>x.trim()).filter(Boolean);if(!a.some(x=>x.toLowerCase()===SVC[row.service].toLowerCase()))a.push(SVC[row.service]);row.services=a.join(', ')}
+    if(!row.phone&&row.nok_phone)row.phone=row.nok_phone;save('leads',row);
+    if(C){const upd={...C,lead_id:row.id};if(!C.address&&row.address)upd.address=row.address;save('customers',upd)}
+    closeModal();render();if(C)openCust(C.id);else openLead(row.id);toast('Care details saved')};
+   const same=(a,b)=>!!intlNum(a)&&intlNum(a)===intlNum(b);
+   if(!L||!intlNum(base.nok_phone)||!intlNum(f.nok_phone)||same(f.nok_phone,base.nok_phone)){done();return}
+   if(same(f.nok_phone,base.nok2_phone)){done('nok2');return}
+   const who=`${esc(f.nok_name||'(no name)')}${f.nok_relation?' ('+esc(f.nok_relation)+')':''}, ${esc(f.nok_phone)}`;
+   askChoice('Different NOK in the reply',`The reply gives <b>${who}</b>. NOK 1 on this lead is <b>${esc(base.nok_name||'(no name)')}</b>, ${esc(base.nok_phone)}.${intlNum(base.nok2_phone)?` NOK 2 is ${esc(base.nok2_name||'(no name)')}, ${esc(base.nok2_phone)}.`:''}`,
+    [[intlNum(base.nok2_phone)?'Save as NOK 2 (replaces current NOK 2)':'Save as NOK 2',()=>done('nok2')],['Replace NOK 1',()=>done('nok1')],['Keep NOK 1, ignore the reply\'s NOK',()=>done('keep')]])}}})}
 
 /* ============ invoice to customer ============ */
 function invoiceMessage(i,name){const c=cust(i.customer_id)||{},amt=Number(i.amount)||0;
  return (db.settings.invMsg||DEFAULT_SETTINGS.invMsg).replace(/\{name\}/g,name||c.name||'').replace(/\{start\}/g,fmtD(i.period_from)).replace(/\{end\}/g,fmtD(i.period_to)).replace(/\{total\}/g,amt%1?inr(amt):inr0(amt))}
 // goes straight to the next of kin (the family decision maker); falls back to the customer's own number
-async function sendInvoice(id){const i=inv(id),c=cust(i.customer_id)||{},N=nokOf(c),to=N.phone?{phone:N.phone,name:N.name||c.name,who:'NOK'}:{phone:c.phone,name:c.name,who:'customer'},msg=invoiceMessage(i,to.name);
+function sendInvoice(id){const i=inv(id),c=cust(i.customer_id)||{};pickNok(noksOf('cust',c),k=>sendInvoiceTo(id,k),'Send invoice to')}
+async function sendInvoiceTo(id,K){const i=inv(id),c=cust(i.customer_id)||{},N=K||nokOf(c),to=N.phone?{phone:N.phone,name:N.name||c.name,who:K&&K.n===2?'NOK 2':'NOK'}:{phone:c.phone,name:c.name,who:'customer'},msg=invoiceMessage(i,to.name);
  if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}
  toast('Preparing PDF…');
  try{const {w}=await makePdf(i);const blob=await w.outputPdf('blob');const name=i.number.replace(/\//g,'-')+'.pdf';const file=new File([blob],name,{type:'application/pdf'});
@@ -1497,7 +1611,8 @@ async function rcptPdf(id){const p=ensureReceipt(pay(id));if(typeof html2pdf==='
 function receiptMessage(p,name){const R=rcptMaths(p);
  return (db.settings.rcptMsg||DEFAULT_SETTINGS.rcptMsg).replace(/\{name\}/g,name||'').replace(/\{amount\}/g,inr(p.amount)).replace(/\{date\}/g,fmtD(p.date))
   .replace(/\{invoice\}/g,R?R.i.number:'advance').replace(/\{balance\}/g,R?inr(Math.max(0,R.after)):inr(0)).replace(/\{receipt\}/g,p.receipt_no||'')}
-async function sendReceipt(id){const p=ensureReceipt(pay(id)),c=cust(p.customer_id)||{},N=nokOf(c),to=N.phone?{phone:N.phone,name:N.name||c.name,who:'NOK'}:{phone:c.phone,name:c.name,who:'customer'},msg=receiptMessage(p,to.name);
+function sendReceipt(id){const p=pay(id),c=cust(p.customer_id)||{};pickNok(noksOf('cust',c),k=>sendReceiptTo(id,k),'Send receipt to')}
+async function sendReceiptTo(id,K){const p=ensureReceipt(pay(id)),c=cust(p.customer_id)||{},N=K||nokOf(c),to=N.phone?{phone:N.phone,name:N.name||c.name,who:K&&K.n===2?'NOK 2':'NOK'}:{phone:c.phone,name:c.name,who:'customer'},msg=receiptMessage(p,to.name);
  if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}
  toast('Preparing PDF…');
  try{const {w}=await makeRcptPdf(p);const blob=await w.outputPdf('blob');const file=new File([blob],rcptFile(p),{type:'application/pdf'});
@@ -1820,7 +1935,7 @@ function rSettings(){
  <h3>WhatsApp and reports</h3><div class="g">
  ${F.t('WhatsApp opening message ({name} = contact name)','waMsg',S.waMsg,{wide:1})}${F.t('Swayam Care address (carer, family and profile links open here)','careUrl',S.careUrl||CARE_URL_DEF,{wide:1})}${F.t('Swayam Office address','officeUrl',S.officeUrl||OFFICE_URL_DEF,{wide:1})}
  <label class="f wide"><span>Invoice message ({name}, {start}, {end}, {total})</span><textarea name="invMsg" rows="4">${esc(S.invMsg)}</textarea></label>
- <label class="f wide"><span>Lead intake message ({form} = the list of questions, {name} = NOK name)</span><textarea name="intakeMsg" rows="4">${esc(S.intakeMsg)}</textarea></label>
+ <label class="f wide"><span>Request more details message ({form} = the list of questions, filled in where known; {name} = NOK first name)</span><textarea name="intakeMsg" rows="4">${esc(S.intakeMsg)}</textarea></label>
  <label class="f wide"><span>Payment receipt message ({name}, {amount}, {date}, {invoice}, {balance}, {receipt})</span><textarea name="rcptMsg" rows="3">${esc(S.rcptMsg)}</textarea></label>
  <label class="f wide"><span>Vendor requirement message ({name} = vendor name, {requirement})</span><textarea name="vendorMsg" rows="3">${esc(S.vendorMsg)}</textarea></label>
  <label class="f wide"><span>Vendor reminder message, sent every day until they reply ({name}, {requirement})</span><textarea name="vendorRemind" rows="3">${esc(S.vendorRemind)}</textarea></label>
@@ -2053,15 +2168,15 @@ function digest(day){const s=dayStats(day),sc=schedule(day),T=turns(day),P=CK.pa
   `*Position changes*: ${T.tn.length} turns${T.dl?`, last ${T.dl.pos} at ${fmtT(T.dl.created)}`:''}`,`*Logging*: ${sc.on}/${sc.due} readings on time (±15 min)${sc.late?`, ${sc.late} late`:''}${sc.missed?`, ${sc.missed} missed`:''}`,
   ...(s.ho?['',`*Shift note*${tags?' ('+tags+')':''}: ${s.ho.notes||''}`,`— ${s.ho.signed||CK.carer.name||''}`]:[]),'',`${CK.company||'Swayam Senior Care'}`].join('\n')}
 function careReport(){if(!careUI.from)careUI.from=careUI.date;if(!careUI.to)careUI.to=careUI.date;const P=CK.patient,fam=CK.mode==='family';
- return `<div class="card" style="margin-top:12px"><div class="bar" style="margin:0"><h4 style="margin:0">WhatsApp-ready daily report · ${fmtD(careUI.date)}</h4><span class="sp"></span><button class="b s" data-act="cdig" data-k="copy">Copy text</button>${!fam&&intlNum(P.nok_phone)?`<button class="b s wa" data-act="cdig" data-k="send">💬 Send to ${esc(P.nok_name||'NOK')}</button>`:''}</div>
+ return `<div class="card" style="margin-top:12px"><div class="bar" style="margin:0"><h4 style="margin:0">WhatsApp-ready daily report · ${fmtD(careUI.date)}</h4><span class="sp"></span><button class="b s" data-act="cdig" data-k="copy">Copy text</button>${!fam&&noksOf('p',P).length?`<button class="b s wa" data-act="cdig" data-k="send">💬 Send to ${noksOf('p',P).length>1?'NOK':esc(P.nok_name||'NOK')}</button>`:''}</div>
  <textarea id="cdigt" rows="14" readonly style="width:100%;margin-top:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(digest(careUI.date))}</textarea></div>
  <div class="card" style="margin-top:12px"><h4 style="margin-top:0">${fam?'Download a report':'Share a report with the family'}</h4><div class="g">${F.t('From','rfrom',careUI.from,{type:'date',id:'rfrom'})}${F.t('To','rto',careUI.to,{type:'date',id:'rto'})}</div>
  <p class="hint">A4 PDF: overview pages (status, vitals, hydration, hygiene, turns, punctuality, shift note, trends), a summary by day, then one chart page per day with the exact time of every entry.</p>
- <div class="row">${fam?'':`<button class="b p" data-act="crep" data-k="send">💬 Send PDF to ${P.nok_name?esc(P.nok_name)+' (NOK)':'NOK'}</button>`}<button class="b${fam?' p':''}" data-act="crep" data-k="dl">⬇ Download PDF</button>${fam?'':'<button class="b" data-act="ccsv">⬇ CSV (all entries)</button>'}</div>
+ <div class="row">${fam?'':`<button class="b p" data-act="crep" data-k="send">💬 Send PDF to ${noksOf('p',P).length>1?'NOK':P.nok_name?esc(P.nok_name)+' (NOK)':'NOK'}</button>`}<button class="b${fam?' p':''}" data-act="crep" data-k="dl">⬇ Download PDF</button>${fam?'':'<button class="b" data-act="ccsv">⬇ CSV (all entries)</button>'}</div>
  ${!fam&&!P.nok_phone?'<p class="hint w">No next-of-kin number is saved for this patient. Ask the office to add it.</p>':''}</div>`}
 async function careDigest(k){const txt=digest(careUI.date),P=CK.patient;
  if(k==='copy'){try{await navigator.clipboard.writeText(txt);toast('Report copied – paste it in WhatsApp')}catch(e){const t=$('#cdigt');t.select();toast('Press Ctrl+C to copy')}return}
- window.open(waLink(P.nok_phone,P.nok_name,txt),'_blank')}
+ pickNok(noksOf('p',P),k=>{if(k)window.open(waLink(k.phone,k.name,txt),'_blank')},'Send report to')}
 function careCsv(){const from=($('#rfrom')||{}).value||careUI.date,to=($('#rto')||{}).value||from;
  const cols=['id','kind','chart','carer','created','edited',...Object.keys(VC).filter(k=>k!=='temp'),'temp','temp_unit','task','pos','tags','bowel','signed','notes'];
  const rows=CK.logs.filter(l=>{const d=dayOfTs(l.created);return d>=from&&d<=to}).sort((a,b)=>a.created<b.created?-1:1);
@@ -2087,7 +2202,8 @@ function overviewPage(days){const last=days[days.length-1],P=CK.patient,fp=famil
   return `<tr><td>${fmtD(d)}</td><td>${MODE_L[dayChart(d)]}</td><td>${s.v.length}</td><td>${r('temp')}</td><td>${r('pulse')}</td><td>${bp.length?`${Math.min(...bp.map(x=>x[0]))}/${Math.min(...bp.map(x=>x[1]))}–${Math.max(...bp.map(x=>x[0]))}/${Math.max(...bp.map(x=>x[1]))}`:'–'}</td><td>${r('spo2')}</td><td>${s.intake}</td><td>${s.output}</td><td>${s.bal>0?'+':''}${s.bal}</td><td>${s.done.size}/${HYG.length}</td><td>${s.tn.length}</td><td>${sc.on}/${sc.due}</td><td>${statusTitle(s)}</td></tr>`}).join('')}</table>`,0):'';
  const sub=`<div class="m" style="margin:2px 0 4px">${days.length>1?'Latest day in detail · ':''}${fmtD(last)}</div>`;
  return [pg('Elder Overview Report',sub+fp[0]),pg('Elder Overview Report – care & notes',sub+fp[1]),pg('Elder Overview Report – trends & timeline',sub+fp[2]),summary].filter(Boolean)}
-async function careReportPdf(how){const from=$('#rfrom').value,to=$('#rto').value;if(!from||!to||to<from){toast('Pick a valid date range');return}
+function careReportPdf(how){if(how==='send')pickNok(noksOf('p',CK.patient),k=>careReportPdfTo(how,k),'Send report to');else careReportPdfTo(how)}
+async function careReportPdfTo(how,K){const from=$('#rfrom').value,to=$('#rto').value;if(!from||!to||to<from){toast('Pick a valid date range');return}
  if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}
  careUI.from=from;careUI.to=to;const days=[];for(let d=from;d<=to;d=addDays(d,1))days.push(d);if(days.length>31){toast('Pick 31 days or fewer');return}
  toast('Preparing PDF…');const host=document.createElement('div');host.className='pdfhost';host.style.cssText='position:fixed;left:-20000px;top:0;width:1123px;background:#fff';
@@ -2096,7 +2212,7 @@ async function careReportPdf(how){const from=$('#rfrom').value,to=$('#rto').valu
  try{const opt={margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,x:0,y:0,width:1123,windowWidth:1123},jsPDF:{unit:'px',format:[1123,794],orientation:'landscape',hotfixes:['px_scaling']}};
   const pages=[...host.querySelectorAll('.cpg')];let w=html2pdf().set(opt).from(pages[0]).toPdf();
   for(const p of pages.slice(1))w=w.get('pdf').then(pdf=>{pdf.addPage()}).from(p).toContainer().toCanvas().toPdf();
-  const s=dayStats(to),P=CK.patient;
+  const s=dayStats(to),P=K?{...CK.patient,nok_name:K.name,nok_phone:K.phone}:CK.patient;
   const msg=`Hi ${P.nok_name||''}, sharing ${P.name}'s care report for ${fmtD(from)}${to!==from?' to '+fmtD(to):''} (made ${stamp}). Latest: ${statusTitle(s)}, ${s.done.size}/${HYG.length} hygiene tasks, fluid balance ${s.bal>0?'+':''}${s.bal} ml.${s.ho&&s.ho.notes?' Note: '+s.ho.notes:''}\n\n${CK.carer.name?'— '+CK.carer.name+', ':''}${CK.company||'Swayam Senior Care'}`;
   if(how==='dl'){await w.save();toast('PDF downloaded');return}
   const blob=await w.outputPdf('blob'),file=new File([blob],name,{type:'application/pdf'});
@@ -2178,7 +2294,7 @@ function cqStatus(err){let p=$('#cqs');if(!p){p=document.createElement('div');p.
 // admin view of a customer's charts (same screens; entries saved from the office)
 function adminCare(cid){const c=cust(cid),L=lead(c.lead_id)||{},N=nokOf(c),a=activeAsg(cid)[0]||db.assignments.filter(x=>x.customer_id===cid).sort((x,y)=>x.start_date<y.start_date?1:-1)[0];
  const st=a?staff(a.staff_id):null;
- CK={mode:'admin',logs:db.care_logs.filter(l=>l.customer_id===cid),patient:{name:c.name,age:c.age||L.age||'',gender:c.gender||L.gender||'',nok_name:N.name,nok_phone:N.phone},carer:{name:st?st.name:'Office'},duty:{id:a?a.id:''},
+ CK={mode:'admin',logs:db.care_logs.filter(l=>l.customer_id===cid),patient:{name:c.name,age:c.age||L.age||'',gender:c.gender||L.gender||'',nok_name:N.name,nok_phone:N.phone,nok2_name:nok2Of(c).name,nok2_phone:nok2Of(c).phone},carer:{name:st?st.name:'Office'},duty:{id:a?a.id:''},
   company:db.settings.company,logo:db.assets.logo,chartStart:db.settings.chartStart||9,
   save:async r=>{const now=new Date().toISOString(),ex=db.care_logs.find(x=>x.id===r.id),row={...r,customer_id:cid,assignment_id:ex?ex.assignment_id:(a?a.id:''),staff_id:ex?ex.staff_id:(a?a.staff_id:''),carer:ex?ex.carer:'Office',created:ex?ex.created:now,edited:ex?now:''};save('care_logs',row);CK.logs=db.care_logs.filter(l=>l.customer_id===cid)},
   del:async id=>{remove('care_logs',id);CK.logs=db.care_logs.filter(l=>l.customer_id===cid)},
@@ -2201,9 +2317,9 @@ async function careBoot(kind,link,url){document.body.classList.add('carer');$('#
 const newSecret=()=>(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');
 const carerUrl=a=>`${careBase()}#carer=${a.link}&u=${encodeURIComponent(store.url)}`;
 const famUrl=c=>`${careBase()}#family=${c.fam_link}&u=${encodeURIComponent(store.url)}`;
-function linkModal({title,intro,url,phone,pname,msg,sendLbl,on,extra='',warn,mount,onOff,onNew}){
+function linkModal({title,intro,url,phone,pname,msg,sendLbl,on,extra='',warn,mount,onOff,onNew,noks,mkMsg}){
  modal(title,`<p class="m">${intro}</p>${extra}<label class="f" style="margin-top:8px"><span>Link (${on?'on':'switched off'})</span><input id="lk_u" value="${esc(url)}" readonly></label>
- <div class="row" style="margin-top:10px"><button class="b" id="lk_copy">Copy link</button>${intlNum(phone)?`<a class="b wa" href="${esc(waLink(phone,pname,msg))}" target="_blank" rel="noopener">💬 ${sendLbl}</a>`:''}
+ <div class="row" style="margin-top:10px"><button class="b" id="lk_copy">Copy link</button>${noks?nkBtn(noks,{cls:'b wa',label:'💬 '+sendLbl,mk:k=>waLink(k.phone,k.name,mkMsg(k))}):intlNum(phone)?`<a class="b wa" href="${esc(waLink(phone,pname,msg))}" target="_blank" rel="noopener">💬 ${sendLbl}</a>`:''}
  ${on?`<button class="b d" id="lk_off">Switch off</button>`:`<button class="b p" id="lk_on">Switch on</button>`}<button class="b" id="lk_new">New link (old one stops)</button></div><p class="hint w">${warn}</p>`,
  {mount:()=>{$('#lk_copy').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Link copied')}catch(e){$('#lk_u').select();toast('Press Ctrl+C to copy')}};
   const off=$('#lk_off');if(off)off.onclick=()=>onOff(false);const o=$('#lk_on');if(o)o.onclick=()=>onOff(true);
@@ -2223,7 +2339,7 @@ function famLinkForm(cid){const c=cust(cid),N=nokOf(c);
  if(!c.fam_link){c.fam_link=newSecret();c.fam_on='Yes';save('customers',{...c})}
  const url=famUrl(c),up=p=>{Object.assign(c,p);save('customers',{...c});famLinkForm(cid)};
  linkModal({title:`Family link – ${esc(c.name)}`,intro:`A view-only dashboard of <b>${esc(c.name)}</b>'s care for the family and for ${esc(c.name)}: status, vitals ranges, hydration, hygiene times, turns, punctuality, the shift note and a daily report. Nothing can be changed from it.`,
-  url,phone:N.phone,pname:N.name,msg:`Hi ${N.name||''}, here is your private link to see ${c.name}'s daily care (vitals, hydration, hygiene and the carer's notes), updated live. Please keep it within the family.\n\n${url}`,sendLbl:`Send to ${N.name||'NOK'}`,on:c.fam_on==='Yes',
+  url,noks:noksOf('cust',c),mkMsg:k=>`Hi ${k.name||''}, here is your private link to see ${c.name}'s daily care (vitals, hydration, hygiene and the carer's notes), updated live. Please keep it within the family.\n\n${url}`,sendLbl:noksOf('cust',c).length>1?'Send to NOK':`Send to ${N.name||'NOK'}`,on:c.fam_on==='Yes',
   warn:"Anyone with this link can see this patient's health information. Share it only with the family, and make a new link if it is forwarded.",
   onOff:v=>up({fam_on:v?'Yes':'No'}),onNew:()=>up({fam_link:newSecret(),fam_on:'Yes'})})}
 
@@ -2268,7 +2384,7 @@ function profLinkForm(sid){const s=staff(sid);
  if(!s.prof_link){s.prof_link=newSecret();s.prof_on='Yes';save('staff',{...s})}
  const od=onDuty(sid),c=od?cust(od.customer_id):null,N=c?nokOf(c):{},url=profUrl(s),up=p=>{Object.assign(s,p);save('staff',{...s});profLinkForm(sid)};
  linkModal({title:`Profile link – ${esc(s.name)}`,intro:`A view-only profile of <b>${esc(s.name)}</b> for the customer and family: photo, type, gender, age, experience, languages, food preference and the ID images you uploaded. The phone number and address are not shown.${s.photo||s.id_front||s.id_back?'':' <b>No photo or ID images yet</b>: add them with Edit.'}`,
-  url,phone:N.phone||'',pname:N.name||'',msg:`Hi ${N.name||''}, here is the profile of ${s.name}, your ${STYPE[s.type]||'carer'} from ${db.settings.company||'Swayam Senior Care'}${c?' for '+c.name:''}, with photo and ID.\n\n${url}`,sendLbl:`Send to ${N.name||'NOK'}`,on:s.prof_on==='Yes',
+  url,noks:c?noksOf('cust',c):[],mkMsg:k=>`Hi ${k.name||''}, here is the profile of ${s.name}, your ${STYPE[s.type]||'carer'} from ${db.settings.company||'Swayam Senior Care'}${c?' for '+c.name:''}, with photo and ID.\n\n${url}`,sendLbl:c&&noksOf('cust',c).length>1?'Send to NOK':`Send to ${N.name||'NOK'}`,on:s.prof_on==='Yes',
   warn:"Anyone with this link can see this carer's photo and ID images. Share it only with the customer or family, and switch it off when it is no longer needed.",
   onOff:v=>up({prof_on:v?'Yes':'No'}),onNew:()=>up({prof_link:newSecret(),prof_on:'Yes'})})}
 async function profileBoot(link,url){document.body.classList.add('carer');$('#app').classList.add('in');$('#view').innerHTML='<p class="m" style="padding:20px">Loading…</p>';
@@ -2377,7 +2493,7 @@ function carePatient(id,tk){const c=cust(id);if(!c)return;const L=lead(c.lead_id
  else if(ptab==='care')body=`<div class="bar"><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button></div>
   <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Shift</th><th>Dates</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id);return `<tr><td><span class="avn">${sAv(st,'sm')}${esc(st?sLabel(st):'?')}</span><div class="m">${st?esc(st.carer_id||''):''}</div></td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n" style="white-space:nowrap"><button class="b s" data-act="carerLink" data-id="${a.id}">Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> <button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${dutyBtns(a)}</td></tr>`}).join('')}</table></div>`:'<p class="m">No carer assigned yet.</p>'}`;
  else if(ptab==='details')body=`<div class="dash d2"><div class="panel"><h4>Patient</h4><div class="slist">${kv('Mobile',c.phone?esc(c.phone):'<b style="color:var(--warn)">not added – needed for carer sign-in</b>')}${kv('Age',esc(c.age||(L&&L.age)||''))}${kv('Gender',esc(c.gender||(L&&L.gender)||''))}${kv('Address',esc(c.address))}</div><div class="row">${callWa(c.phone,c.name,true,'cust',id)}</div>
-  <h4 style="margin-top:14px">Next of kin</h4>${N.name||N.phone?`<div class="slist">${kv('Name',esc(N.name))}${kv('Relationship',esc(N.rel))}${kv('Phone',esc(N.phone))}</div><div class="row">${callWa(N.phone,N.name,true,'cust',id)}</div>`:'<p class="m">Not added.</p>'}
+  ${nokPanel(c,id)}${N.name||N.phone?``:'<p class="m">Not added.</p>'}
   <div class="row" style="margin-top:10px"><button class="b s" data-act="custDetails" data-id="${id}">Edit contact details</button></div></div>
   <div class="panel"><h4>Care profile</h4>${L&&careSummary(L)?careSummary(L):'<p class="m">No clinical details yet.</p>'}${L?`<div class="m" style="margin-top:6px">Preferences: ${[L.gender_pref!=='No preference'&&L.gender_pref,L.language,L.religion,L.food].filter(Boolean).map(esc).join(' · ')||'none'}</div>`:''}</div></div>`;
  else body=filesPanel(c);
@@ -2521,7 +2637,7 @@ async function carerMe(){const sb=carerSess();if(!CK||!CK.profile){toast('Profil
   $('#cpf').onsubmit=async e=>{e.preventDefault();const b=$('#cpGo');b.disabled=true;b.textContent='Saving…';const f=fdata(e.target);
    try{const r=await fetch(sb.url,{method:'POST',body:JSON.stringify({action:'carerProfile',link:CK.link,profile:f,...(photo?{photo:photo.slice(photo.indexOf(',')+1),photo_mime:'image/jpeg'}:{})})});const j=JSON.parse(await r.text());if(!j.ok)throw new Error(j.error||'Failed');
     CK.profile=j.profile;closeModal();toast('Profile saved')}catch(err){b.disabled=false;b.textContent='Save';toast('Not saved: '+err.message)}}}})}
-const A={
+const A={nkGo:d=>nkGo(d.k),
  tab:d=>{tab=d.t;render();window.scrollTo(0,0)},
  drawer:()=>document.body.classList.toggle('drawer'),
  period:d=>{period=d.p;render()},ck:d=>{filters.ck=d.k;render()},ost:d=>{filters.ost=d.k;render()},ostGo:d=>{filters.ost=d.k;tab='orders';render();window.scrollTo(0,0)},
