@@ -437,7 +437,7 @@ function carer_(req) {
       var p = req.profile || {};
       CARER_EDIT.forEach(function (k) { if (p[k] !== undefined) cur2[k] = String(p[k]).slice(0, 300); });
       if (req.photo) {
-        var u = upload_({ owner: 'staff', owner_id: cur2.id, owner_name: cur2.name, name: 'photo-' + cur2.name + '.jpg', mime: req.photo_mime || 'image/jpeg', data: req.photo });
+        var u = upload_({ owner: 'staff', owner_id: cur2.id, owner_name: cur2.name, doc: 'photo', name: 'photo.jpg', mime: req.photo_mime || 'image/jpeg', data: req.photo });
         if (cur2.photo) { try { trash_(cur2.photo); } catch (e) { } }
         cur2.photo = u.drive_id;
       }
@@ -589,26 +589,45 @@ function logDelete_(rid, cid, by) {
 }
 
 /* ---------- files in Google Drive ----------
- * Staff photos, ID images and customer documents go into a private folder,
- * "Swayam Senior Care – Files", in the Drive of the account that runs this script.
+ * Staff photos, ID images and customer documents all go into ONE existing Drive folder
+ * (FILES_FOLDER_ID below). The script never creates folders. The folder must belong to, or be
+ * shared as Editor with, the Google account that runs this script (Deploy > Execute as: Me).
+ * File names: <Name>_<Type>.<ext>, e.g. "Ramesh Kumar_Photo.jpg", "Ramesh Kumar_IDFront.jpg".
  * Nothing is shared publicly; the app fetches a file through this script with the passcode.
  */
+var FILES_FOLDER_ID = '1pgUDk_x-0EGT4IJgpYsT8lwMnCLMseEq';
+// staff image slots in the app -> the type used in the Drive file name
+var DOC_NAMES = { photo: 'Photo', id_front: 'IDFront', id_back: 'IDBack' };
 function root_() {
-  var p = PropertiesService.getScriptProperties(), id = p.getProperty('FILES_FOLDER');
-  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
-  var f = DriveApp.createFolder('Swayam Senior Care – Files');
-  p.setProperty('FILES_FOLDER', f.getId());
-  return f;
+  try { return DriveApp.getFolderById(FILES_FOLDER_ID); }
+  catch (e) { throw new Error('Cannot open the Drive folder for uploads (' + FILES_FOLDER_ID + '). Check that it exists and that the account running this script can edit it. ' + e.message); }
 }
-function sub_(parent, name) { var it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name); }
-function clean_(s) { return String(s || '').replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80) || 'Unnamed'; }
+function clean_(s) { return String(s || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Unnamed'; }
+var MIME_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/heic': '.heic', 'application/pdf': '.pdf' };
+function ext_(name, mime) {
+  var m = String(name || '').match(/\.[A-Za-z0-9]{1,5}$/);
+  return m ? m[0].toLowerCase() : (MIME_EXT[mime] || '');
+}
+// "<owner name>_<type><.ext>": staff slots use Photo / IDFront / IDBack; customer files keep their own name
+function fileName_(req) {
+  var who = clean_(req.owner_name);
+  if (req.owner === 'staff') {
+    var doc = req.doc || (String(req.name || '').match(/^(photo|id_front|id_back)\b/) || [])[1]; // older app: 'photo-Name.jpg'
+    var type = DOC_NAMES[doc] || clean_(String(req.name || 'File').replace(/\.[^.]*$/, ''));
+    return who + '_' + type + ext_(req.name, req.mime);
+  }
+  return who + '_' + clean_(req.name);
+}
 function upload_(req) {
   if (!req.data) return { ok: false, error: 'No file' };
-  var kind = req.owner === 'staff' ? 'Staff' : 'Customers';
-  var folder = sub_(sub_(root_(), kind), clean_(req.owner_name) + ' (' + String(req.owner_id || '').slice(-6) + ')');
-  var blob = Utilities.newBlob(Utilities.base64Decode(req.data), req.mime || 'application/octet-stream', clean_(req.name));
-  var f = folder.createFile(blob);
-  return { ok: true, drive_id: f.getId(), size: f.getSize() };
+  var blob = Utilities.newBlob(Utilities.base64Decode(req.data), req.mime || 'application/octet-stream', fileName_(req));
+  var f = root_().createFile(blob);
+  return { ok: true, drive_id: f.getId(), size: f.getSize(), name: f.getName() };
+}
+// Run this once from the Apps Script editor (select authorizeDrive > Run) so Google asks for Drive access
+function authorizeDrive() {
+  var f = root_();
+  Logger.log('Uploads go to Drive folder: "' + f.getName() + '" (' + f.getId() + '). Access OK.');
 }
 // only files this app saved can be read or removed
 function known_(id) {
