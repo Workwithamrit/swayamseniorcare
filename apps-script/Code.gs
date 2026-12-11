@@ -17,12 +17,12 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 16;
+var API_VERSION = 17;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
-  leads: ['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender'],
-  customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on'],
+  leads: ['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
+  customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
   deliveries: ['id','customer_id','date','shifts','assignment_id'],
   invoices: ['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
   payments: ['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id','receipt_no','payer','voucher_no','vinv_no','vinv_date','vinv_amount','lines'],
@@ -231,7 +231,7 @@ function after_(t, row) {
  * With it the script sends only care data (no orders, invoices, payments, rates, bank details or
  * leads that are not customers) and accepts only care changes.
  */
-var CARE_CUST_EDIT = ['phone', 'address', 'nok_name', 'nok_relation', 'nok_phone', 'pinned_note', 'age', 'gender', 'fam_link', 'fam_on'];
+var CARE_CUST_EDIT = ['phone', 'address', 'nok_name', 'nok_relation', 'nok_phone', 'nok_gender', 'nok2_name', 'nok2_relation', 'nok2_phone', 'nok2_gender', 'pinned_note', 'age', 'gender', 'fam_link', 'fam_on'];
 var CARE_SETTINGS = ['company', 'prefix', 'chartStart', 'ranges', 'icuLines', 'waBiz', 'waMsg', 'yearStart', 'careUrl', 'officeUrl'];
 function pick_(o, keys) { var r = {}; keys.forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 function careData_() {
@@ -402,7 +402,7 @@ function carer_(req) {
       var logs = logsOf_(c).filter(function (x) { return x.created >= since; });
       var cfg = cfg_(), logo = logo_();
       return { ok: true, version: API_VERSION, epoch: epoch_(), now: now, ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
-        patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', clinical: l.clinical || '' },
+        patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', nok2_name: c.nok2_name || l.nok2_name || '', nok2_phone: c.nok2_phone || l.nok2_phone || '', clinical: l.clinical || '' },
         carer: { name: st.name || '', type: st.type || '' },
         profile: carerProfileOut_(st),
         duty: { id: a.id, shift: a.shift, interval: a.interval || '2', chart: a.chart || 'daily', start_date: a.start_date, end_date: a.end_date },
@@ -473,7 +473,7 @@ function family_(req) {
   var a = as[0] || {}, st = readAll_('staff').filter(function (x) { return x.id === a.staff_id; })[0] || {};
   var cfg = cfg_(), since = new Date(Date.now() - 62 * 864e5).toISOString();
   return { ok: true, version: API_VERSION, now: new Date().toISOString(), ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
-    patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '' },
+    patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', nok2_name: c.nok2_name || l.nok2_name || '', nok2_phone: c.nok2_phone || l.nok2_phone || '' },
     carer: { name: st.name || '' }, duty: { id: a.id || '', interval: a.interval || '2', chart: a.chart || 'daily' },
     company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo_(),
     logs: logsOf_(c).filter(function (x) { return x.created >= since; }) };
@@ -653,7 +653,7 @@ function profile_(req) {
  * No rates, Aadhaar or ID images are copied.
  */
 var MIRROR_ = {
-  Patients: ['id', 'name', 'phone', 'address', 'age', 'gender', 'status', 'start_date', 'end_date', 'nok_name', 'nok_relation', 'nok_phone', 'pinned_note'],
+  Patients: ['id', 'name', 'phone', 'address', 'age', 'gender', 'status', 'start_date', 'end_date', 'nok_name', 'nok_relation', 'nok_phone', 'pinned_note', 'nok2_name', 'nok2_relation', 'nok2_phone'],
   Carers: ['id', 'carer_id', 'name', 'type', 'gender', 'phone', 'languages', 'status'],
   Duties: ['id', 'patient', 'carer', 'carer_id', 'shift', 'start_date', 'end_date', 'chart', 'interval', 'carer_link_on']
 };
