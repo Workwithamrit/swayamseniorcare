@@ -2236,8 +2236,8 @@ async function shrink(file,max=1600){const url=await readUrl(file);if(!/^image\/
  const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});const k=Math.min(1,max/Math.max(img.width,img.height));
  if(k===1&&file.size<600e3)return url;const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}
-async function upload(owner,ownerId,ownerName,name,dataUrl){const i=dataUrl.indexOf(','),mime=(dataUrl.slice(0,i).match(/data:([^;]+)/)||[])[1]||'application/octet-stream';
- const j=await remote('upload',{owner,owner_id:ownerId,owner_name:ownerName,name,mime,data:dataUrl.slice(i+1)});return {drive_id:j.drive_id,size:j.size,mime}}
+async function upload(owner,ownerId,ownerName,name,dataUrl,doc){const i=dataUrl.indexOf(','),mime=(dataUrl.slice(0,i).match(/data:([^;]+)/)||[])[1]||'application/octet-stream';
+ const j=await remote('upload',{owner,owner_id:ownerId,owner_name:ownerName,name,mime,doc,data:dataUrl.slice(i+1)});return {drive_id:j.drive_id,size:j.size,mime}}
 async function fileUrl(id){if(!fileCache[id]){const j=await remote('file',{id});fileCache[id]=`data:${j.mime};base64,${j.data}`}return fileCache[id]}
 const pickFile=accept=>new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept=accept||'';i.onchange=()=>ok(i.files[0]||null);i.click()});
 async function openFile(id,name){try{toast('Opening…');const b=await (await fetch(await fileUrl(id))).blob(),u=URL.createObjectURL(b);
@@ -2248,7 +2248,7 @@ const SIMG=[['photo','Photo'],['id_front','ID – front'],['id_back','ID – bac
 function imgSlots(x,pend){return `<div><div class="m" style="font-size:13px;margin:6px 0 4px">Photo and ID images</div><div class="imgs">${SIMG.map(([k,l])=>{const has=k in pend?!!pend[k]:!!x[k];
  return `<div class="imgslot"><div class="ph" id="ip_${k}">${k in pend?(pend[k]?`<img src="${pend[k]}" alt="${l}">`:'No image'):x[k]?(store.mode==='sheet'?'Loading…':'Saved in Drive'):'No image'}</div><div style="font-weight:600;margin:4px 0">${l}</div>
  <div class="row" style="justify-content:center;gap:4px"><button type="button" class="b s" data-pick="${k}">${has?'Change':'Add'}</button>${has?`<button type="button" class="b s" data-rm="${k}">Remove</button>`:''}</div></div>`}).join('')}</div>
- <p class="hint">Saved in a private folder in your Google Drive (Swayam Senior Care – Files › Staff). The ID images are shown on the carer's profile link.</p></div>`}
+ <p class="hint">Saved in the office's private Google Drive folder as <i>Name</i>_Photo, <i>Name</i>_IDFront and <i>Name</i>_IDBack. The ID images are shown on the carer's profile link.</p></div>`}
 function mountSlots(x,pend){const box=$('#islots');if(!box)return;box.innerHTML=imgSlots(x,pend);
  SIMG.forEach(([k])=>{if(!(k in pend)&&x[k]&&store.mode==='sheet')fileUrl(x[k]).then(u=>{const e=$('#ip_'+k);if(e)e.innerHTML=`<img src="${u}" alt="">`}).catch(()=>{const e=$('#ip_'+k);if(e)e.textContent='Cannot load'})});
  box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=async()=>{const f=await pickFile('image/*');if(!f)return;if(f.size>15*1048576){toast('Pick an image under 15 MB');return}
@@ -2257,7 +2257,7 @@ function mountSlots(x,pend){const box=$('#islots');if(!box)return;box.innerHTML=
 // uploads new images, moves replaced ones to Drive trash, and returns the fields to save
 async function saveSlots(x,name,pend){const out={};
  for(const [k] of SIMG){if(!(k in pend))continue;const old=x[k];
-  if(pend[k]){const u=await upload('staff',x.id,name,`${k}-${name}.jpg`,pend[k]);out[k]=u.drive_id;fileCache[u.drive_id]=pend[k]}else out[k]='';
+  if(pend[k]){const u=await upload('staff',x.id,name,`${k}.jpg`,pend[k],k);out[k]=u.drive_id;fileCache[u.drive_id]=pend[k]}else out[k]='';
   if(old)remote('trash',{id:old}).catch(()=>{})}
  return out}
 
@@ -2284,7 +2284,7 @@ async function profileBoot(link,url){document.body.classList.add('carer');$('#ap
 /* customer Files tab (office only) */
 function filesPanel(c){const fs=db.files.filter(f=>f.owner==='customer'&&f.owner_id===c.id).sort((a,b)=>a.created<b.created?1:-1);
  return `<div class="panel"><div class="row" style="justify-content:space-between;align-items:center"><h4 style="margin:0">Files <span class="m">(${fs.length})</span></h4><button class="b p s" data-act="fileAdd" data-id="${c.id}">+ Upload file</button></div>
- <p class="m" style="font-size:13px">Prescriptions, discharge summaries, reports and agreements, up to 10 MB each. Saved in a private folder in your Google Drive (Swayam Senior Care – Files › Customers). Office only: not shown on the family link.</p>
+ <p class="m" style="font-size:13px">Prescriptions, discharge summaries, reports and agreements, up to 10 MB each. Saved in the office's private Google Drive folder, named <i>Customer name</i>_<i>file name</i>. Office only: not shown on the family link.</p>
  ${fs.length?`<div class="tw"><table class="sm"><tr><th>File</th><th>Note</th><th>Added</th><th>Size</th><th></th></tr>${fs.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.notes)}</td><td style="white-space:nowrap">${fmtTS(f.created)}</td><td style="white-space:nowrap">${fmtSize(f.size)}</td><td style="white-space:nowrap"><button class="b s" data-act="fileOpen" data-id="${f.id}">View</button> <button class="b s d" data-act="fileDel" data-id="${f.id}">Delete</button></td></tr>`).join('')}</table></div>`:'<p class="m">No files yet.</p>'}</div>`}
 function fileAdd(cid){const c=cust(cid);if(store.mode!=='sheet'){toast('File upload needs the Google Sheet connection');return}
  modal(`Upload file – ${esc(c.name)}`,`<form id="fu"><div class="g"><label class="f wide"><span>File (up to 10 MB)</span><input type="file" name="file" required accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt"></label>${F.t('Note (optional)','notes','',{wide:1,ph:'e.g. Discharge summary, March'})}</div>
