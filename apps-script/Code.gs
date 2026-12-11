@@ -589,18 +589,20 @@ function logDelete_(rid, cid, by) {
 }
 
 /* ---------- files in Google Drive ----------
- * Staff photos, ID images and customer documents all go into ONE existing Drive folder
- * (FILES_FOLDER_ID below). The script never creates folders. The folder must belong to, or be
- * shared as Editor with, the Google account that runs this script (Deploy > Execute as: Me).
+ * Staff photos and ID images go into one existing Drive folder (FILES_FOLDER_ID) and customer
+ * documents into another (CUSTOMER_FOLDER_ID). The script never creates folders. Both folders must
+ * belong to, or be shared as Editor with, the Google account that runs this script (Execute as: Me).
  * File names: <Name>_<Type>.<ext>, e.g. "Ramesh Kumar_Photo.jpg", "Ramesh Kumar_IDFront.jpg".
  * Nothing is shared publicly; the app fetches a file through this script with the passcode.
  */
-var FILES_FOLDER_ID = '1pgUDk_x-0EGT4IJgpYsT8lwMnCLMseEq';
+var FILES_FOLDER_ID = '1pgUDk_x-0EGT4IJgpYsT8lwMnCLMseEq';    // carers: photo and ID images
+var CUSTOMER_FOLDER_ID = '1z7qrqlcVEJvDOUiEZ8-gQkKldbOQ4IYu'; // customers: Files tab documents
 // staff image slots in the app -> the type used in the Drive file name
 var DOC_NAMES = { photo: 'Photo', id_front: 'IDFront', id_back: 'IDBack' };
-function root_() {
-  try { return DriveApp.getFolderById(FILES_FOLDER_ID); }
-  catch (e) { throw new Error('Cannot open the Drive folder for uploads (' + FILES_FOLDER_ID + '). Check that it exists and that the account running this script can edit it. ' + e.message); }
+function root_(owner) {
+  var id = owner === 'staff' ? FILES_FOLDER_ID : CUSTOMER_FOLDER_ID;
+  try { return DriveApp.getFolderById(id); }
+  catch (e) { throw new Error('Cannot open the Drive folder for uploads (' + id + '). Check that it exists and that the account running this script can edit it. ' + e.message); }
 }
 function clean_(s) { return String(s || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Unnamed'; }
 var MIME_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/heic': '.heic', 'application/pdf': '.pdf' };
@@ -621,13 +623,13 @@ function fileName_(req) {
 function upload_(req) {
   if (!req.data) return { ok: false, error: 'No file' };
   var blob = Utilities.newBlob(Utilities.base64Decode(req.data), req.mime || 'application/octet-stream', fileName_(req));
-  var f = root_().createFile(blob);
+  var f = root_(req.owner).createFile(blob);
   return { ok: true, drive_id: f.getId(), size: f.getSize(), name: f.getName() };
 }
 // Run this once from the Apps Script editor (select authorizeDrive > Run) so Google asks for Drive access
 function authorizeDrive() {
-  var f = root_();
-  Logger.log('Uploads go to Drive folder: "' + f.getName() + '" (' + f.getId() + '). Access OK.');
+  var a = root_('staff'), b = root_('customer');
+  Logger.log('Carer photos/IDs go to "' + a.getName() + '", customer files go to "' + b.getName() + '". Access OK.');
 }
 // only files this app saved can be read or removed
 function known_(id) {
