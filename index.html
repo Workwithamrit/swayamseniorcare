@@ -158,6 +158,16 @@ tr.tot td{font-weight:700;background:#f9fafb}
 .sh-b{padding:18px}
 .tag.src{background:#f3e8ff;color:#7c3aed}.tag.vd{background:#f3e8ff;color:#7c3aed}
 .chips2{display:flex;flex-wrap:wrap;gap:8px}.chips2>span{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff;min-width:0}.chips2 small{font-size:11px;color:var(--mut)}.chips2 b{font-size:13.5px}
+.rpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.rpd{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:#fff}
+.rpd:has(input:checked){border-color:var(--pri);background:var(--soft)}
+.rpd input,.rps input{width:20px;height:20px;margin:1px 0 0;flex:none}
+.rpd small{display:block}
+.rps{display:flex;gap:8px;align-items:center;padding:6px 0;cursor:pointer}
+.recd{margin:0 0 10px;padding:10px 14px}
+.recd summary{cursor:pointer;padding:2px 0}
+.recd[open] summary{margin-bottom:6px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.nkl{margin-top:8px;padding:8px 10px;border:1px dashed var(--line,#e5e7eb);border-radius:10px}
 .pin{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:12px;background:#ecfeff;border:1px solid #a5f3fc}
 .tabs{display:flex;gap:2px;margin-top:12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.tabs button{border:0;background:none;padding:9px 12px;font:inherit;font-size:14px;color:var(--mut);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent}.tabs button.on{color:var(--pri);border-bottom-color:var(--pri);font-weight:600}
 .chk{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px}.chk label,.ck{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}.chk input,.ck input{width:auto;margin:0}.ck{font-size:12.5px;color:var(--mut);margin-top:4px}
@@ -292,7 +302,7 @@ const SCHEMA={
  vendor_offerings:['id','vendor_id','service','name','uom','price','notes'],
  files:['id','owner','owner_id','name','mime','size','drive_id','created','by','notes'],
  leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
- customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
+ customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender','cust_no','nok_login','nok2_login','nok_pass','nok2_pass','last_pdf'],
  deliveries:['id','customer_id','date','shifts','assignment_id'],
  invoices:['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
  payments:['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id','receipt_no','payer','voucher_no','vinv_no','vinv_date','vinv_amount','lines'],
@@ -345,7 +355,7 @@ function holdOut(){if(!saving())return false;toast('Saving, please wait. Sign ou
 // changes the Sheet refused are kept on this device (ssc_failed) so a reload or an old script never loses them; Retry sends them again
 let failed=(()=>{try{return JSON.parse(localStorage.getItem('ssc_failed')||'[]')}catch(e){return[]}})(),scriptOld=false,scriptVer=0;
 const failPut=()=>{try{localStorage.setItem('ssc_failed',JSON.stringify(failed.slice(-300)))}catch(e){}};
-function failReapply(){failed.forEach(f=>{const pl=f.payload||{};if(!Array.isArray(db[pl.table]))return;if(f.action==='upsert'&&pl.row){const i=db[pl.table].findIndex(x=>x.id===pl.row.id);const row=normalise(pl.table,{...pl.row});if(i<0)db[pl.table].push(row);else db[pl.table][i]=row}else if(f.action==='delete')db[pl.table]=db[pl.table].filter(x=>x.id!==pl.id)})}const NEED_VER=17;
+function failReapply(){failed.forEach(f=>{const pl=f.payload||{};if(!Array.isArray(db[pl.table]))return;if(f.action==='upsert'&&pl.row){const i=db[pl.table].findIndex(x=>x.id===pl.row.id);const row=normalise(pl.table,{...pl.row});if(i<0)db[pl.table].push(row);else db[pl.table][i]=row}else if(f.action==='delete')db[pl.table]=db[pl.table].filter(x=>x.id!==pl.id)})}const NEED_VER=18;
 // Master signed out every device: drop this device's sign-in and start again
 function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
 const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
@@ -436,7 +446,10 @@ function postLoad(){db.leads.forEach(l=>{if(l.status==='Vendor shortlisted')l.st
   save('order_lines',{id:uid(),order_id:o.id,name:SVC[c.service]||c.service,service:c.service,uom:CARE.includes(c.service)?(c.shift==='12'?'12 hr shift':'24 hr shift'):(SVC_UOM[c.service]||'Item'),qty:days||(+c.first_days||15),rate:c.rate_customer,vendor_id:c.vendor_id,vrate:c.rate_vendor,notes:''});
   db.invoices.filter(i=>i.customer_id===c.id&&!i.order_id).forEach(i=>save('invoices',{...i,order_id:o.id}))});
  db.settings.ordersMigrated=true;saveSettings()}
-function save(t,row){normalise(t,row);const i=db[t].findIndex(x=>x.id===row.id);if(i<0)db[t].push(row);else db[t][i]=row;
+// customer numbers: <prefix>-CU-0001, the next free number (the script fills in any customer that has none)
+const custNoN=c=>+(String(c&&c.cust_no||'').match(/(\d+)\s*$/)||[0,0])[1];
+const nextCustNo=()=>`${db.settings.prefix||'SSC'}-CU-${String(Math.max(0,...db.customers.map(custNoN))+1).padStart(4,'0')}`;
+function save(t,row){if(t==='customers'&&!row.cust_no){const ex=db.customers.find(x=>x.id===row.id);row.cust_no=(ex&&ex.cust_no)||(isCareTeam()?'':nextCustNo())}normalise(t,row);const i=db[t].findIndex(x=>x.id===row.id);if(i<0)db[t].push(row);else db[t][i]=row;
  if(store.mode==='local')persist();else enqueue('upsert',{table:t,row})}
 function remove(t,id){const cid=t==='care_logs'?(db[t].find(x=>x.id===id)||{}).customer_id:undefined;db[t]=db[t].filter(x=>x.id!==id);if(store.mode==='local')persist();else enqueue('delete',{table:t,id,cid})}
 function saveAsset(name,data){db.assets[name]=data;if(store.mode==='local'){persist();return}
@@ -606,8 +619,30 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[data-lref]');i
 const nudgeMsg=n=>(db.settings.leadNudge||DEFAULT_SETTINGS.leadNudge).replace(/\{name\}/g,n||'').trim();
 // next-of-kin block on a customer: NOK 1, and NOK 2 when saved, each with its own Call / WhatsApp
 function nokPanel(c,id){const N=nokOf(c),N2=nok2Of(c),two=!!(N2.name||N2.phone),kv=(k,v)=>v?`<div class="r"><span class="m">${k}</span><span>${v}</span></div>`:'';
- const blk=(t,k)=>`<h4 style="margin-top:14px">${t}</h4>`+(k.name||k.phone?`<div class="slist">${kv('Name',esc(k.name))}${kv('Gender',esc(k.gender))}${kv('Relationship',esc(k.rel))}${kv('Phone',esc(k.phone))}</div><div class="row">${callWa(k.phone,k.name,true,'cust',id)}</div>`:'');
- return blk(two?'Next of kin (NOK 1)':'Next of kin',N)+(two?blk('Next of kin (NOK 2)',N2):'')}
+ const blk=(t,k,n)=>`<h4 style="margin-top:14px">${t}</h4>`+(k.name||k.phone?`<div class="slist">${kv('Name',esc(k.name))}${kv('Gender',esc(k.gender))}${kv('Relationship',esc(k.rel))}${kv('Phone',esc(k.phone))}</div><div class="row">${callWa(k.phone,k.name,true,'cust',id)}</div>${nokLoginBox(c,n)}`:'');
+ return blk(two?'Next of kin (NOK 1)':'Next of kin',N,1)+(two?blk('Next of kin (NOK 2)',N2,2):'')}
+/* ---- family (NOK) sign-in for Swayam Care, set up by the office ----
+   username = the NOK's mobile; first password = NOK mobile last 4 + customer number last 4 (the family can change it) */
+const nokK=(c,n)=>n===2?nok2Of(c):nokOf(c);
+const nokLoginOn=(c,n)=>(n===2?c.nok2_login:c.nok_login)==='Yes';
+const nokChanged=(c,n)=>!!(n===2?c.nok2_pass:c.nok_pass);
+const nokFirstPass=(c,n)=>{const p=String(nokK(c,n).phone||'').replace(/\D/g,''),k=String(c.cust_no||'').replace(/\D/g,'');return p.length>=10&&k.length>=4?p.slice(-4)+k.slice(-4):''};
+function nokLoginBox(c,n){const k=nokK(c,n),on=nokLoginOn(c,n),fp=nokFirstPass(c,n),ch=nokChanged(c,n),closed=c.status==='Closed';
+ const st=on?(closed?'<span class="tag r">Stopped – service closed</span>':'<span class="tag g">On</span>'):'<span class="tag">Off</span>';
+ if(isCareTeam())return `<div class="nkl"><b>Family login</b> ${st}<div class="m">Set up in Swayam Office.</div></div>`;
+ if(store.mode!=='sheet')return '';
+ const why=!fp?(String(k.phone||'').replace(/\D/g,'').length<10?'Add a 10-digit mobile number for this NOK first.':'This customer has no customer number yet. Refresh the app once.'):'';
+ return `<div class="nkl"><b>Family login</b> ${st}
+ ${why?`<div class="hint w" style="margin:6px 0 0">${why}</div>`:`<div class="m">Username: <b>${esc(k.phone)}</b> · Password: ${ch?'<b>changed by the family</b>':`<b>${fp}</b> (first password)`}</div>
+ <div class="row" style="margin-top:6px">${on?`<button class="b s wa" data-act="nokSend" data-id="${c.id}" data-n="${n}">💬 Send login on WhatsApp</button><button class="b s d" data-act="nokOff" data-id="${c.id}" data-n="${n}">Turn off</button>`:`<button class="b s p" data-act="nokOn" data-id="${c.id}" data-n="${n}">Turn on family login</button>`}${ch?`<button class="b s" data-act="nokReset" data-id="${c.id}" data-n="${n}">Reset password</button>`:''}</div>`}</div>`}
+function nokLoginMsg(c,n){const k=nokK(c,n),fp=nokFirstPass(c,n),ch=nokChanged(c,n),url=careBase().replace(/#.*$/,'')+'#family-login';
+ return `Hi ${firstName(k.name)||''}, you can now see ${c.name}'s daily care, care records, reports, carer details and bills in the Swayam Care app.\n\nOpen: ${url}\nTap "Family" and sign in with\nMobile number: ${String(k.phone).replace(/\D/g,'').slice(-10)}\nPassword: ${ch?'the password you set':fp}\n\nYou can change the password after signing in. Please keep it within the family.\n\n${db.settings.company||'Swayam Senior Care'}`}
+function nokSet(id,n,on){const c=cust(id);if(!c)return;save('customers',{...c,[n===2?'nok2_login':'nok_login']:on?'Yes':''});
+ logAct('cust',id,'Note',`Family login ${on?'turned on':'turned off'} for NOK ${n}`);openCust(id);toast(on?'Family login is on. Send the login on WhatsApp.':'Family login turned off')}
+async function nokResetPw(id,n){const c=cust(id);if(!c||!confirm(`Reset NOK ${n}'s password to the first password (${nokFirstPass(c,n)})? The family is signed out on every phone.`))return;
+ try{await remote('nokReset',{customer_id:id,n});const x=cust(id);x[n===2?'nok2_pass':'nok_pass']='';logAct('cust',id,'Note',`Family login password reset for NOK ${n}`);openCust(id);toast('Password reset. Send the login again.')}catch(e){toast('Not reset: '+e.message)}}
+function nokSend(id,n){const c=cust(id),k=nokK(c,n);const h=waLink(k.phone,k.name,nokLoginMsg(c,n));if(!h){toast('No valid mobile number for this NOK');return}
+ window.open(h,'_blank');logAct('cust',id,'WhatsApp',`Family login sent to NOK ${n}${k.name?' ('+k.name+')':''}`)}
 // Call + WhatsApp for a lead: its phone (or NOK phone) as before; once a NOK 2 is saved, asks NOK 1 or NOK 2
 function leadCallWa(l){const ns=noksOf('lead',l);if(ns.length<2)return callWa(l.phone||l.nok_phone,l.nok_name||l.name,true,'lead',l.id);
  return nkBtn(ns,{cls:'b call s',label:'📞 Call',mk:n=>telLink(n.phone),ref:'lead',id:l.id,kind:'Call'})+nkBtn(ns,{cls:'b wa s',label:'💬 WhatsApp',mk:n=>waLink(n.phone,n.name),ref:'lead',id:l.id,kind:'WhatsApp'})}
@@ -1076,7 +1111,7 @@ function rCustomers(){
  $('#view').innerHTML=`<h2>Customers</h2><div class="bar"><select id="cst">${['Open','All',...CUST_ST].map(c=>`<option ${filters.cst===c?'selected':''}>${c}</option>`).join('')}</select><span class="sp"></span><span class="m">New customers come from Leads › Mark onboarded</span><button class="b" data-act="tab" data-t="leads">Go to leads</button></div>
  <div class="cards">${list.map(c=>{const s=stats(c),v=vend(c.vendor_id);return `<div class="card"><h4>${esc(c.name)} <span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}">${esc(c.status)}</span></h4>
  <div class="m">${esc(db.orders.filter(o=>o.customer_id===c.id).flatMap(o=>oLines(o.id).map(l=>l.name)).filter((x,i,a)=>a.indexOf(x)===i).join(', ')||'No order yet')}</div>
- <div class="m">${nokOf(c).name?'NOK '+esc(nokOf(c).name)+' · ':''}since ${fmtD(c.start_date)} · ${db.orders.filter(o=>o.customer_id===c.id).length} order(s)</div>
+ <div class="m">${c.cust_no?esc(c.cust_no)+' · ':''}${nokOf(c).name?'NOK '+esc(nokOf(c).name)+' · ':''}since ${fmtD(c.start_date)} · ${db.orders.filter(o=>o.customer_id===c.id).length} order(s)</div>
  <div class="m">Invoiced ${inr0(s.invoiced)} · Received ${inr0(s.received)} · Due ${inr0(s.recv)}</div>
  ${(()=>{const nx=nextFU('cust',c.id);return nx&&c.status!=='Closed'?`<div class="m" ${nx<=today()?'style="color:var(--bad)"':''}>Follow up ${fmtD(nx)}</div>`:''})()}${reqBadge('cust',c.id)}
  <div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${callWa(c.phone,c.name,true,'cust',c.id)}${c.status==='Closed'?'':`<button class="b s" data-act="checkVendors" data-k="cust" data-id="${c.id}">🔎 Check with vendors</button>`}<button class="b s" data-act="newOrder" data-id="${c.id}">+ Order</button></div></div>`}).join('')||'<p class="m">No customers yet.</p>'}</div>`;
@@ -1097,7 +1132,7 @@ function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
  const evEnd=addDays(c.start_date,-1);
  const endD=c.status==='Closed'&&c.end_date?c.end_date:today(),inSvc=c.start_date&&c.start_date<=endD?diffDays(c.start_date,endD)+1:0;
  const ordSt=os.map(ordState),act=ordSt.filter(x=>x!=='Closed').length;
- const head=`<div class="chips2"><span><small>Status</small><b><span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}" style="margin:0">${esc(c.status)}</span></b></span><span><small>Source</small><b>${S?esc(S.name):'–'}</b></span><span><small>Carer on duty</small><b>${cur.length?esc(cur.join(', ')):'none'}</b></span><span><small>Service start</small><b>${fmtD(c.start_date)||'–'}</b></span><span><small>Days in service</small><b>${inSvc}</b></span><span><small>Orders</small><b>${act} open / ${os.length}</b></span><span><small>Balance due</small><b style="color:${s.recv>0?'var(--bad)':'inherit'}">${inr0(s.recv)}</b></span></div>
+ const head=`<div class="chips2">${c.cust_no?`<span><small>Customer no.</small><b>${esc(c.cust_no)}</b></span>`:''}<span><small>Status</small><b><span class="tag ${c.status==='Active'?'g':c.status==='Closed'?'r':'w'}" style="margin:0">${esc(c.status)}</span></b></span><span><small>Source</small><b>${S?esc(S.name):'–'}</b></span><span><small>Carer on duty</small><b>${cur.length?esc(cur.join(', ')):'none'}</b></span><span><small>Service start</small><b>${fmtD(c.start_date)||'–'}</b></span><span><small>Days in service</small><b>${inSvc}</b></span><span><small>Orders</small><b>${act} open / ${os.length}</b></span><span><small>Balance due</small><b style="color:${s.recv>0?'var(--bad)':'inherit'}">${inr0(s.recv)}</b></span></div>
  ${c.pinned_note?`<div class="pin"><div style="flex:1"><b>★ Important note</b><div>${esc(c.pinned_note)}</div></div><button class="b s" data-act="pinEdit" data-id="${id}" title="Edit">✎</button></div>`:`<div style="margin-top:8px"><button class="b s" data-act="pinEdit" data-id="${id}">☆ Add important note</button></div>`}
  <div class="tabs">${CTABS.map(([k,l])=>`<button class="${custTab===k?'on':''}" data-act="ctab" data-k="${k}" data-id="${id}">${l}${k==='orders'?` (${os.length})`:''}</button>`).join('')}</div>`;
  let body='';
@@ -1124,7 +1159,7 @@ function openCust(id,tk){if(isCareTeam())return carePatient(id,tk);
   let cells=['M','T','W','T','F','S','S'].map(x=>`<div class="h">${x}</div>`).join('')+'<div class="e"></div>'.repeat(off);
   for(let d=1;d<=nd;d++){const ds=iso(new Date(cal.y,cal.m,d));cells+=`<div data-act="day" data-d="${ds}" class="${mine.has(ds)?'on':anyd.has(ds)?'any':''} ${ds>=c.eval_start&&ds<=evEnd?'ev':''}">${d}</div>`}
   const fbs=db.feedback.filter(f=>f.customer_id===id).sort((a,b)=>a.date<b.date?1:-1);
-  body=`<div class="bar"><button class="b s p" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button>${linksOn()?`<button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button>`:`<a class="b s" href="${esc(careBase())}" target="_blank" rel="noopener">↗ Open in Swayam Care</a>`}<button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><span class="sp"></span><span class="m">${s.days} days delivered${s.ubDays?` · ${s.ubDays} not yet billed`:''}</span></div>
+  body=`<div class="bar"><button class="b s p" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button>${linksOn()?'':`<a class="b s" href="${esc(careBase())}" target="_blank" rel="noopener">↗ Open in Swayam Care</a>`}<button class="b s" data-act="fbAdd" data-id="${id}">+ Feedback</button><span class="sp"></span><span class="m">${s.days} days delivered${s.ubDays?` · ${s.ubDays} not yet billed`:''}</span></div>
   <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Vendor</th><th>Shift</th><th>Dates</th><th class="n">Vendor rate/day</th><th class="n">Days</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id),vv=vend(a.vendor_id);return `<tr><td><span class="avn">${sAv(st,'sm')}${esc(st?sLabel(st):'?')}</span></td><td>${esc(vv?(vv.company||vv.name):'')}</td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n">${a.rate_vendor===''?'–':inr(a.rate_vendor)}</td><td class="n">${db.deliveries.filter(d=>d.assignment_id===a.id).length}</td><td class="n">${linksOn()?`<button class="b s" data-act="carerLink" data-id="${a.id}">🔗 Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> `:''}<button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${dutyBtns(a)}</td></tr>`}).join('')}</table></div>`:'<p class="m">No staff assigned yet.</p>'}
   <h3>Days delivered <span class="m">(tap a day; dashed = evaluation; light green = covered by another duty)</span></h3>
   <label class="f"><span>Marking days for</span><select id="calAsg"><option value="" ${cal.asg===''?'selected':''}>Customer level (no carer)</option>${asgs.map(a=>`<option value="${a.id}" ${cal.asg===a.id?'selected':''}>${esc(asgLabel(a))}</option>`).join('')}</select></label>
@@ -1359,7 +1394,7 @@ function invoiceHTML(i){
  <div class="ti"><h1>INVOICE</h1><div>Invoice No. <b>${esc(i.number)}</b></div></div></div>
  <table class="mt"><tr><td class="l">Invoice Date</td><td><b>: ${fmtD(i.date)}</b></td><td class="l bl">Service Period</td><td><b>: ${fmtD(i.period_from)} – ${fmtD(i.period_to)}</b></td></tr>
  <tr><td class="l">Payment Due Date</td><td><b>: ${fmtD(i.due_date)}</b></td><td class="l bl">Service Start Date</td><td><b>: ${fmtD(c.start_date)}</b></td></tr></table>
- <div class="cu">${ord(i.order_id)?`Order No. : <b>${esc(ord(i.order_id).number)}</b> &nbsp;·&nbsp; `:''}Order For : <b>${esc(c.name)}</b> &nbsp;·&nbsp; Phone : ${esc(c.phone)}${c.address?`<br>Address : ${esc(c.address)}`:''}</div>
+ <div class="cu">${ord(i.order_id)?`Order No. : <b>${esc(ord(i.order_id).number)}</b> &nbsp;·&nbsp; `:''}Order For : <b>${esc(c.name)}</b>${c.cust_no?` &nbsp;·&nbsp; Customer No. : <b>${esc(c.cust_no)}</b>`:''} &nbsp;·&nbsp; Phone : ${esc(c.phone)}${c.address?`<br>Address : ${esc(c.address)}`:''}</div>
  <table class="it"><tr><th style="width:42px">S.No.</th><th>Item &amp; Description</th><th class="n" style="width:105px">Qty</th><th class="n" style="width:95px">Rate</th><th class="n" style="width:105px">Amount</th></tr>
  ${invLines(i)?invLines(i).map((l,k)=>`<tr><td>${k+1}</td><td>${esc(l.name)}<br><span style="color:#555">${fmtD(i.period_from)} to ${fmtD(i.period_to)}</span></td><td class="n">${l.qty} × ${esc(l.uom)}</td><td class="n">${inr(l.rate)}</td><td class="n">${inr(lineAmt(l))}</td></tr>`).join(''):`<tr><td>1</td><td>${esc(i.description)}</td><td class="n">${i.qty} ${unitOf(c.service||'GDA')}<br><span style="color:#555">${c.shift?c.shift+' hr shift':''}</span></td><td class="n">${inr(i.rate)}</td><td class="n">${inr(i.amount)}</td></tr>`}</table>
  <div class="ft"><div class="lf"><div style="color:#555">Total In Words</div><b><i>${wd}</i></b>
@@ -1564,7 +1599,7 @@ function nextReceiptNo(dateISO){
  const mx=Math.max(0,...db.payments.filter(p=>String(p.receipt_no||'').startsWith(pre+'/RCPT/')).map(p=>parseInt(String(p.receipt_no).split('/').pop(),10)||0));
  return `${pre}/RCPT/${y}/${m}/${String(mx+1).padStart(4,'0')}`}
 // older customer payments get their receipt number the first time the receipt is opened
-function ensureReceipt(p){if(!p||p.direction!=='IN'||p.receipt_no)return p;const q={...p,receipt_no:nextReceiptNo(p.date)};save('payments',q);return pay(p.id)||q}
+function ensureReceipt(p){if(!p||p.direction!=='IN'||p.receipt_no||(CK&&CK.nok))return p;const q={...p,receipt_no:nextReceiptNo(p.date)};save('payments',q);return pay(p.id)||q}
 // "Received via Online payment (IMPS Ref no 634320458119)"
 function payVia(p){const m=p.mode||'',r=String(p.ref||'').trim();
  if(ONLINE_MODES.has(m))return `Online payment (${m==='Bank transfer'?'bank transfer':m}${r?` Ref no ${r}`:''})`;
@@ -1585,7 +1620,7 @@ function receiptHTML(p){
  <div class="ack"><span>✓ PAYMENT ACKNOWLEDGED</span><small>${R?(full?'Invoice fully paid':'Part payment received'):'Advance received'}</small></div>
  <table class="mt"><tr><td class="l">Receipt Date</td><td><b>: ${fmtD(p.date)}</b></td><td class="l bl">Invoice No.</td><td><b>: ${esc(i?i.number:'– (advance)')}</b></td></tr>
  <tr><td class="l">Payment Date</td><td><b>: ${fmtD(p.date)}</b></td><td class="l bl">Invoice Date</td><td><b>: ${i?fmtD(i.date):'–'}</b></td></tr></table>
- <div class="cu">Received From : <b>${esc(payer)}</b>${payer!==c.name&&c.name?` &nbsp;·&nbsp; On behalf of : <b>${esc(c.name)}</b>`:''}${c.phone?` &nbsp;·&nbsp; Phone : ${esc(c.phone)}`:''}${c.address?`<br>Address : ${esc(c.address)}`:''}</div>
+ <div class="cu">Received From : <b>${esc(payer)}</b>${payer!==c.name&&c.name?` &nbsp;·&nbsp; On behalf of : <b>${esc(c.name)}</b>`:''}${c.cust_no?` &nbsp;·&nbsp; Customer No. : <b>${esc(c.cust_no)}</b>`:''}${c.phone?` &nbsp;·&nbsp; Phone : ${esc(c.phone)}`:''}${c.address?`<br>Address : ${esc(c.address)}`:''}</div>
  <div class="rtxt">Received with thanks from <b>${esc(payer)}</b> the sum of <b>${inWords(p.amount)} (${inr(p.amount)})</b> via <b>${esc(payVia(p))}</b> on ${fmtD(p.date)}${i?` towards Invoice No. <b>${esc(i.number)}</b> dated ${fmtD(i.date)} for services from ${fmtD(i.period_from)} to ${fmtD(i.period_to)}`:' as an advance for care services'}${c.name?` for ${esc(c.name)}`:''}.</div>
  <table class="it"><tr><th style="width:42px">S.No.</th><th>Particulars</th><th class="n" style="width:150px">Amount</th></tr>
  ${R?`<tr><td>1</td><td>Invoice ${esc(i.number)} total</td><td class="n">${inr(R.total)}</td></tr><tr><td>2</td><td>Received earlier against this invoice</td><td class="n">${inr(R.before)}</td></tr><tr><td>3</td><td><b>Received with this receipt</b></td><td class="n"><b>${inr(p.amount)}</b></td></tr>`
@@ -2048,13 +2083,13 @@ const cell=(l,k)=>k==='temp'?tStr(l):esc(l[k]);
 const isTodayC=()=>careUI.date===todayChart();
 const canEdit=l=>CK.mode==='admin'||(CK.mode==='carer'&&l.assignment_id===CK.duty.id);
 
-function careHead(){const P=CK.patient,day=careUI.date,s=dayStats(day),sc=schedule(day),fam=CK.mode==='family';
- const secs=fam?[['family','Overview'],['report','Daily report']]:[['family','Summary'],['vitals','Vitals log'],['care','Hygiene & turns'],['report','📤 Share PDF']];
+function careHead(){const P=CK.patient,day=careUI.date,s=dayStats(day),sc=schedule(day),fam=CK.mode==='family',nd=['records','bill','carer'].includes(careUI.sec);
+ const secs=fam?[['family','Summary'],['records','Records'],['vitals','Vitals log'],['care','Hygiene & turns'],['report','⬇ Reports'],['bill','Billing'],['carer','Carer']]:[['family','Summary'],['records','Records'],['vitals','Vitals log'],['care','Hygiene & turns'],['report','📤 Share PDF']];
  return `<div class="carehd"><div><div class="m">${esc(CK.company||'Swayam Senior Care')}${CK.mode==='carer'?' · carer: '+esc(CK.carer.name):fam?' · family view':''}</div><h2 style="margin:2px 0">${esc(P.name)}</h2><div class="m">${[P.age&&esc(P.age)+' yrs',esc(P.gender)].filter(Boolean).join(' · ')||'Age / gender not set'}</div></div>
- <div class="row" style="margin:0;align-items:flex-end"><label class="f" style="min-width:150px"><span>Chart date (${dayLabel()})</span><input type="date" id="cdate" value="${day}" max="${todayChart()}"></label>
+ <div class="row" style="margin:0;align-items:flex-end${nd?';display:none':''}"><label class="f" style="min-width:150px"><span>Chart date (${dayLabel()})</span><input type="date" id="cdate" value="${day}" max="${todayChart()}"${dayMin()?` min="${dayMin()}"`:''}></label>
  ${fam?'':`<div><div class="m" style="font-size:12px;margin-bottom:4px">Care mode</div><div class="seg">${Object.keys(CHART_T).map(k=>`<button class="${careUI.chart===k?'on':''}" data-act="cchart" data-k="${k}">${MODE_L[k]}</button>`).join('')}</div></div>
  <label class="f" style="min-width:120px"><span>Readings every</span><select id="cint">${INTV.map(n=>`<option value="${n}" ${String(careUI.interval)===n?'selected':''}>${n} hour${n==='1'?'':'s'}</option>`).join('')}</select></label>`}</div></div>
- <div style="margin:8px 0"><span class="tag vd">${MODE_L[careUI.chart]} · every ${careUI.interval} h</span><span class="tag ${s.worst>=1?LVC[s.worst]:'g'}">${esc(statusTitle(s))}</span><span class="tag">${sc.on}/${sc.due} on time (±15m)</span>${sc.late?`<span class="tag w">${sc.late} late</span>`:''}<span class="tag">Hygiene ${s.done.size}/${HYG.length}</span><span class="tag ${s.bal<0?'w':''}">Balance ${s.bal>0?'+':''}${s.bal} ml</span></div>
+ <div style="margin:8px 0${nd?';display:none':''}"><span class="tag vd">${MODE_L[careUI.chart]} · every ${careUI.interval} h</span><span class="tag ${s.worst>=1?LVC[s.worst]:'g'}">${esc(statusTitle(s))}</span><span class="tag">${sc.on}/${sc.due} on time (±15m)</span>${sc.late?`<span class="tag w">${sc.late} late</span>`:''}<span class="tag">Hygiene ${s.done.size}/${HYG.length}</span><span class="tag ${s.bal<0?'w':''}">Balance ${s.bal>0?'+':''}${s.bal} ml</span></div>
  <div class="tabs">${secs.map(([k,l])=>`<button class="${careUI.sec===k?'on':''}" data-act="csec" data-k="${k}">${l}</button>`).join('')}</div>`}
 // entry form fields: number keypad, live Normal / Watch / Alert colour, quick-pick chips
 const VKV={temp:'temp',pulse:'pulse',spo2:'spo2',cbg:'cbg'},QML=['po','iv','rt','urine','drain'];
@@ -2081,7 +2116,7 @@ function wireEntry(form){if(!form)return;
 
 function careVitals(){const day=careUI.date,cols=VCOLS[careUI.chart],v=logsOn(day,'vitals'),E=careUI.edit?CK.logs.find(l=>l.id===careUI.edit):null,d=E||{temp_unit:CK.lastUnit||'F',...(careUI.chart==='critical'?lastLines():{})};
  const showCols=cols.filter(([k])=>careUI.chart==='critical'||!['rr','o2','ettt','cline','foley','insulin','iv','rt','drain'].includes(k)||v.some(l=>l[k]));
- return `${isTodayC()||E?`<form id="cvf" class="card" style="margin:12px 0"><h4 style="margin-top:0">${E?'Edit reading from '+fmtTS(E.created):'Add a reading'} <span class="m">${E?'':'(time is recorded automatically when you save)'}</span></h4><div class="g">
+ return `${CK.mode==='family'?'':isTodayC()||E?`<form id="cvf" class="card" style="margin:12px 0"><h4 style="margin-top:0">${E?'Edit reading from '+fmtTS(E.created):'Add a reading'} <span class="m">${E?'':'(time is recorded automatically when you save)'}</span></h4><div class="g">
  ${cols.map(c=>fieldIn(c,d)).join('')}
  <label class="f wide"><span>Care notes</span><textarea name="notes" rows="2" placeholder="e.g. Ate breakfast, RT aspiration checked">${esc(d.notes||'')}</textarea></label></div>
  <div class="act">${E?'<button type="button" class="b" data-act="cedit" data-id="">Cancel</button>':''}<button class="b p">${E?'Save changes':'Save reading'}</button></div></form>`:'<p class="hint">Readings can be added for today only. You can still edit past readings.</p>'}
@@ -2170,16 +2205,16 @@ function digest(day){const s=dayStats(day),sc=schedule(day),T=turns(day),P=CK.pa
 function careReport(){if(!careUI.from)careUI.from=careUI.date;if(!careUI.to)careUI.to=careUI.date;const P=CK.patient,fam=CK.mode==='family';
  return `<div class="card" style="margin-top:12px"><div class="bar" style="margin:0"><h4 style="margin:0">WhatsApp-ready daily report · ${fmtD(careUI.date)}</h4><span class="sp"></span><button class="b s" data-act="cdig" data-k="copy">Copy text</button>${!fam&&noksOf('p',P).length?`<button class="b s wa" data-act="cdig" data-k="send">💬 Send to ${noksOf('p',P).length>1?'NOK':esc(P.nok_name||'NOK')}</button>`:''}</div>
  <textarea id="cdigt" rows="14" readonly style="width:100%;margin-top:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(digest(careUI.date))}</textarea></div>
- <div class="card" style="margin-top:12px"><h4 style="margin-top:0">${fam?'Download a report':'Share a report with the family'}</h4><div class="g">${F.t('From','rfrom',careUI.from,{type:'date',id:'rfrom'})}${F.t('To','rto',careUI.to,{type:'date',id:'rto'})}</div>
+ ${CK.mode==='carer'?'':`<div class="card" style="margin-top:12px"><h4 style="margin-top:0">${fam?'Download a report':'Share a report with the family'}</h4>${fam?'<p class="m" style="margin-top:0">Any days in the last 4 weeks.</p>':''}<div class="g">${F.t('From','rfrom',careUI.from,{type:'date',id:'rfrom'})}${F.t('To','rto',careUI.to,{type:'date',id:'rto'})}</div>
  <p class="hint">A4 PDF: overview pages (status, vitals, hydration, hygiene, turns, punctuality, shift note, trends), a summary by day, then one chart page per day with the exact time of every entry.</p>
- <div class="row">${fam?'':`<button class="b p" data-act="crep" data-k="send">💬 Send PDF to ${noksOf('p',P).length>1?'NOK':P.nok_name?esc(P.nok_name)+' (NOK)':'NOK'}</button>`}<button class="b${fam?' p':''}" data-act="crep" data-k="dl">⬇ Download PDF</button>${fam?'':'<button class="b" data-act="ccsv">⬇ CSV (all entries)</button>'}</div>
- ${!fam&&!P.nok_phone?'<p class="hint w">No next-of-kin number is saved for this patient. Ask the office to add it.</p>':''}</div>`}
+ <div class="row">${fam?'':`<button class="b p" data-act="crep" data-k="send">💬 Send PDF to ${noksOf('p',P).length>1?'NOK':P.nok_name?esc(P.nok_name)+' (NOK)':'NOK'}</button>`}<button class="b${fam?' p':''}" data-act="crep" data-k="dl">⬇ Download PDF</button><button class="b" data-act="ccsv">⬇ CSV (all entries)</button></div>
+ ${!fam&&!P.nok_phone?'<p class="hint w">No next-of-kin number is saved for this patient. Ask the office to add it.</p>':''}</div>`}`}
 async function careDigest(k){const txt=digest(careUI.date),P=CK.patient;
  if(k==='copy'){try{await navigator.clipboard.writeText(txt);toast('Report copied – paste it in WhatsApp')}catch(e){const t=$('#cdigt');t.select();toast('Press Ctrl+C to copy')}return}
  pickNok(noksOf('p',P),k=>{if(k)window.open(waLink(k.phone,k.name,txt),'_blank')},'Send report to')}
-function careCsv(){const from=($('#rfrom')||{}).value||careUI.date,to=($('#rto')||{}).value||from;
+function careCsv(){const pk=CK.mode==='carer'&&rpk&&rpk.days.size?[...rpk.days].sort():null,from=pk?pk[0]:($('#rfrom')||{}).value||careUI.date,to=pk?pk[pk.length-1]:($('#rto')||{}).value||from;
  const cols=['id','kind','chart','carer','created','edited',...Object.keys(VC).filter(k=>k!=='temp'),'temp','temp_unit','task','pos','tags','bowel','signed','notes'];
- const rows=CK.logs.filter(l=>{const d=dayOfTs(l.created);return d>=from&&d<=to}).sort((a,b)=>a.created<b.created?-1:1);
+ const rows=CK.logs.filter(l=>{const d=dayOfTs(l.created);return pk?pk.includes(d):d>=from&&d<=to}).sort((a,b)=>a.created<b.created?-1:1);
  const q=x=>{const s=String(x??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  const csv=['chart_date,time,'+cols.join(','),...rows.map(l=>[dayOfTs(l.created),fmtT(l.created),...cols.map(c=>c==='created'||c==='edited'?(l[c]?fmtTS(l[c]):''):l[c])].map(q).join(','))].join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download=`${CK.patient.name.replace(/[^\w]+/g,'-')}-care-log-${from}${to!==from?'-to-'+to:''}.csv`;a.click();toast(`${rows.length} entries exported`)}
@@ -2194,20 +2229,23 @@ function chartPage(day){const ch=dayChart(day),cols=VCOLS[ch],s=dayStats(day),P=
  <tr><td colspan="4">Position changes (${T.tn.length}): ${T.tn.map(t=>`${esc(t.pos)} ${fmtT(t.created)}`).join(' · ')||'none logged'}</td></tr>
  ${s.ho?`<tr><td colspan="4">Handover ${fmtTS(s.ho.created)} – ${esc([s.ho.tags,s.ho.mood,s.ho.appetite,s.ho.sleep,s.ho.mobility].filter(Boolean).join(', '))}${s.ho.notes?': '+esc(s.ho.notes):''} <b>— ${esc(s.ho.signed)}</b></td></tr>`:''}</table>
  <div class="cpf">Generated ${fmtTS(new Date().toISOString())} · entry times are recorded automatically when saved</div></div>`}
-function overviewPage(days){const last=days[days.length-1],P=CK.patient,fp=familyView(last,true);
+function overviewPage(days,secs){secs=secs||new Set(RSECS.map(x=>x[0]));const last=days[days.length-1],P=CK.patient,fp=familyView(last,true);
  const head=t=>`<div class="cph">${CK.logo?`<img src="${CK.logo}">`:''}<div style="flex:1"><b style="font-size:15px">${esc(CK.company||'Swayam Senior Care')}</b></div><h1>${t}</h1></div>
  <table class="cpm"><tr><td>Name: <b>${esc(P.name)}</b></td><td>Age / Gender: <b>${esc([P.age&&P.age+' yrs',P.gender].filter(Boolean).join(' / ')||'–')}</b></td><td>Report: <b>${fmtD(days[0])} – ${fmtD(last)}</b></td><td>Carer: <b>${esc(CK.carer.name||'–')}</b></td></tr></table>`;
  const pg=(t,body,fit=1)=>`<div class="cpg${fit?' one':''}">${head(t)}${body}</div>`;
- const summary=days.length>1?pg('Summary by day',`<table class="cpt"><tr><th>Date</th><th>Mode</th><th>Readings</th><th>Temp °F</th><th>Pulse</th><th>BP</th><th>SpO₂</th><th>Intake</th><th>Output</th><th>Balance</th><th>Hygiene</th><th>Turns</th><th>On time</th><th>Status</th></tr>${days.map(d=>{const s=dayStats(d),sc=schedule(d),r=k=>{const a=s.series(k);return a.length?`${Math.round(Math.min(...a)*10)/10}–${Math.round(Math.max(...a)*10)/10}`:'–'},bp=s.v.map(bpOf).filter(Boolean);
+ const summary=days.length>1||!secs.has('overview')?pg('Summary by day',`<table class="cpt"><tr><th>Date</th><th>Mode</th><th>Readings</th><th>Temp °F</th><th>Pulse</th><th>BP</th><th>SpO₂</th><th>Intake</th><th>Output</th><th>Balance</th><th>Hygiene</th><th>Turns</th><th>On time</th><th>Status</th></tr>${days.map(d=>{const s=dayStats(d),sc=schedule(d),r=k=>{const a=s.series(k);return a.length?`${Math.round(Math.min(...a)*10)/10}–${Math.round(Math.max(...a)*10)/10}`:'–'},bp=s.v.map(bpOf).filter(Boolean);
   return `<tr><td>${fmtD(d)}</td><td>${MODE_L[dayChart(d)]}</td><td>${s.v.length}</td><td>${r('temp')}</td><td>${r('pulse')}</td><td>${bp.length?`${Math.min(...bp.map(x=>x[0]))}/${Math.min(...bp.map(x=>x[1]))}–${Math.max(...bp.map(x=>x[0]))}/${Math.max(...bp.map(x=>x[1]))}`:'–'}</td><td>${r('spo2')}</td><td>${s.intake}</td><td>${s.output}</td><td>${s.bal>0?'+':''}${s.bal}</td><td>${s.done.size}/${HYG.length}</td><td>${s.tn.length}</td><td>${sc.on}/${sc.due}</td><td>${statusTitle(s)}</td></tr>`}).join('')}</table>`,0):'';
  const sub=`<div class="m" style="margin:2px 0 4px">${days.length>1?'Latest day in detail · ':''}${fmtD(last)}</div>`;
- return [pg('Elder Overview Report',sub+fp[0]),pg('Elder Overview Report – care & notes',sub+fp[1]),pg('Elder Overview Report – trends & timeline',sub+fp[2]),summary].filter(Boolean)}
+ return [...(secs.has('overview')?[pg('Elder Overview Report',sub+fp[0]),pg('Elder Overview Report – care & notes',sub+fp[1]),pg('Elder Overview Report – trends & timeline',sub+fp[2])]:[]),secs.has('summary')?summary:''].filter(Boolean)}
 function careReportPdf(how){if(how==='send')pickNok(noksOf('p',CK.patient),k=>careReportPdfTo(how,k),'Send report to');else careReportPdfTo(how)}
-async function careReportPdfTo(how,K){const from=$('#rfrom').value,to=$('#rto').value;if(!from||!to||to<from){toast('Pick a valid date range');return}
+async function careReportPdfTo(how,K){const pk=CK.mode==='carer'&&rpk?rpk:null,secs=pk?new Set(pk.secs):new Set(RSECS.map(x=>x[0]));let days=[],from,to;
+ if(pk){days=[...pk.days].sort();if(!days.length){toast('Tick at least one day');return}if(!secs.size){toast('Tick at least one part to put in the PDF');return}from=days[0];to=days[days.length-1]}
+ else{from=$('#rfrom').value;to=$('#rto').value;if(!from||!to||to<from){toast('Pick a valid date range');return}for(let d=from;d<=to;d=addDays(d,1))days.push(d)}
+ if(dayMin()&&CK.mode==='family'&&from<dayMin()){toast('Pick days in the last 4 weeks');return}
  if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}
- careUI.from=from;careUI.to=to;const days=[];for(let d=from;d<=to;d=addDays(d,1))days.push(d);if(days.length>31){toast('Pick 31 days or fewer');return}
+ careUI.from=from;careUI.to=to;if(days.length>31){toast('Pick 31 days or fewer');return}
  toast('Preparing PDF…');const host=document.createElement('div');host.className='pdfhost';host.style.cssText='position:fixed;left:-20000px;top:0;width:1123px;background:#fff';
- host.innerHTML=[...overviewPage(days),...days.map(d=>chartPage(d))].join('');document.body.appendChild(host);
+ host.innerHTML=[...overviewPage(days,secs),...(secs.has('charts')?days.map(d=>chartPage(d)):[])].join('');document.body.appendChild(host);
  const made=new Date(),stamp=fmtTS(made.toISOString()),name=`${CK.patient.name.replace(/[^\w]+/g,'-')}-care-report-${from}${to!==from?'-to-'+to:''}-made-${made.getFullYear()}${String(made.getMonth()+1).padStart(2,'0')}${String(made.getDate()).padStart(2,'0')}-${String(made.getHours()).padStart(2,'0')}${String(made.getMinutes()).padStart(2,'0')}.pdf`;
  try{const opt={margin:0,filename:name,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,x:0,y:0,width:1123,windowWidth:1123},jsPDF:{unit:'px',format:[1123,794],orientation:'landscape',hotfixes:['px_scaling']}};
   const pages=[...host.querySelectorAll('.cpg')];let w=html2pdf().set(opt).from(pages[0]).toPdf();
@@ -2215,14 +2253,122 @@ async function careReportPdfTo(how,K){const from=$('#rfrom').value,to=$('#rto').
   const s=dayStats(to),P=K?{...CK.patient,nok_name:K.name,nok_phone:K.phone}:CK.patient;
   const msg=`Hi ${P.nok_name||''}, sharing ${P.name}'s care report for ${fmtD(from)}${to!==from?' to '+fmtD(to):''} (made ${stamp}). Latest: ${statusTitle(s)}, ${s.done.size}/${HYG.length} hygiene tasks, fluid balance ${s.bal>0?'+':''}${s.bal} ml.${s.ho&&s.ho.notes?' Note: '+s.ho.notes:''}\n\n${CK.carer.name?'— '+CK.carer.name+', ':''}${CK.company||'Swayam Senior Care'}`;
   if(how==='dl'){await w.save();toast('PDF downloaded');return}
+  // a PDF sent by the carer: the next one starts from here ("everything since the last PDF")
+  const sent=()=>{if(CK.mode!=='carer')return;const rec={at:new Date().toISOString(),from,to,days,secs:[...secs],by:CK.carer.name||''};CK.patient.last_pdf=JSON.stringify(rec);rpk=null;
+   if(CK.call)CK.call('carerPdf',{pdf:rec}).then(j=>{if(j&&j.last_pdf)CK.patient.last_pdf=j.last_pdf}).catch(e=>clog('pdf',e.message));if(careUI.sec==='report')careRender()};
   const blob=await w.outputPdf('blob'),file=new File([blob],name,{type:'application/pdf'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});return}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});sent();return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
-  if(intlNum(P.nok_phone)){window.open(waLink(P.nok_phone,P.nok_name,msg),'_blank');toast('PDF downloaded – attach it in the WhatsApp chat')}else toast('PDF downloaded – no NOK number saved')}
+  if(intlNum(P.nok_phone)){window.open(waLink(P.nok_phone,P.nok_name,msg),'_blank');sent();toast('PDF downloaded – attach it in the WhatsApp chat')}else toast('PDF downloaded – no NOK number saved')}
  catch(e){if(e.name!=='AbortError')toast('Could not create PDF: '+e.message)}finally{setTimeout(()=>host.remove(),30000)}}
+/* ---- how far back the one-day view goes: carers yesterday and today, the family 4 weeks ---- */
+const dayMin=()=>CK&&CK.mode==='carer'?addDays(todayChart(),-1):CK&&CK.mode==='family'?addDays(todayChart(),-28):'';
+/* ---- Records: every entry grouped by calendar day (midnight to midnight), newest day first, each day in time order ---- */
+const RKIND=[['all','All'],['vitals','🩺 Vitals'],['task','✅ Hygiene'],['turn','🛏 Turns'],['handover','📝 Handover']];
+let recF='all';const recOpen={};
+const dayName=d=>parseD(d).toLocaleDateString('en-IN',{weekday:'short'})+', '+fmtD(d);
+const calDay=s=>iso(new Date(s));
+document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('recd'))recOpen[d.dataset.d]=d.open},true);
+function recText(l){const v=(k,t)=>String(l[k]||'').trim()?t:'';
+ if(l.kind==='vitals'){const io=(num(l.po)||0)+(num(l.iv)||0)+(num(l.rt)||0);
+  const a=[v('bp','BP '+esc(l.bp)),v('pulse','HR '+esc(l.pulse)),v('spo2','SpO₂ '+esc(l.spo2)+'%'),tStr(l)?'Temp '+esc(tStr(l)):'',v('rr','RR '+esc(l.rr)),v('cbg','Sugar '+esc(l.cbg)),io?'Intake '+io+' ml':'',v('urine','Urine '+esc(l.urine)+' ml'),v('drain','Drain '+esc(l.drain)+' ml'),l.stool==='Yes'?'Stool passed':''].filter(Boolean);
+  return ['🩺 <b>Vitals</b>',a.join(' · ')||'<span class="m">no values</span>',l.notes?`<div>${esc(l.notes)}</div>`:'']}
+ if(l.kind==='task')return ['✅ <b>'+esc(hygName(l.task))+'</b>','',''];
+ if(l.kind==='turn')return ['🛏 <b>Turned</b>',esc(l.pos),''];
+ if(l.kind==='handover')return ['📝 <b>Handover</b>',[l.bowel&&'Bowel: '+l.bowel,l.tags,l.mood,l.appetite,l.sleep,l.mobility].filter(Boolean).map(esc).join(' · '),l.notes?`<div>${esc(l.notes)}</div>`:''];
+ return ['<b>'+esc(l.kind||'Entry')+'</b>','',esc(l.notes||'')]}
+function careRecords(){const lim=CK.mode==='family'?iso(new Date(Date.now()-28*864e5)):'';
+ const L=CK.logs.filter(l=>l.created&&(recF==='all'||l.kind===recF)&&(!lim||calDay(l.created)>=lim));
+ const by={};L.forEach(l=>{(by[calDay(l.created)]=by[calDay(l.created)]||[]).push(l)});
+ const days=Object.keys(by).sort().reverse(),t=today();
+ const cnt=a=>{const n=k=>a.filter(l=>l.kind===k).length;return [n('vitals')&&n('vitals')+' vitals',n('task')&&n('task')+' hygiene',n('turn')&&n('turn')+' turn'+(n('turn')>1?'s':''),n('handover')&&n('handover')+' handover'].filter(Boolean).join(' · ')};
+ return `<div class="chips" style="margin:12px 0 8px">${RKIND.map(([k,l])=>`<button class="${recF===k?'on':''}" data-act="recF" data-k="${k}">${l}</button>`).join('')}</div>
+ <p class="hint" style="margin-top:0">Days run midnight to midnight. Newest day first; inside a day, entries are in the order they happened.${CK.mode==='family'?' The last 4 weeks are shown.':''}</p>
+ ${days.map((d,i)=>{const a=by[d].sort((x,y)=>x.created<y.created?-1:1),open=d in recOpen?recOpen[d]:i===0;
+  return `<details class="recd card" data-d="${d}" ${open?'open':''}><summary><b>${d===t?'Today · ':d===addDays(t,-1)?'Yesterday · ':''}${dayName(d)}</b> <span class="m">· ${a.length} entr${a.length===1?'y':'ies'}${recF==='all'?' · '+cnt(a):''}</span></summary>
+  ${a.map(l=>{const [h,x,n]=recText(l);return `<div class="hrow"><div style="min-width:74px"><b>${fmtT(l.created)}</b></div><div style="flex:1;min-width:0">${h}${x?' · '+x:''}${n}<div class="m">${esc(l.carer||l.signed||'')}${l.edited?` · edited ${fmtTS(l.edited)}`:''}</div></div></div>`}).join('')}</details>`}).join('')||'<p class="m">No records yet.</p>'}`}
+
+/* ---- carer: pick what goes in the PDF; by default everything since the last PDF sent to the family ---- */
+const RSECS=[['overview','Overview: status, vitals, care & notes, trends'],['summary','Summary by day (one table)'],['charts','Daily chart pages: every entry with its time']];
+let rpk=null;
+const lastPdf=()=>{try{return JSON.parse(CK.patient.last_pdf||'null')}catch(e){return null}};
+const dayHas=d=>CK.logs.filter(l=>dayOfTs(l.created)===d).length;
+function rpkSet(k){const t=todayChart(),L=lastPdf();let from=t;
+ if(k==='since'){from=L&&L.at?dayOfTs(L.at):(CK.duty.start_date&&CK.duty.start_date<t?CK.duty.start_date:addDays(t,-6))}else if(k==='week')from=addDays(t,-6);
+ if(from>t)from=t;if(diffDays(from,t)>30)from=addDays(t,-30);
+ const list=[];for(let d=t;d>=from;d=addDays(d,-1))list.push(d);
+ const keep=rpk&&rpk.duty===CK.duty.id?rpk.list:[];rpk={duty:CK.duty.id,list:[...new Set([...list,...keep])].sort().reverse(),days:new Set(list.filter(d=>k!=='since'||dayHas(d))),secs:rpk&&rpk.duty===CK.duty.id?rpk.secs:new Set(L&&L.secs&&L.secs.length?L.secs:RSECS.map(x=>x[0]))};
+ if(!rpk.days.size)rpk.days.add(t)}
+function rpkMore(){const last=rpk.list[rpk.list.length-1];for(let i=1;i<=7&&rpk.list.length<31;i++)rpk.list.push(addDays(last,-i))}
+function carerPicker(){if(!rpk||rpk.duty!==CK.duty.id)rpkSet('since');const L=lastPdf(),P=CK.patient,ns=noksOf('p',P);
+ return `<div class="card" style="margin-top:12px"><h4 style="margin-top:0">📤 Share a PDF with the family</h4>
+ <p class="m" style="margin-top:0">${L&&L.at?`Last PDF sent <b>${fmtTS(L.at)}</b>${L.by?' by '+esc(L.by):''}${L.from?` (${fmtD(L.from)}${L.to&&L.to!==L.from?' – '+fmtD(L.to):''})`:''}. Days since then are ticked.`:'No PDF has been sent yet. Days with entries are ticked.'}</p>
+ <div class="row" style="margin:0 0 8px"><button class="b s" data-act="rpk" data-k="since">Since last PDF</button><button class="b s" data-act="rpk" data-k="today">Today only</button><button class="b s" data-act="rpk" data-k="week">Last 7 days</button>${rpk.list.length<31?'<button class="b s" data-act="rpk" data-k="more">+ Earlier days</button>':''}</div>
+ <div class="rpgrid">${rpk.list.map(d=>{const n=dayHas(d);return `<label class="rpd"><input type="checkbox" data-rpd="${d}" ${rpk.days.has(d)?'checked':''}><span><b>${d===todayChart()?'Today':dayName(d)}</b><small class="m">${n?n+' entr'+(n===1?'y':'ies'):'no entries'}</small></span></label>`}).join('')}</div>
+ <div class="m" style="margin:10px 0 4px">Put in the PDF</div>
+ ${RSECS.map(([k,l])=>`<label class="rps"><input type="checkbox" data-rps="${k}" ${rpk.secs.has(k)?'checked':''}> ${l}</label>`).join('')}
+ <p class="hint" id="rpsum">${rpkSum()}</p>
+ <div class="row"><button class="b p wa" data-act="crep" data-k="send">💬 Send PDF to ${ns.length>1?'NOK':P.nok_name?esc(P.nok_name)+' (NOK)':'NOK'}</button><button class="b" data-act="crep" data-k="dl">⬇ Download PDF</button><button class="b" data-act="ccsv">⬇ CSV</button></div>
+ ${!ns.length?'<p class="hint w">No next-of-kin number is saved for this patient. Ask the office to add it.</p>':''}</div>`}
+const rpkSum=()=>`${rpk.days.size} day${rpk.days.size===1?'':'s'} ticked · ${rpk.secs.size} of ${RSECS.length} parts`;
+function rpkMount(root){root.querySelectorAll('[data-rpd]').forEach(i=>i.onchange=()=>{i.checked?rpk.days.add(i.dataset.rpd):rpk.days.delete(i.dataset.rpd);$('#rpsum').textContent=rpkSum()});
+ root.querySelectorAll('[data-rps]').forEach(i=>i.onchange=()=>{i.checked?rpk.secs.add(i.dataset.rps):rpk.secs.delete(i.dataset.rps);$('#rpsum').textContent=rpkSum()})}
+
+/* ---- family: billing and carer details ---- */
+function nokBill(){const P=CK.patient,t=today(),invs=db.invoices.slice().sort((a,b)=>a.date<b.date?1:-1),pays=db.payments.filter(p=>p.direction==='IN').sort((a,b)=>a.date<b.date?1:-1);
+ const billed=sum(invs,i=>i.amount),paid=sum(pays,p=>p.amount),out=Math.max(0,Math.round((billed-paid)*100)/100);
+ const open=invs.filter(i=>invStatus(i)[0]!=='Paid').sort((a,b)=>(a.due_date||a.date)<(b.due_date||b.date)?-1:1);
+ const last=invs.filter(i=>i.period_to).sort((a,b)=>a.period_to<b.period_to?1:-1)[0];
+ let next=null;if(last&&P.status!=='Closed'){const len=Math.max(1,diffDays(last.period_from||last.period_to,last.period_to)+1),f=addDays(last.period_to,1);if(!P.end_date||f<=P.end_date)next={date:f,from:f,to:addDays(f,len-1),len}}
+ const kv=(k,x)=>x?`<div class="r"><span class="m">${k}</span><b>${x}</b></div>`:'';
+ return `<div class="dash d2" style="margin-top:12px"><div class="panel"><h4>Service</h4><div class="slist">${kv('Customer no.',esc(P.cust_no))}${kv('Service',esc([SVC[P.service]||P.service,P.shift&&P.shift+' hr shift'].filter(Boolean).join(' · ')))}${kv('Evaluation from',fmtD(P.eval_start))}${kv('Service start date',fmtD(P.start_date))}${kv('Status',esc(P.status))}${P.end_date?kv('Service end date',fmtD(P.end_date)):''}</div></div>
+ <div class="panel"><h4>Upcoming invoice</h4>${next?`<div class="slist">${kv('Next invoice date',fmtD(next.date))}${kv('Service period',fmtD(next.from)+' – '+fmtD(next.to))}</div><p class="hint">Worked out from your last invoice (${next.len} days, up to ${fmtD(last.period_to)}). The office confirms the amount on the invoice.</p>`:`<p class="m">${P.status==='Closed'?'The service has ended. No more invoices are due.':'Your first invoice will be sent at the start of the service.'}</p>`}</div></div>
+ <div class="grid" style="margin-top:12px"><div class="kpi"><small>Billed</small><b>${inr0(billed)}</b></div><div class="kpi"><small>Paid</small><b style="color:var(--ok)">${inr0(paid)}</b></div><div class="kpi"><small>Outstanding</small><b style="color:${out>0?'var(--bad)':'inherit'}">${inr0(out)}</b></div></div>
+ <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Payment schedule</h4>${open.length?`<div class="tw"><table class="sm"><tr><th>Invoice</th><th>Service period</th><th>Due date</th><th class="n">Balance</th><th></th></tr>${open.map(i=>{const bal=i.amount-invPaid(i.id),od=i.due_date&&i.due_date<t;return `<tr><td>${esc(i.number)}</td><td>${fmtD(i.period_from)} – ${fmtD(i.period_to)}</td><td>${fmtD(i.due_date)}</td><td class="n"><b>${inr(bal)}</b></td><td><span class="tag ${od?'r':invStatus(i)[1]}">${od?'Overdue':invStatus(i)[0]}</span></td></tr>`}).join('')}</table></div>`:'<p class="m">Nothing to pay right now. Thank you.</p>'}</div>
+ <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Invoices</h4>${invs.length?`<div class="tw"><table class="sm"><tr><th>Invoice</th><th>Invoice date</th><th>Service start – end</th><th class="n">Amount</th><th class="n">Paid</th><th class="n">Balance</th><th></th><th></th></tr>${invs.map(i=>{const pd=invPaid(i.id),st=invStatus(i);return `<tr><td>${esc(i.number)}</td><td>${fmtD(i.date)}</td><td>${fmtD(i.period_from)} – ${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(pd)}</td><td class="n">${inr(i.amount-pd)}</td><td><span class="tag ${st[1]}">${st[0]}</span></td><td><button class="b s" data-act="pdf" data-id="${i.id}">⬇ PDF</button></td></tr>`}).join('')}</table></div>`:'<p class="m">No invoices yet.</p>'}</div>
+ <div class="card" style="margin-top:12px"><h4 style="margin-top:0">Payments and receipts</h4>${pays.length?`<div class="tw"><table class="sm"><tr><th>Date</th><th>Receipt</th><th class="n">Amount</th><th>Mode</th><th>Invoice</th><th></th></tr>${pays.map(p=>`<tr><td>${fmtD(p.date)}</td><td>${esc(p.receipt_no||'–')}</td><td class="n">${inr(p.amount)}</td><td>${esc(payVia(p))}</td><td>${esc((inv(p.invoice_id)||{}).number||'Advance')}</td><td>${p.receipt_no?`<button class="b s" data-act="rcptPdf" data-id="${p.id}">⬇ Receipt</button>`:''}</td></tr>`).join('')}</table></div>`:'<p class="m">No payments recorded yet.</p>'}</div>`}
+function nokCarers(){const cs=CK.carers||[];if(!cs.length)return '<p class="m" style="margin-top:12px">No carer has been assigned yet.</p>';
+ const kv=(k,x)=>x?`<div class="r"><span class="m">${k}</span><b>${x}</b></div>`:'';
+ return `<div class="cards" style="margin-top:12px">${cs.map(c=>`<div class="card"><div style="display:flex;gap:12px;align-items:center">${c.photo?`<img src="${c.photo}" alt="" style="width:72px;height:72px;border-radius:14px;object-fit:cover">`:avatar(c.name,'','')}<div><h4 style="margin:0">${esc(c.name)}</h4><div class="m">${esc([STYPE[c.type]||c.type,c.gender,c.age&&c.age+' yrs'].filter(Boolean).join(' · '))}</div>${c.current?'<span class="tag g">On duty</span>':'<span class="tag">Last carer</span>'}</div></div>
+ <div class="slist" style="margin-top:8px">${kv('Carer ID',esc(c.carer_id))}${kv('Shift',esc(c.shift))}${kv('On duty from',fmtD(c.start_date))}${c.end_date?kv('Until',fmtD(c.end_date)):''}${kv('Experience',c.exp_years?esc(c.exp_years)+' years':'')}${kv('Languages',esc(c.languages))}${kv('Food',esc(c.food))}${kv('Mobile',esc(c.phone))}</div>
+ <div class="row">${callWa(c.phone,c.name,true)}</div></div>`).join('')}</div>`}
+
+/* ---- family sign-in session (Swayam Care) ---- */
+const nokSess=()=>{try{return JSON.parse(localStorage.getItem('ssc_nok')||'null')}catch(e){return null}};
+function nokHome(){const s=nokSess();if(!s||!s.pats||!s.pats.length){careSignIn('','nok');return}
+ const p=s.pats.find(x=>x.cid===window._nokPat)||(s.pats.length===1?s.pats[0]:null);if(p){nokBoot(p,s);return}
+ document.body.classList.add('carer');$('#app').classList.add('in');
+ $('#view').innerHTML=`<div class="setup signin"><h2>Choose your family member</h2>${s.pats.map((d,i)=>`<button class="card pick" data-npk="${i}"><b>${esc(d.name)}</b><span class="m">${d.nok?'You: '+esc(d.nok)+' · ':''}NOK ${d.n}</span></button>`).join('')}
+ <div class="act"><button class="b d" data-act="nokOut">Sign out</button></div></div>`;
+ document.querySelectorAll('[data-npk]').forEach(b=>b.onclick=()=>{window._nokPat=s.pats[+b.dataset.npk].cid;nokHome()})}
+function nokDrop(cid,msg){const s=nokSess();if(s){s.pats=s.pats.filter(x=>x.cid!==cid);if(s.pats.length)localStorage.setItem('ssc_nok',JSON.stringify(s));else localStorage.removeItem('ssc_nok')}window._nokPat=null;careSignIn(msg,'nok',{phone:s&&s.phone})}
+async function nokBoot(p,s){document.body.classList.add('carer');$('#app').classList.add('in');window._nokPat=p.cid;
+ $('#view').innerHTML='<p class="m" style="padding:20px">Loading…</p>';
+ try{let j;try{j=JSON.parse(await (await fetch(s.url,{method:'POST',body:JSON.stringify({action:'nok',tok:p.tok})})).text())}catch(x){throw new Error('Cannot reach Swayam Care right now. Check your internet.')}
+  if(!j.ok){if(j.signedOut){nokDrop(p.cid,j.error);return}throw new Error(j.error||'Could not load')}
+  // this patient's bills, for the invoice and receipt PDFs (nothing is saved from the family app)
+  db.customers=[normalise('customers',{...j.patient})];db.invoices=(j.invoices||[]).map(r=>normalise('invoices',r));db.payments=(j.payments||[]).map(r=>normalise('payments',r));db.orders=(j.orders||[]).map(r=>normalise('orders',r));
+  db.settings=mergeDeep(structuredClone(DEFAULT_SETTINGS),j.biz||{});db.settings.waBiz=j.waBiz;db.assets={logo:j.logo||'',qr:j.qr||''};
+  CK={mode:'family',nok:true,nokPat:p,me:j.me||{},carers:j.carers||[],logs:j.logs||[],patient:j.patient,carer:j.carer||{},duty:j.duty||{},company:j.company,logo:j.logo,chartStart:j.chartStart,ranges:j.ranges,icuLines:j.icuLines,
+   save:async()=>{},del:async()=>{},restore:()=>{}};
+  Object.assign(careUI,{sec:['family','records','vitals','care','report','bill','carer'].includes(careUI.sec)&&window._nokLast===p.cid?careUI.sec:'family',date:todayChart(),from:'',to:'',chart:(j.duty&&j.duty.chart)||'daily',interval:INTV.includes(String(j.duty&&j.duty.interval))?String(j.duty.interval):'2'});window._nokLast=p.cid;careRender();
+  if(CK.me.firstPass&&!sessionStorage.getItem('ssc_fp')){sessionStorage.setItem('ssc_fp','1');setTimeout(()=>nokPassForm(true),700)}}
+ catch(e){$('#view').innerHTML=`<div class="setup"><div class="card"><h3 style="margin-top:0">Cannot open</h3><p>${esc(e.message)}</p><div class="act"><button class="b" data-act="nokRetry">Try again</button><button class="b d" data-act="nokOut">Sign out</button></div></div></div>`}}
+function nokPassForm(first){const s=nokSess(),p=CK&&CK.nokPat;if(!s||!p)return;
+ modal(first?'Choose your own password':'Change password',`${first?'<p class="m">You signed in with the first password from Swayam Senior Care. You can choose your own now, or later from 🔑 Password.</p>':''}<form id="npf"><div class="g" style="grid-template-columns:1fr">
+ <label class="f"><span>Current password</span><input name="old" type="password" inputmode="numeric" maxlength="8" required autocomplete="current-password"></label>
+ <label class="f"><span>New password (8 digits)</span><input name="pass" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="new-password"></label>
+ <label class="f"><span>New password again</span><input name="pass2" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required autocomplete="new-password"></label></div>
+ <p class="hint w" id="npm" role="alert"></p><div class="act"><button type="button" class="b" data-close>${first?'Later':'Cancel'}</button><button class="b p">Save password</button></div></form>`,
+ {mount:()=>{$('#npf').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target),m=$('#npm');if(f.pass!==f.pass2){m.textContent='The two new passwords are not the same';return}
+  const s2=nokSess();m.textContent='Saving…';let j;
+  try{j=JSON.parse(await (await fetch(s2.url,{method:'POST',body:JSON.stringify({action:'nokPass',tok:p.tok,old:f.old,pass:f.pass})})).text())}catch(err){m.textContent='Cannot reach Swayam Care right now';return}
+  if(!j.ok){m.textContent=j.error||'Not saved';return}
+  if(j.pats&&j.pats.length)s2.pats=j.pats;localStorage.setItem('ssc_nok',JSON.stringify(s2));CK.nokPat=s2.pats.find(x=>x.cid===p.cid)||p;CK.me.firstPass=false;closeModal();toast('Password changed')}}})}
 /* ---- page ---- */
 function careBody(){if(careUI.sec==='fluid'||careUI.sec==='time')careUI.sec='family';
- return sessBar()+careHead()+`<div>${({vitals:careVitals,care:careCare,family:()=>CK.mode==='family'?familyView(careUI.date):careSum(),report:careReport})[careUI.sec]()}</div>`}
+ if(CK.mode!=='family'&&(careUI.sec==='bill'||careUI.sec==='carer'))careUI.sec='family';
+ return sessBar()+careHead()+`<div>${({vitals:careVitals,care:careCare,family:careSum,report:()=>(CK.mode==='carer'?carerPicker():'')+careReport(),records:careRecords,bill:nokBill,carer:nokCarers})[careUI.sec]()}</div>`}
 /* Summary for carers and the care team: status and latest readings, then fluids & handover, timeline and trends in folds */
 const csOpen={fluid:true};
 document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('csd'))csOpen[d.dataset.k]=d.open},true);
@@ -2234,8 +2380,8 @@ function careSum(){const day=careUI.date,P=familyView(day,false,true),sc=schedul
  ${fold('trend','Trends, hygiene &amp; turns <span class="m">· charts</span>',`<div class="fam">${P.p1}${P.p2}${P.p3}</div>`)}`}
 function careRender(){tipClose();if(CK.mode==='family'){const v=logsOn(careUI.date,'vitals'),l=v[v.length-1];careUI.chart=dayChart(careUI.date);if(l&&l.intv)careUI.interval=String(l.intv)}
  if(CK.mode!=='admin'){$('#view').innerHTML=careBody();careMount($('#view'))}else modal(`Care charts – ${esc(CK.patient.name)}`,careBody(),{wide:1,mount:careMount})}
-function careMount(root){labelTables(root);
- const cd=$('#cdate');if(cd)cd.onchange=()=>{careUI.date=cd.value||careUI.date;careUI.edit='';careRender()};
+function careMount(root){labelTables(root);if(CK&&CK.mode==='carer'&&careUI.sec==='report')rpkMount(root);
+ const cd=$('#cdate');if(cd)cd.onchange=()=>{careUI.date=cd.value||careUI.date;if(dayMin()&&careUI.date<dayMin()){careUI.date=dayMin();toast(CK.mode==='carer'?'Carers see yesterday and today here. Older days are under Records.':'You can see the last 4 weeks.')}careUI.edit='';careRender()};
  const ci=$('#cint');if(ci)ci.onchange=()=>{careUI.interval=ci.value;if(CK.mode==='carer')localStorage.setItem('ssc_int_'+CK.duty.id,ci.value);careRender()};
  const vf=$('#cvf');wireEntry(vf);if(vf)vf.onsubmit=async e=>{e.preventDefault();const f=fdata(vf),E=careUI.edit?CK.logs.find(l=>l.id===careUI.edit):null;
   if('bp_s' in f){const a=f.bp_s.replace(/\D/g,''),b=f.bp_d.replace(/\D/g,'');if((a||b)&&!(a&&b)){toast('Enter both BP numbers, e.g. 120 / 80');return}f.bp=a&&b?a+'/'+b:'';delete f.bp_s;delete f.bp_d}
@@ -2316,7 +2462,6 @@ async function careBoot(kind,link,url){document.body.classList.add('carer');$('#
 /* ---- carer link for a duty, family link for a customer (office side) ---- */
 const newSecret=()=>(crypto.randomUUID()+crypto.randomUUID()).replace(/-/g,'');
 const carerUrl=a=>`${careBase()}#carer=${a.link}&u=${encodeURIComponent(store.url)}`;
-const famUrl=c=>`${careBase()}#family=${c.fam_link}&u=${encodeURIComponent(store.url)}`;
 function linkModal({title,intro,url,phone,pname,msg,sendLbl,on,extra='',warn,mount,onOff,onNew,noks,mkMsg}){
  modal(title,`<p class="m">${intro}</p>${extra}<label class="f" style="margin-top:8px"><span>Link (${on?'on':'switched off'})</span><input id="lk_u" value="${esc(url)}" readonly></label>
  <div class="row" style="margin-top:10px"><button class="b" id="lk_copy">Copy link</button>${noks?nkBtn(noks,{cls:'b wa',label:'💬 '+sendLbl,mk:k=>waLink(k.phone,k.name,mkMsg(k))}):intlNum(phone)?`<a class="b wa" href="${esc(waLink(phone,pname,msg))}" target="_blank" rel="noopener">💬 ${sendLbl}</a>`:''}
@@ -2334,14 +2479,7 @@ function linkForm(aid){const a=asg(aid),st=staff(a.staff_id)||{},c=cust(a.custom
   warn:"Anyone with this link can see and add to this patient's chart. Send it only to the carer, and switch it off when the duty ends.",
   mount:()=>{$('#lk_c').onchange=e=>{a.chart=e.target.value;save('assignments',{...a})};$('#lk_i').onchange=e=>{a.interval=e.target.value;save('assignments',{...a})}},
   onOff:v=>up({link_on:v?'Yes':'No'}),onNew:()=>up({link:newSecret(),link_on:'Yes'})})}
-function famLinkForm(cid){const c=cust(cid),N=nokOf(c);
- if(store.mode!=='sheet'){toast('Family links need the Google Sheet connection');return}
- if(!c.fam_link){c.fam_link=newSecret();c.fam_on='Yes';save('customers',{...c})}
- const url=famUrl(c),up=p=>{Object.assign(c,p);save('customers',{...c});famLinkForm(cid)};
- linkModal({title:`Family link – ${esc(c.name)}`,intro:`A view-only dashboard of <b>${esc(c.name)}</b>'s care for the family and for ${esc(c.name)}: status, vitals ranges, hydration, hygiene times, turns, punctuality, the shift note and a daily report. Nothing can be changed from it.`,
-  url,noks:noksOf('cust',c),mkMsg:k=>`Hi ${k.name||''}, here is your private link to see ${c.name}'s daily care (vitals, hydration, hygiene and the carer's notes), updated live. Please keep it within the family.\n\n${url}`,sendLbl:noksOf('cust',c).length>1?'Send to NOK':`Send to ${N.name||'NOK'}`,on:c.fam_on==='Yes',
-  warn:"Anyone with this link can see this patient's health information. Share it only with the family, and make a new link if it is forwarded.",
-  onOff:v=>up({fam_on:v?'Yes':'No'}),onNew:()=>up({fam_link:newSecret(),fam_on:'Yes'})})}
+// the family link (no sign-in) is replaced by the family sign-in: see nokLoginBox
 
 /* ---- files in Google Drive: staff photo and ID images, customer documents ---- */
 const fileCache={};
@@ -2490,14 +2628,14 @@ function carePatient(id,tk){const c=cust(id);if(!c)return;const L=lead(c.lead_id
  if(ptab==='summary'){const pc=patientCare(c);body=`<div class="ptiles" style="grid-template-columns:1fr">${careTile(pc,false)}</div>
   <div class="row" style="margin-top:12px;gap:8px"><button class="b p" data-act="cpSum" data-id="${id}" data-k="family">📊 Full summary &amp; trends</button><button class="b p wa" data-act="cpSum" data-id="${id}" data-k="report">📤 Share PDF on WhatsApp</button><button class="b" data-act="cpSum" data-id="${id}" data-k="vitals">📈 Charts</button></div>
   <p class="hint">The PDF is stamped with the date and time it was made. Share sends it to ${esc(N.name||'the NOK')} on WhatsApp (on a laptop it downloads, then WhatsApp opens).</p>`}
- else if(ptab==='care')body=`<div class="bar"><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="assign" data-id="${id}">+ Assign carer</button><button class="b s" data-act="famLink" data-id="${id}">👪 Family link${c.fam_link?(c.fam_on==='Yes'?' (on)':' (off)'):''}</button></div>
+ else if(ptab==='care')body=`<div class="bar"><button class="b s p" data-act="adminCare" data-id="${id}">📈 Care charts</button><button class="b s" data-act="assign" data-id="${id}">+ Assign carer</button></div>
   <h3>Carers on duty</h3>${asgs.length?`<div class="tw"><table class="sm"><tr><th>Carer</th><th>Shift</th><th>Dates</th><th></th></tr>${asgs.map(a=>{const st=staff(a.staff_id);return `<tr><td><span class="avn">${sAv(st,'sm')}${esc(st?sLabel(st):'?')}</span><div class="m">${st?esc(st.carer_id||''):''}</div></td><td>${esc(a.shift)}</td><td>${fmtD(a.start_date)} – ${a.end_date?fmtD(a.end_date):'ongoing'}</td><td class="n" style="white-space:nowrap"><button class="b s" data-act="carerLink" data-id="${a.id}">Carer link${a.link?(a.link_on==='Yes'?' (on)':' (off)'):''}</button> <button class="b s" data-act="asgEdit" data-id="${a.id}">Edit</button>${dutyBtns(a)}</td></tr>`}).join('')}</table></div>`:'<p class="m">No carer assigned yet.</p>'}`;
  else if(ptab==='details')body=`<div class="dash d2"><div class="panel"><h4>Patient</h4><div class="slist">${kv('Mobile',c.phone?esc(c.phone):'<b style="color:var(--warn)">not added – needed for carer sign-in</b>')}${kv('Age',esc(c.age||(L&&L.age)||''))}${kv('Gender',esc(c.gender||(L&&L.gender)||''))}${kv('Address',esc(c.address))}</div><div class="row">${callWa(c.phone,c.name,true,'cust',id)}</div>
   ${nokPanel(c,id)}${N.name||N.phone?``:'<p class="m">Not added.</p>'}
   <div class="row" style="margin-top:10px"><button class="b s" data-act="custDetails" data-id="${id}">Edit contact details</button></div></div>
   <div class="panel"><h4>Care profile</h4>${L&&careSummary(L)?careSummary(L):'<p class="m">No clinical details yet.</p>'}${L?`<div class="m" style="margin-top:6px">Preferences: ${[L.gender_pref!=='No preference'&&L.gender_pref,L.language,L.religion,L.food].filter(Boolean).map(esc).join(' · ')||'none'}</div>`:''}</div></div>`;
  else body=filesPanel(c);
- modal(esc(c.name),`<div class="chips2"><span><small>Status</small><b>${esc(c.status)}</b></span><span><small>Carer on duty</small><b>${esc(activeAsg(id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean).join(', ')||'none')}</b></span><span><small>Since</small><b>${fmtD(c.start_date)||'–'}</b></span></div>
+ modal(esc(c.name),`<div class="chips2">${c.cust_no?`<span><small>Customer no.</small><b>${esc(c.cust_no)}</b></span>`:''}<span><small>Status</small><b>${esc(c.status)}</b></span><span><small>Carer on duty</small><b>${esc(activeAsg(id).map(a=>(staff(a.staff_id)||{}).name).filter(Boolean).join(', ')||'none')}</b></span><span><small>Since</small><b>${fmtD(c.start_date)||'–'}</b></span></div>
  ${c.pinned_note?`<div class="pin"><div style="flex:1"><b>★ Important note</b><div>${esc(c.pinned_note)}</div></div><button class="b s" data-act="pinEdit" data-id="${id}" title="Edit">✎</button></div>`:`<div style="margin-top:8px"><button class="b s" data-act="pinEdit" data-id="${id}">☆ Add important note</button></div>`}
  <div class="tabs">${[['summary','Summary'],['care','Care & duty'],['details','Details'],['files','Files']].map(([k,l])=>`<button class="${ptab===k?'on':''}" data-act="ptab" data-k="${k}" data-id="${id}">${l}</button>`).join('')}</div>${body}`,{wide:1})}
 
@@ -2510,18 +2648,23 @@ const soAllCard=()=>`<div class="card" style="max-width:560px;margin-top:12px"><
 /* ---- carer sign-in (Swayam Care app) ---- */
 const carerSess=()=>{try{return JSON.parse(localStorage.getItem('ssc_carer')||'null')}catch(e){return null}};
 function careSignIn(err,mode,keep={}){err=err||outMsg();mode=mode||window._siMode||'carer';window._siMode=mode;const url=window.SSC_URL||'';document.body.classList.add('carer');$('#app').classList.add('in');
- $('#view').innerHTML=`<div class="setup signin"><div class="brandc"><img src="icons/icon-192.png" alt="" onerror="this.remove()"><h2 style="margin:6px 0 2px">Swayam Care</h2><p class="m" style="margin:0">Care charts for carers and the care team</p></div>
- <div class="seg" style="margin:14px 0 10px"><button type="button" class="${mode==='carer'?'on':''}" data-si="carer">I'm a carer</button><button type="button" class="${mode==='team'?'on':''}" data-si="team">Care team / Master</button></div>
+ $('#view').innerHTML=`<div class="setup signin"><div class="brandc"><img src="icons/icon-192.png" alt="" onerror="this.remove()"><h2 style="margin:6px 0 2px">Swayam Care</h2><p class="m" style="margin:0">Care charts for carers, families and the care team</p></div>
+ <div class="seg" style="margin:14px 0 10px"><button type="button" class="${mode==='carer'?'on':''}" data-si="carer">I'm a carer</button><button type="button" class="${mode==='nok'?'on':''}" data-si="nok">Family</button><button type="button" class="${mode==='team'?'on':''}" data-si="team">Care team</button></div>
  ${err?`<p class="hint w" role="alert">${esc(err)}</p>`:''}
  <form id="si" class="card" autocomplete="on"><div class="g" style="grid-template-columns:1fr">${url?'':F.t('Apps Script web app URL','url',keep.url||(carerSess()||store).url||'',{req:1,ph:'https://script.google.com/macros/s/…/exec'})}
  ${mode==='carer'?`<label class="f"><span>Your mobile number</span><input name="phone" value="${esc(keep.phone||'')}" type="tel" inputmode="numeric" autocomplete="username" required placeholder="10-digit mobile number" enterkeyhint="next"></label>
  <label class="f"><span>Passkey (8 digits)</span><input name="pass" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="current-password" required placeholder="••••••••" enterkeyhint="go"></label>
  <p class="hint" style="margin:0">Passkey = last 4 digits of your Aadhaar, then the last 4 digits of your patient's mobile number.</p>`
+ :mode==='nok'?`<label class="f"><span>Your mobile number (the one Swayam Senior Care has for you)</span><input name="phone" value="${esc(keep.phone||'')}" type="tel" inputmode="numeric" autocomplete="username" required placeholder="10-digit mobile number" enterkeyhint="next"></label>
+ <label class="f"><span>Password (8 digits)</span><input name="pass" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="current-password" required placeholder="••••••••" enterkeyhint="go"></label>
+ <p class="hint" style="margin:0">First password = last 4 digits of your mobile number, then the last 4 digits of the customer number on your invoice (for example SSC-CU-0007 → 0007). You can change it after signing in.</p>`
  :`${F.t('Care team or Master passcode','token','',{type:'password',req:1})}`}</div>
  <div class="act"><button class="b p" style="width:100%;justify-content:center">Sign in</button></div></form></div>`;
  document.querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>careSignIn('',b.dataset.si));
  $('#si').onsubmit=async e=>{e.preventDefault();const f=fdata(e.target),u=(url||f.url||'').trim(),btn=e.target.querySelector('button.p');btn.disabled=true;btn.textContent='Signing in…';
-  try{if(mode==='carer'){const r=await fetch(u,{method:'POST',body:JSON.stringify({action:'login',phone:f.phone,pass:f.pass})});let j;try{j=JSON.parse(await r.text())}catch(x){throw new Error('Cannot reach Swayam Care right now. Check your internet.')}
+  try{if(mode==='nok'){const r=await fetch(u,{method:'POST',body:JSON.stringify({action:'nokLogin',phone:f.phone,pass:f.pass})});let j;try{j=JSON.parse(await r.text())}catch(x){throw new Error('Cannot reach Swayam Care right now. Check your internet.')}
+    if(!j.ok)throw new Error(j.error||'Sign-in failed');localStorage.setItem('ssc_nok',JSON.stringify({url:u,phone:f.phone,pats:j.pats,epoch:j.epoch?String(j.epoch):''}));window._nokPat=null;nokHome()}
+   else if(mode==='carer'){const r=await fetch(u,{method:'POST',body:JSON.stringify({action:'login',phone:f.phone,pass:f.pass})});let j;try{j=JSON.parse(await r.text())}catch(x){throw new Error('Cannot reach Swayam Care right now. Check your internet.')}
     if(!j.ok)throw new Error(j.error||'Sign-in failed');const old=carerSess(),same=old&&String(old.phone).replace(/\D/g,'').slice(-10)===String(f.phone).replace(/\D/g,'').slice(-10);
     const duties=[...j.duties,...(same?old.duties.filter(d=>!j.duties.some(x=>x.link===d.link)):[])];localStorage.setItem('ssc_carer',JSON.stringify({url:u,phone:f.phone,duties,epoch:j.epoch?String(j.epoch):''}));window._pickAll=false;window._duty=j.duties[0];careBoot('carer',j.duties[0].link,u)}
    else{Object.assign(store,{mode:'sheet',url:u,token:f.token,role:'care'});await loadAll();if(!isCareTeam()&&!isMaster())throw new Error('This passcode is not the care team or Master passcode');localStorage.setItem('ssc_cfg',JSON.stringify(store));document.body.classList.remove('carer');tab='care';shell()}}
@@ -2535,7 +2678,9 @@ function carerHome(){const s=carerSess();if(!s){careSignIn();return}
  <div class="act"><button class="b d" data-act="carerOut">Sign out</button></div></div>`;
  document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{window._pickAll=false;window._duty=s.duties[+b.dataset.pk];careBoot('carer',window._duty.link,s.url)})}
 // bar on top of the carer chart inside the Swayam Care app
-function sessBar(){const s=APP==='care'&&CK&&CK.mode==='carer'&&carerSess();if(!s)return '';
+function sessBar(){if(APP==='care'&&CK&&CK.nok){const n=nokSess()||{pats:[]};
+ return `<div class="sessbar"><span class="m">Signed in · ${esc(CK.me.name||'Family')} · ${esc(n.phone||'')}</span><span class="sp"></span>${!lockCfg()&&window.PublicKeyCredential?'<button class="b s" data-act="lockSet">🔒 Use fingerprint</button>':''}${!isStandalone()&&(bip||isIOS())?'<button class="b s" data-act="instApp">📲 Install app</button>':''}${n.pats.length>1?'<button class="b s" data-act="nokSwitch">Switch patient</button>':''}<button class="b s" data-act="nokPw">🔑 Password</button><button class="b s" data-act="nokOut">Sign out</button></div>${CK.me.firstPass?'<p class="hint" style="margin:0 0 10px">You are using the first password from Swayam Senior Care. <a href="#" data-act="nokPw">Choose your own</a>.</p>':''}`}
+ const s=APP==='care'&&CK&&CK.mode==='carer'&&carerSess();if(!s)return '';
  return `<div class="sessbar">${CK.profile?avatar(CK.profile.name,CK.profile.photo,'sm'):''}<span class="m">Signed in · ${esc(s.phone)}</span><span class="sp"></span>${!lockCfg()&&window.PublicKeyCredential?'<button class="b s" data-act="lockSet">🔒 Use fingerprint</button>':''}${s.duties.length>1?'<button class="b s" data-act="carerSwitch">Switch patient</button>':''}<button class="b s" data-act="carerAdd" title="Sign in for another patient you care for">+ Patient</button><button class="b s" data-act="carerMe">👤 My profile</button><button class="b s" data-act="carerOut">Sign out</button><button class="b s" data-act="tipsReplay" aria-label="Show the tips again" title="Show the tips again">?</button></div>`}
 /* guided tips for carers: one short tip at a time, pointing at the control, shown once per phone ('?' replays) */
 const TIPS={
@@ -2637,7 +2782,10 @@ async function carerMe(){const sb=carerSess();if(!CK||!CK.profile){toast('Profil
   $('#cpf').onsubmit=async e=>{e.preventDefault();const b=$('#cpGo');b.disabled=true;b.textContent='Saving…';const f=fdata(e.target);
    try{const r=await fetch(sb.url,{method:'POST',body:JSON.stringify({action:'carerProfile',link:CK.link,profile:f,...(photo?{photo:photo.slice(photo.indexOf(',')+1),photo_mime:'image/jpeg'}:{})})});const j=JSON.parse(await r.text());if(!j.ok)throw new Error(j.error||'Failed');
     CK.profile=j.profile;closeModal();toast('Profile saved')}catch(err){b.disabled=false;b.textContent='Save';toast('Not saved: '+err.message)}}}})}
-const A={nkGo:d=>nkGo(d.k),
+const A={nkGo:d=>nkGo(d.k),recF:d=>{recF=d.k;careRender()},rpk:d=>{if(d.k==='more')rpkMore();else rpkSet(d.k);careRender()},
+ nokOut:()=>{if(confirm('Sign out of Swayam Care on this phone?')){localStorage.removeItem('ssc_nok');localStorage.removeItem('ssc_lock');location.hash='';location.reload()}},
+ nokRetry:()=>nokHome(),nokPw:()=>nokPassForm(false),nokSwitch:()=>{window._nokPat=null;CK=null;nokHome()},
+ instApp:async()=>{if(bip){const e=bip;bip=null;e.prompt();try{await e.userChoice}catch(x){}careRender()}else toast('In Safari tap Share (square with arrow), then Add to Home Screen')},nokOn:d=>nokSet(d.id,+d.n,true),nokOff:d=>confirmDo('Turn off this family login? The family is signed out on every phone.',()=>nokSet(d.id,+d.n,false)),nokReset:d=>nokResetPw(d.id,+d.n),nokSend:d=>nokSend(d.id,+d.n),
  tab:d=>{tab=d.t;render();window.scrollTo(0,0)},
  drawer:()=>document.body.classList.toggle('drawer'),
  period:d=>{period=d.p;render()},ck:d=>{filters.ck=d.k;render()},ost:d=>{filters.ost=d.k;render()},ostGo:d=>{filters.ost=d.k;tab='orders';render();window.scrollTo(0,0)},
@@ -2658,8 +2806,8 @@ const A={nkGo:d=>nkGo(d.k),
  adminCare:d=>adminCare(d.id),carerLink:d=>linkForm(d.id),
  csec:d=>{careUI.sec=d.k;careUI.edit='';careRender();if(CK.mode==='carer')setTimeout(()=>tipsStart('sec_'+d.k),250)},tipsReplay:()=>{['carer','sec_vitals','sec_care','sec_family','sec_report'].forEach(k=>localStorage.removeItem('ssc_tip_'+k));careUI.sec='family';careRender();setTimeout(()=>tipsStart('carer'),200)},cedit:d=>{careUI.edit=d.id||'';careUI.sec='vitals';careRender();const f=$('#cvf');if(f)f.scrollIntoView({block:'center'})},
  cchart:d=>{careUI.chart=d.k;if(CK.mode==='carer')localStorage.setItem('ssc_chart_'+CK.duty.id,d.k);careRender()},
- ctask:(d,el)=>careTask(d.k,el),crep:d=>careReportPdf(d.k),cturn:d=>careTurn(d.k),cundo:d=>careUndo(d.id),cdig:d=>careDigest(d.k),ccsv:()=>careCsv(),famLink:d=>famLinkForm(d.id),cdF:d=>{cdF=d.k;rCare()},cdRefresh:async()=>{try{await loadAll();render();toast('Up to date')}catch(e){toast('Could not refresh: '+e.message)}},ptab:d=>carePatient(d.id,d.k),
- lockSet:async()=>{try{await lockOn();toast('Fingerprint / PIN lock is on for this phone');if(CK&&CK.mode==='carer')careRender();else render()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on: '+e.message)}},
+ ctask:(d,el)=>careTask(d.k,el),crep:d=>careReportPdf(d.k),cturn:d=>careTurn(d.k),cundo:d=>careUndo(d.id),cdig:d=>careDigest(d.k),ccsv:()=>careCsv(),cdF:d=>{cdF=d.k;rCare()},cdRefresh:async()=>{try{await loadAll();render();toast('Up to date')}catch(e){toast('Could not refresh: '+e.message)}},ptab:d=>carePatient(d.id,d.k),
+ lockSet:async()=>{try{await lockOn();toast('Fingerprint / PIN lock is on for this phone');if(CK&&(CK.mode==='carer'||CK.nok))careRender();else render()}catch(e){if(e.name!=='NotAllowedError')toast('Could not turn on: '+e.message)}},
  lockOff:async()=>{try{if(await verifyUser()){localStorage.removeItem('ssc_lock');render();toast('Lock turned off')}}catch(e){}},
  carerOut:()=>{if(holdOut())return;if(confirm('Sign out of Swayam Care on this phone?')){localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');location.hash='';location.reload()}},
  dutyRemove:d=>dutyRemove(d.id),dutyReplace:d=>dutyReplace(d.id),repPick:d=>assignForm(null,d.k,null,{from:d.id}),repNew:d=>{window._afterStaff=sid=>assignForm(null,sid,null,{from:d.id});staffForm(null)},
@@ -2794,9 +2942,13 @@ function setupScreen(err,keepUrl){err=err||outMsg();
  $('#lo').onsubmit=async e=>{e.preventDefault();Object.assign(store,{mode:'local'});localStorage.setItem('ssc_cfg',JSON.stringify(store));await loadAll();shell()}}
 (async function(){
  const hp=new URLSearchParams(location.hash.slice(1));if(hp.get('u')&&hp.get('profile')){profileBoot(hp.get('profile'),hp.get('u'));return}
- if(hp.get('u')&&(hp.get('carer')||hp.get('family'))){careBoot(hp.get('carer')?'carer':'family',hp.get('carer')||hp.get('family'),hp.get('u'));return}
+ if(hp.get('u')&&hp.get('carer')){careBoot('carer',hp.get('carer'),hp.get('u'));return}
+ // old family links (no sign-in) are replaced by the family sign-in
+ if(hp.get('family')){const u=hp.get('u')||'';history.replaceState(null,'',location.pathname);document.title='Swayam Care';if(nokSess()){nokHome();return}careSignIn('Family links have been replaced by a family sign-in. Sign in with your mobile number and the password Swayam Senior Care sent you.','nok',{url:u});return}
+ if(location.hash==='#family-login'){window._siMode='nok';history.replaceState(null,'',location.pathname+location.search)}
  if(APP==='care'){document.title='Swayam Care';const ml=document.querySelector('link[rel=manifest]');if(ml)ml.href='manifest-care.webmanifest';
   const cs=carerSess(),cf=JSON.parse(localStorage.getItem('ssc_cfg')||'null');
+  if(!cs&&nokSess()){if(lockCfg()){lockScreen(async()=>nokHome());tryUnlock()}else nokHome();return}
   if(cs){if(lockCfg()){lockScreen(async()=>carerHome());tryUnlock()}else carerHome();return}
   if(!cf||!['care','master'].includes(cf.role)){careSignIn();return}}
  const cfg=JSON.parse(localStorage.getItem('ssc_cfg')||'null');

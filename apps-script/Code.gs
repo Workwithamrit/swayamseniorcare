@@ -17,12 +17,12 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 17;
+var API_VERSION = 18;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
   leads: ['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
-  customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
+  customers: ['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender','cust_no','nok_login','nok2_login','nok_pass','nok2_pass','last_pdf'],
   deliveries: ['id','customer_id','date','shifts','assignment_id'],
   invoices: ['id','number','customer_id','date','due_date','type','period_from','period_to','qty','rate','amount','description','notes','order_id','lines'],
   payments: ['id','direction','customer_id','invoice_id','date','amount','ref','mode','notes','vendor_id','receipt_no','payer','voucher_no','vinv_no','vinv_date','vinv_amount','lines'],
@@ -159,7 +159,9 @@ function roleOf_(tok) {
 }
 function route_(req, meta) {
   if (req.action && String(req.action).indexOf('carer') === 0) return carer_(req);
-  if (req.action === 'family') return family_(req);
+  if (req.action === 'family') return { ok: false, error: 'Family links have been replaced by the family sign-in. Open Swayam Care, tap "Family", and sign in with your mobile number and password. Ask Swayam Senior Care if you do not have them.' };
+  if (req.action === 'nokLogin') return nokLogin_(req);
+  if (req.action === 'nok' || req.action === 'nokPass') return nok_(req);
   if (req.action === 'profile') return profile_(req);
   if (req.action === 'login') return login_(req);
   if (req.action === 'clientlog') return clientLog_(req);
@@ -198,7 +200,8 @@ function route_(req, meta) {
       configIn_();
       moveLogs_();
       mirrorSoon_();
-      Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : t === 'staff' ? staffOut_() : readAll_(t); });
+      custNos_();
+      Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : t === 'staff' ? staffOut_() : t === 'customers' ? custOut_() : readAll_(t); });
       return { ok: true, version: API_VERSION, role: role, epoch: epoch_(), data: data };
     }
     if (req.action === 'upload') return upload_(req);
@@ -206,8 +209,10 @@ function route_(req, meta) {
     if (req.action === 'trash') return trash_(req.id);
     if (req.action === 'passkeySet') return passkeySet_(req);
     if (req.action === 'passkeyUnlock') return passkeyUnlock_(req);
+    if (req.action === 'nokReset') return nokReset_(req);
     if (!SCHEMA[req.table]) return { ok: false, error: 'Unknown table' };
     if (req.table === 'staff' && req.action === 'upsert') keepPasskey_(req.row);
+    if (req.table === 'customers' && req.action === 'upsert') keepCust_(req.row);
     if (req.table === 'care_logs') {
       if (req.action === 'upsert') { logSave_(req.row, null, by); return { ok: true }; }
       if (req.action === 'delete') { logDelete_(req.id, req.cid, by); return { ok: true }; }
@@ -231,11 +236,11 @@ function after_(t, row) {
  * With it the script sends only care data (no orders, invoices, payments, rates, bank details or
  * leads that are not customers) and accepts only care changes.
  */
-var CARE_CUST_EDIT = ['phone', 'address', 'nok_name', 'nok_relation', 'nok_phone', 'nok_gender', 'nok2_name', 'nok2_relation', 'nok2_phone', 'nok2_gender', 'pinned_note', 'age', 'gender', 'fam_link', 'fam_on'];
+var CARE_CUST_EDIT = ['phone', 'address', 'nok_name', 'nok_relation', 'nok_phone', 'nok_gender', 'nok2_name', 'nok2_relation', 'nok2_phone', 'nok2_gender', 'pinned_note', 'age', 'gender'];
 var CARE_SETTINGS = ['company', 'prefix', 'chartStart', 'ranges', 'icuLines', 'waBiz', 'waMsg', 'yearStart', 'careUrl', 'officeUrl'];
 function pick_(o, keys) { var r = {}; keys.forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 function careData_() {
-  var cs = readAll_('customers').map(function (c) { var x = {}; Object.keys(c).forEach(function (k) { if (k !== 'rate_customer' && k !== 'rate_vendor') x[k] = c[k]; }); return x; });
+  var cs = custOut_().map(function (c) { var x = {}; Object.keys(c).forEach(function (k) { if (k !== 'rate_customer' && k !== 'rate_vendor') x[k] = c[k]; }); return x; });
   var lids = {}; cs.forEach(function (c) { if (c.lead_id) lids[c.lead_id] = 1; });
   var cfg = cfg_(), data = {};
   Object.keys(SCHEMA).forEach(function (t) { data[t] = []; });
@@ -402,7 +407,7 @@ function carer_(req) {
       var logs = logsOf_(c).filter(function (x) { return x.created >= since; });
       var cfg = cfg_(), logo = logo_();
       return { ok: true, version: API_VERSION, epoch: epoch_(), now: now, ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
-        patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', nok2_name: c.nok2_name || l.nok2_name || '', nok2_phone: c.nok2_phone || l.nok2_phone || '', clinical: l.clinical || '' },
+        patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', nok2_name: c.nok2_name || l.nok2_name || '', nok2_phone: c.nok2_phone || l.nok2_phone || '', clinical: l.clinical || '', last_pdf: c.last_pdf || '' },
         carer: { name: st.name || '', type: st.type || '' },
         profile: carerProfileOut_(st),
         duty: { id: a.id, shift: a.shift, interval: a.interval || '2', chart: a.chart || 'daily', start_date: a.start_date, end_date: a.end_date },
@@ -444,6 +449,14 @@ function carer_(req) {
       upsert_('staff', cur2); after_('staff', cur2);
       return { ok: true, profile: carerProfileOut_(cur2) };
     }
+    // the PDF a carer sent to the family: the next PDF starts from here ("everything since the last PDF")
+    if (req.action === 'carerPdf') {
+      var lp = req.pdf || {}, rec = { at: now, from: String(lp.from || '').slice(0, 10), to: String(lp.to || '').slice(0, 10), days: (lp.days || []).slice(0, 31).map(String),
+        secs: (lp.secs || []).slice(0, 5).map(String), by: st.name || '' };
+      var c2 = readAll_('customers').filter(function (x) { return x.id === c.id; })[0];
+      if (c2) { c2.last_pdf = JSON.stringify(rec); upsert_('customers', c2); }
+      return { ok: true, last_pdf: JSON.stringify(rec) };
+    }
     if (req.action === 'carerDelete') return carerDelOne_(req.id, a, c, st, logsOf_(c), true);
     return { ok: false, error: 'Unknown action' };
   } finally { lock.releaseLock(); }
@@ -458,27 +471,158 @@ function carerProfileOut_(st) {
   return o;
 }
 
-/* ---------- family view link ----------
- * One read-only link per customer for the next of kin (and the elder). It returns the same
- * patient details and care logs as the carer link, and can change nothing.
+/* ---------- customer numbers ----------
+ * Every customer gets a visible number, <prefix>-CU-0001, shown on the customer page and on invoices
+ * and receipts. Its last 4 digits are half of the family's first password. The office app gives new
+ * customers the next number; this fills in any customer that has none (oldest service start first).
  */
-function family_(req) {
-  var link = String(req.link || '');
-  if (link.length < 20) return { ok: false, error: 'This link is not valid' };
-  var c = readAll_('customers').filter(function (x) { return x.fam_link === link; })[0];
-  if (!c || c.fam_on !== 'Yes') return { ok: false, error: 'This family link has been switched off. Please contact Swayam Senior Care.' };
-  var l = readAll_('leads').filter(function (x) { return x.id === c.lead_id; })[0] || {};
-  var as = readAll_('assignments').filter(function (x) { return x.customer_id === c.id; })
-    .sort(function (x, y) { return (x.end_date ? 1 : 0) - (y.end_date ? 1 : 0) || (x.start_date < y.start_date ? 1 : -1); });
-  var a = as[0] || {}, st = readAll_('staff').filter(function (x) { return x.id === a.staff_id; })[0] || {};
-  var cfg = cfg_(), since = new Date(Date.now() - 62 * 864e5).toISOString();
-  return { ok: true, version: API_VERSION, now: new Date().toISOString(), ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
-    patient: { name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', nok2_name: c.nok2_name || l.nok2_name || '', nok2_phone: c.nok2_phone || l.nok2_phone || '' },
-    carer: { name: st.name || '' }, duty: { id: a.id || '', interval: a.interval || '2', chart: a.chart || 'daily' },
-    company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo_(),
-    logs: logsOf_(c).filter(function (x) { return x.created >= since; }) };
+function custNo_(n, cfg) { return String((cfg || cfg_()).prefix || 'SSC') + '-CU-' + ('000' + n).slice(-4); }
+function custNoMax_(cs) { var m = 0; cs.forEach(function (c) { var d = +(String(c.cust_no || '').match(/(\d+)\s*$/) || [0, 0])[1]; if (d > m) m = d; }); return m; }
+function custNos_() {
+  var sh = sheet_('customers'), cols = SCHEMA.customers, cs = readSh_(sh, cols), todo = cs.filter(function (c) { return c.id && !c.cust_no; });
+  if (!todo.length) return;
+  var cfg = cfg_(), n = custNoMax_(cs), col = cols.indexOf('cust_no') + 1;
+  todo.sort(function (x, y) { var a = x.start_date || x.eval_start || '9', b = y.start_date || y.eval_start || '9'; return a < b ? -1 : a > b ? 1 : (x.id < y.id ? -1 : 1); });
+  var ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); });
+  todo.forEach(function (c) { var i = ids.indexOf(c.id); if (i >= 0) sh.getRange(i + 2, col).setValue(custNo_(++n, cfg)); });
+}
+// the family passwords never leave the script: the apps only see 'set' (changed by the family) or ''
+function custOut_() { return readAll_('customers').map(function (c) { c.nok_pass = c.nok_pass ? 'set' : ''; c.nok2_pass = c.nok2_pass ? 'set' : ''; return c; }); }
+// an office save keeps what only the script writes (family passwords, last PDF sent) and the customer number
+function keepCust_(row) {
+  if (!row) return;
+  var all = readAll_('customers'), cur = row.id ? all.filter(function (x) { return x.id === row.id; })[0] : null;
+  row.nok_pass = cur ? cur.nok_pass : ''; row.nok2_pass = cur ? cur.nok2_pass : ''; row.last_pdf = cur ? cur.last_pdf : (row.last_pdf || '');
+  if (cur && cur.cust_no) row.cust_no = cur.cust_no;
+  else if (!row.cust_no || all.some(function (x) { return x.id !== row.id && x.cust_no === row.cust_no; })) row.cust_no = custNo_(custNoMax_(all) + 1);
 }
 
+/* ---------- family (NOK) sign-in ----------
+ * Replaces the old family link. The office turns on a login for NOK 1 and / or NOK 2 of a customer.
+ * Username: the NOK's mobile number. First password (8 digits): the last 4 digits of the NOK's mobile
+ * number, then the last 4 digits of the customer number (NOK 98765 01234 and SSC-CU-0007 give 12340007).
+ * The family can change it in the app; the office can reset it to the first password.
+ * A login stops when it is switched off, when the customer is Closed, or when the Master signs out all
+ * devices. Five wrong tries lock that mobile number for 15 minutes. It is read-only.
+ */
+function nokPhone_(c, l, n) { return n === 2 ? (c.nok2_phone || l.nok2_phone || '') : (c.nok_phone || l.nok_phone || ''); }
+function nokName_(c, l, n) { return n === 2 ? (c.nok2_name || l.nok2_name || '') : (c.nok_name || l.nok_name || ''); }
+function nokRule_(c, l, n) { var p = digits_(nokPhone_(c, l, n)), k = digits_(c.cust_no); return p.length >= 4 && k.length >= 4 ? p.slice(-4) + k.slice(-4) : ''; }
+function nokHash_(c, l, n) { var h = n === 2 ? c.nok2_pass : c.nok_pass; if (h) return h; var r = nokRule_(c, l, n); return r ? hashKey_(c.id + ':' + n, r) : ''; }
+function nokSecret_() {
+  var P = PropertiesService.getScriptProperties(), s = P.getProperty('NOK_SECRET');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); P.setProperty('NOK_SECRET', s); }
+  return s;
+}
+// a sign-in token for one customer and NOK; it stops working when the password, the number or the epoch changes
+function nokTok_(c, l, n) {
+  var sig = Utilities.computeHmacSha256Signature([c.id, n, nokHash_(c, l, n), digits_(nokPhone_(c, l, n)).slice(-10), epoch_()].join('|'), nokSecret_());
+  return c.id + '.' + n + '.' + Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '');
+}
+function nokOn_(c, n) { return (n === 2 ? c.nok2_login : c.nok_login) === 'Yes' && c.status !== 'Closed'; }
+function nokLogin_(req) {
+  var ph = digits_(req.phone).slice(-10), pass = digits_(req.pass);
+  if (ph.length !== 10 || pass.length !== 8) return { ok: false, error: 'Enter your 10-digit mobile number and the 8-digit password' };
+  var cache = CacheService.getScriptCache(), key = 'nlogin_' + ph, tries = +(cache.get(key) || 0);
+  if (tries >= 5) return { ok: false, error: 'Too many wrong tries. Please wait 15 minutes, or call Swayam Senior Care.' };
+  var mine = nokAll_(ph), pats = [], off = false, rule = false, hit = false;
+  mine.forEach(function (x) {
+    var h = nokHash_(x.c, x.l, x.n);
+    if (!h || h !== hashKey_(x.c.id + ':' + x.n, pass)) return;
+    if (!nokOn_(x.c, x.n)) { off = true; return; }
+    hit = true; if (!(x.n === 2 ? x.c.nok2_pass : x.c.nok_pass)) rule = true;
+  });
+  // one family member who looks after two patients (both parents) signs in once and sees both
+  if (hit) pats = nokPats_(mine);
+  if (!pats.length) {
+    if (off) return { ok: false, error: 'Your family login has been switched off. Please call Swayam Senior Care.' };
+    cache.put(key, String(tries + 1), 900);
+    return { ok: false, error: 'Mobile number or password is wrong' + (tries + 1 >= 5 ? '. Sign-in is now locked for 15 minutes.' : ' (' + (4 - tries) + ' tries left)') };
+  }
+  cache.remove(key);
+  return { ok: true, epoch: epoch_(), pats: pats, firstPass: rule };
+}
+// every customer where this mobile number is NOK 1 or NOK 2
+function nokAll_(ph) {
+  var ls = {}, out = []; readAll_('leads').forEach(function (l) { ls[l.id] = l; });
+  readAll_('customers').forEach(function (c) { var l = ls[c.lead_id] || {}; [1, 2].forEach(function (n) { if (digits_(nokPhone_(c, l, n)).slice(-10) === ph) out.push({ c: c, l: l, n: n }); }); });
+  return out;
+}
+function nokPats_(mine) {
+  return mine.filter(function (x) { return nokOn_(x.c, x.n); }).map(function (x) { return { cid: x.c.id, n: x.n, name: x.c.name || '', nok: nokName_(x.c, x.l, x.n), tok: nokTok_(x.c, x.l, x.n) }; });
+}
+function nokAuth_(tok) {
+  var p = String(tok || '').split('.');
+  if (p.length !== 3) return { err: 'Please sign in again.' };
+  var c = readAll_('customers').filter(function (x) { return x.id === p[0]; })[0], n = +p[1];
+  if (!c || (n !== 1 && n !== 2)) return { err: 'Please sign in again.' };
+  var l = readAll_('leads').filter(function (x) { return x.id === c.lead_id; })[0] || {};
+  if (nokTok_(c, l, n) !== String(tok)) return { err: 'Your password or sign-in has changed. Please sign in again.', out: true };
+  if (!nokOn_(c, n)) return { err: 'Your family login has been switched off. Please call Swayam Senior Care.', out: true };
+  return { c: c, l: l, n: n };
+}
+function nok_(req) {
+  var A = nokAuth_(req.tok);
+  if (A.err) return { ok: false, signedOut: !!A.out, error: A.err };
+  var c = A.c, l = A.l, n = A.n;
+  if (req.action === 'nokPass') {
+    var old = digits_(req.old), np = digits_(req.pass);
+    if (hashKey_(c.id + ':' + n, old) !== nokHash_(c, l, n)) return { ok: false, error: 'The current password is wrong' };
+    if (np.length !== 8 || String(req.pass).trim() !== np) return { ok: false, error: 'The new password must be exactly 8 digits' };
+    // the new password is for this mobile number: every patient it signs in to gets it
+    var lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      var mine = nokAll_(digits_(nokPhone_(c, l, n)).slice(-10));
+      mine.forEach(function (x) { if (!nokOn_(x.c, x.n)) return; x.c[x.n === 2 ? 'nok2_pass' : 'nok_pass'] = hashKey_(x.c.id + ':' + x.n, np); upsert_('customers', x.c); });
+      return { ok: true, pats: nokPats_(mine) };
+    } finally { lock.releaseLock(); }
+  }
+  var cfg = cfg_(), today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  var since = new Date(Date.now() - 29 * 864e5).toISOString();
+  var as = readAll_('assignments').filter(function (x) { return x.customer_id === c.id; })
+    .sort(function (x, y) { return (x.end_date ? 1 : 0) - (y.end_date ? 1 : 0) || (x.start_date < y.start_date ? 1 : -1); });
+  var a = as[0] || {}, sts = {}; readAll_('staff').forEach(function (s) { sts[s.id] = s; });
+  // carers on duty now (or the last one): no Aadhaar, address or ID images
+  var on = as.filter(function (x) { return x.start_date <= today && (!x.end_date || x.end_date >= today); });
+  var carers = (on.length ? on : as.slice(0, 1)).map(function (x) {
+    var s = sts[x.staff_id] || {};
+    return { name: s.name || '', type: s.type || '', gender: s.gender || '', age: s.age || '', phone: s.phone || '', carer_id: s.carer_id || '', languages: s.languages || '',
+      food: s.food || '', religion: s.religion || '', exp_years: s.exp_years || '', photo: s.photo ? dataUrl_(s.photo) : '', shift: x.shift || '', start_date: x.start_date || '', end_date: x.end_date || '', current: on.indexOf(x) >= 0 };
+  });
+  // billing for this customer only: no rates paid to vendors, vendor names or internal notes
+  var clean = function (i) {
+    var o = pick_(i, ['id', 'number', 'customer_id', 'date', 'due_date', 'type', 'period_from', 'period_to', 'qty', 'rate', 'amount', 'description', 'order_id']), L = [];
+    try { L = JSON.parse(i.lines || '[]') || []; } catch (e) { }
+    o.lines = L.length ? JSON.stringify(L.map(function (x) { return pick_(x, ['name', 'service', 'uom', 'qty', 'rate']); })) : '';
+    return o;
+  };
+  var invs = readAll_('invoices').filter(function (i) { return i.customer_id === c.id; }).map(clean);
+  var pays = readAll_('payments').filter(function (p) { return p.direction === 'IN' && p.customer_id === c.id; })
+    .map(function (p) { return pick_(p, ['id', 'direction', 'customer_id', 'invoice_id', 'date', 'amount', 'ref', 'mode', 'receipt_no', 'payer']); });
+  var ords = readAll_('orders').filter(function (o) { return o.customer_id === c.id; }).map(function (o) { return pick_(o, ['id', 'number', 'customer_id', 'date', 'start_date', 'end_date', 'closed']); });
+  var qr = readAll_('settings').filter(function (r) { return String(r.id).indexOf('asset:qr:') === 0; })
+    .sort(function (x, y) { return +x.id.split(':')[2] - +y.id.split(':')[2]; }).map(function (r) { return r.json; }).join('');
+  return { ok: true, version: API_VERSION, now: new Date().toISOString(), ranges: cfg.ranges || null, icuLines: cfg.icuLines || null,
+    patient: { id: c.id, cust_no: c.cust_no || '', name: c.name || '', age: c.age || l.age || '', gender: c.gender || l.gender || '', phone: c.phone || '', address: c.address || '',
+      nok_name: c.nok_name || l.nok_name || '', nok_phone: c.nok_phone || l.nok_phone || '', nok2_name: c.nok2_name || l.nok2_name || '', nok2_phone: c.nok2_phone || l.nok2_phone || '',
+      status: c.status || '', start_date: c.start_date || '', eval_start: c.eval_start || '', end_date: c.end_date || '', service: c.service || '', shift: c.shift || '' },
+    me: { n: n, name: nokName_(c, l, n), phone: nokPhone_(c, l, n), firstPass: !(n === 2 ? c.nok2_pass : c.nok_pass) },
+    carer: { name: (carers[0] || {}).name || '' }, carers: carers, duty: { id: a.id || '', interval: a.interval || '2', chart: a.chart || 'daily' },
+    company: cfg.company || '', chartStart: cfg.chartStart || 9, waBiz: cfg.waBiz !== false, logo: logo_(), qr: qr,
+    biz: pick_(cfg, ['company', 'address', 'contact', 'signatory', 'bank', 'prefix', 'dueDays']),
+    invoices: invs, payments: pays, orders: ords,
+    logs: logsOf_(c, cfg).filter(function (x) { return x.created >= since; }) };
+}
+// Office or Master: the family's password goes back to the first password (NOK mobile last 4 + customer number last 4)
+function nokReset_(req) {
+  var n = +req.n, c = readAll_('customers').filter(function (x) { return x.id === req.customer_id; })[0];
+  if (!c || (n !== 1 && n !== 2)) return { ok: false, error: 'Customer not found' };
+  var l = readAll_('leads').filter(function (x) { return x.id === c.lead_id; })[0] || {};
+  c[n === 2 ? 'nok2_pass' : 'nok_pass'] = '';
+  upsert_('customers', c);
+  CacheService.getScriptCache().remove('nlogin_' + digits_(nokPhone_(c, l, n)).slice(-10));
+  return { ok: true };
+}
 function cfg_() {
   var main = readAll_('settings').filter(function (r) { return r.id === 'main'; })[0];
   return main && main.json ? JSON.parse(main.json) : {};
@@ -700,7 +844,7 @@ var CONFIG_ABOUT = {
   rcptMsg: ['WhatsApp', 'Message sent with a payment receipt'], vendorMsg: ['WhatsApp', 'Vendor requirement message'],
   vendorRemind: ['WhatsApp', 'Vendor reminder message (every day until they reply)'], leadNudge: ['WhatsApp', 'Lead nudge message'], vendorBatch: ['WhatsApp', 'Vendors picked per batch'], vchMsg: ['WhatsApp', 'Message sent with a vendor payment voucher'],
   chartStart: ['Care', 'Hour the care chart day starts (0-23)'], logsSheet: ['Care', 'Care logs Google Sheet link'],
-  icuLines: ['Care', 'Values offered for ICU lines'], careUrl: ['Apps', 'Swayam Care address (carers, care team, family links)'],
+  icuLines: ['Care', 'Values offered for ICU lines'], careUrl: ['Apps', 'Swayam Care address (carers, care team, family sign-in)'],
   officeUrl: ['Apps', 'Swayam Office address'], catalog: ['Services', 'Service list'], uoms: ['Services', 'Units of measure']
 };
 var CONFIG_SKIP = { ordersMigrated: 1, offersMigrated: 1 };
@@ -709,7 +853,7 @@ var CONFIG_ROLES = [
   ['Roles', 'Office', 'TOKEN passcode', 'Swayam Office: leads, orders, customers, invoices, payments, vendors, carers, settings'],
   ['Roles', 'Care team', 'CARE_TOKEN passcode', 'Swayam Care: care dashboard, patients, charts, family and carer links, files, carers, duties. No billing'],
   ['Roles', 'Carer', 'Mobile + passkey (Aadhaar last 4 + patient mobile last 4)', 'Swayam Care: own patient chart only'],
-  ['Roles', 'Family / NOK', 'Family link, no sign-in', 'View-only overview, timeline and reports for one patient']
+  ['Roles', 'Family / NOK', 'NOK mobile + 8-digit password (NOK mobile last 4 + customer number last 4, until the family changes it)', 'Swayam Care, read-only: care records of the last 4 weeks, reports, carer details and billing for their own patient']
 ];
 function flat_(o, pre, out) {
   Object.keys(o).forEach(function (k) {
