@@ -17,7 +17,7 @@
  */
 
 // Bump when SCHEMA changes; the app warns when the deployed script is older than it expects.
-var API_VERSION = 17;
+var API_VERSION = 18;
 
 var SCHEMA = {
   vendors: ['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas','r_GDA','r_GNM','r_SEMI','r_BASIC','r_ICU','r_PHYSIO','r_EQUIP','r_DIAG','r_THERAPY'],
@@ -32,9 +32,14 @@ var SCHEMA = {
   sources: ['id','created','name','channel','org','contact','phone','email','area','notes','active'],
   activities: ['id','date','ref','ref_id','kind','text','next_date'],
   orders: ['id','number','customer_id','date','start_date','end_date','closed','notes'],
-  order_lines: ['id','order_id','name','service','uom','qty','rate','vendor_id','vrate','notes'],
+  order_lines: ['id','order_id','name','service','uom','qty','rate','vendor_id','vrate','notes','offering_id','kind','units','months'],
   care_logs: ['id','customer_id','assignment_id','staff_id','kind','chart','created','edited','temp','temp_unit','pulse','rr','bp','spo2','o2','cbg','insulin','iv','po','drain','urine','notes','task','bowel','mood','appetite','sleep','mobility','signed','ettt','cline','foley','rt','stool','pos','tags','carer','intv','deleted','deleted_by'],
-  vendor_offerings: ['id','vendor_id','service','name','uom','price','notes'],
+  vendor_offerings: ['id','vendor_id','service','name','uom','price','notes','offering_id','gst_pct','one_time_charge','valid_from','check_flag','source'],
+  // Product catalogue (care services, equipment rent and sale). Lives in its own Google Sheet, see OFFERINGS_SHEET_ID.
+  offerings: ['id','section','category','name','mode','unit','min_period','swayam_price','floor_price','markup_pct','selected_vendor_id','selected_vendor_price','margin_rs','margin_pct','vendor_gst_pct','notes','active','short_term_price','long_term_price','image_url'],
+  // Purchase orders to vendors (one per vendor per customer order) and equipment returns
+  vendor_orders: ['id','number','order_id','vendor_id','date','status','notes','lines','total'],
+  returns: ['id','order_id','line_id','date','qty','balance','source','note','deposit'],
   files: ['id','owner','owner_id','name','mime','size','drive_id','created','by','notes'],
   // WhatsApp vendor queue: one requirement, many vendor messages (status Sent / Interested / Declined / No response)
   vendor_reqs: ['id','created','ref','ref_id','service','pgender','age','condition','shift','cgender','special','message','status','area'],
@@ -76,8 +81,15 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 
 function doGet() { return out_({ ok: true, service: 'Swayam Senior Care API', version: API_VERSION }); }
 
+/* The product catalogue is kept in its own Google Sheet (tab "offerings"). Set the script property
+ * OFFERINGS_SHEET_ID to override the default below. The Google account running this script needs edit access to it. */
+var OFFERINGS_SHEET_DEFAULT = '1om6xpyMk_WucE3E13faoWS8ucZ0Y3366TzFVbIxUtFs';
+function offerSs_() {
+  var id = PropertiesService.getScriptProperties().getProperty('OFFERINGS_SHEET_ID') || OFFERINGS_SHEET_DEFAULT;
+  return SpreadsheetApp.openById(String(id).trim());
+}
 function sheet_(name) {
-  var ss = ss_();
+  var ss = name === 'offerings' ? offerSs_() : ss_();
   var sh = ss.getSheetByName(name), cols = SCHEMA[name];
   if (!sh) {
     sh = ss.insertSheet(name);
@@ -198,10 +210,11 @@ function route_(req, meta) {
       configIn_();
       moveLogs_();
       mirrorSoon_();
-      Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : t === 'staff' ? staffOut_() : readAll_(t); });
+      Object.keys(SCHEMA).forEach(function (t) { data[t] = t === 'care_logs' ? logsAll_() : t === 'staff' ? staffOut_() : t === 'offerings' ? offersAll_() : readAll_(t); });
       return { ok: true, version: API_VERSION, role: role, epoch: epoch_(), data: data };
     }
     if (req.action === 'upload') return upload_(req);
+    if (req.action === 'offerImgs') return offerImgs_();
     if (req.action === 'file') return fileGet_(req.id);
     if (req.action === 'trash') return trash_(req.id);
     if (req.action === 'passkeySet') return passkeySet_(req);
@@ -245,9 +258,30 @@ function careData_() {
   data.assignments = readAll_('assignments').map(function (a) { a.rate_vendor = ''; return a; });
   data.care_logs = logsAll_();
   data.files = readAll_('files');
+  data.offerings = careOffers_();
   data.vendors = readAll_('vendors').map(function (v) { return { id: v.id, name: v.name, company: v.company, active: v.active }; });
   data.settings = [{ id: 'main', json: JSON.stringify(pick_(cfg, CARE_SETTINGS)) }].concat(readAll_('settings').filter(function (r) { return String(r.id).indexOf('asset:logo:') === 0; }));
   return data;
+}
+// the catalogue must never stop the app from loading: if the Offerings sheet cannot be opened, send an empty list
+function offersAll_() {
+  try { return readAll_('offerings'); } catch (err) { console.warn(JSON.stringify({ app: 'swayam', offerings: String(err).slice(0, 200) })); return []; }
+}
+// care team: names, sections and photos only. No prices, margins or vendor details.
+function careOffers_() {
+  return offersAll_().filter(function (o) { return o.active !== 'No'; }).map(function (o) {
+    return { id: o.id, section: o.section, category: o.category, name: o.name, mode: o.mode, unit: o.unit, image_url: o.image_url, active: o.active };
+  });
+}
+// all catalogue photos in one request (id -> data URL), so the app does not fetch them one at a time
+function offerImgs_() {
+  var out = {};
+  offersAll_().forEach(function (o) {
+    var m = String(o.image_url || '').match(/\/d\/([\w-]{10,})|[?&]id=([\w-]{10,})/), id = m ? (m[1] || m[2]) : '';
+    if (!id || out[id]) return;
+    try { var b = DriveApp.getFileById(id).getBlob(); out[id] = 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()); } catch (e) { }
+  });
+  return { ok: true, imgs: out };
 }
 function care_(req) {
   var lock = LockService.getScriptLock();
@@ -255,6 +289,7 @@ function care_(req) {
   try {
     if (req.action === 'all') { configIn_(); moveLogs_(); return { ok: true, version: API_VERSION, role: 'care', epoch: epoch_(), data: careData_() }; }
     if (req.action === 'upload') return upload_(req);
+    if (req.action === 'offerImgs') return offerImgs_();
     if (req.action === 'file') return fileGet_(req.id);
     if (req.action === 'trash') return trash_(req.id);
     var t = req.table, row = req.row || {};
@@ -614,7 +649,8 @@ function upload_(req) {
 function known_(id) {
   id = String(id || ''); if (!id) return false;
   return readAll_('files').some(function (x) { return x.drive_id === id; }) ||
-    readAll_('staff').some(function (s) { return s.photo === id || s.id_front === id || s.id_back === id; });
+    readAll_('staff').some(function (s) { return s.photo === id || s.id_front === id || s.id_back === id; }) ||
+    offersAll_().some(function (o) { return o.image_url && String(o.image_url).indexOf(id) >= 0; });
 }
 function fileGet_(id) {
   if (!known_(id)) return { ok: false, error: 'File not found' };

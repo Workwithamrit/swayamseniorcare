@@ -237,6 +237,9 @@ table.sm{font-size:13px}
 .paper .qr img{display:block;width:147px;height:auto;image-rendering:pixelated}
 .paper .tt td{padding:3px 0}
 .paper .note{text-align:center;padding:6px;font-size:11.5px;color:#444;border-top:1px solid #888}
+.oimg{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;background:#eef1f6;overflow:hidden;flex:none;vertical-align:middle}
+.oimg img{width:100%;height:100%;object-fit:cover}.oimg.ph{font-weight:700;color:#64748b}.oimg.big{width:100%;height:120px;border-radius:10px}.oimg.pdf{width:56px;height:56px}
+.ogal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}.ocard{background:#fff;border:1px solid #e3e8f0;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}.ocard b{font-size:13.5px}
 </style>
 </head>
 <body>
@@ -289,7 +292,10 @@ const SVC_UOM={PHYSIO:'Session',THERAPY:'Session',EQUIP:'Month',DIAG:'Item'};
 const CUST_ST=['Evaluation','Active','Closed'];
 const SCHEMA={
  vendors:['id','desk','name','company','category','services','city','area','phone','kyc','active','notes','areas',...Object.keys(SVC).map(k=>'r_'+k)],
- vendor_offerings:['id','vendor_id','service','name','uom','price','notes'],
+ vendor_offerings:['id','vendor_id','service','name','uom','price','notes','offering_id','gst_pct','one_time_charge','valid_from','check_flag','source'],
+ offerings:['id','section','category','name','mode','unit','min_period','swayam_price','floor_price','markup_pct','selected_vendor_id','selected_vendor_price','margin_rs','margin_pct','vendor_gst_pct','notes','active','short_term_price','long_term_price','image_url'],
+ vendor_orders:['id','number','order_id','vendor_id','date','status','notes','lines','total'],
+ returns:['id','order_id','line_id','date','qty','balance','source','note','deposit'],
  files:['id','owner','owner_id','name','mime','size','drive_id','created','by','notes'],
  leads:['id','created','name','phone','address','area','nok_name','nok_relation','nok_phone','service','shift','gender_pref','language','religion','food','expected_stay','expected_start','notes','status','age','height','weight','clinical','email','service_req','assess_at','intake_sent','intake_raw','services','source_id','priority','gender','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
  customers:['id','lead_id','name','phone','address','service','shift','vendor_id','eval_start','eval_days','start_date','first_days','rate_customer','rate_vendor','status','end_date','notes','nok_name','nok_relation','nok_phone','email','source_id','pinned_note','age','gender','logs_sheet','fam_link','fam_on','nok_gender','nok2_name','nok2_relation','nok2_phone','nok2_gender'],
@@ -304,11 +310,11 @@ const SCHEMA={
  sources:['id','created','name','channel','org','contact','phone','email','area','notes','active'],
  activities:['id','date','ref','ref_id','kind','text','next_date'],
  orders:['id','number','customer_id','date','start_date','end_date','closed','notes'],
- order_lines:['id','order_id','name','service','uom','qty','rate','vendor_id','vrate','notes'],
+ order_lines:['id','order_id','name','service','uom','qty','rate','vendor_id','vrate','notes','offering_id','kind','units','months'],
  care_logs:['id','customer_id','assignment_id','staff_id','kind','chart','created','edited','temp','temp_unit','pulse','rr','bp','spo2','o2','cbg','insulin','iv','po','drain','urine','notes','task','bowel','mood','appetite','sleep','mobility','signed','ettt','cline','foley','rt','stool','pos','tags','carer','intv','deleted','deleted_by'],
 };
-const NUMF={vendors:Object.keys(SVC).map(k=>'r_'+k),customers:['eval_days','first_days','rate_customer','rate_vendor'],deliveries:['shifts'],invoices:['qty','rate','amount'],order_lines:['qty','rate','vrate'],vendor_offerings:['price'],payments:['amount'],staff:['exp_years'],assignments:['rate_vendor'],feedback:['r1','r2','r3','r4','r5','overall']};
-const BLANK_OK=new Set(['vrate','price','rate_customer','rate_vendor','exp_years','r1','r2','r3','r4','r5','overall',...Object.keys(SVC).map(k=>'r_'+k)]);
+const NUMF={vendors:Object.keys(SVC).map(k=>'r_'+k),customers:['eval_days','first_days','rate_customer','rate_vendor'],deliveries:['shifts'],invoices:['qty','rate','amount'],order_lines:['qty','rate','vrate','units','months'],vendor_offerings:['price','gst_pct','one_time_charge'],offerings:['swayam_price','floor_price','markup_pct','selected_vendor_price','margin_rs','margin_pct','vendor_gst_pct','short_term_price','long_term_price'],vendor_orders:['total'],returns:['qty','balance'],payments:['amount'],staff:['exp_years'],assignments:['rate_vendor'],feedback:['r1','r2','r3','r4','r5','overall']};
+const BLANK_OK=new Set(['vrate','price','units','months','gst_pct','one_time_charge','swayam_price','floor_price','markup_pct','selected_vendor_price','margin_rs','margin_pct','vendor_gst_pct','short_term_price','long_term_price','total','qty_ret','rate_customer','rate_vendor','exp_years','r1','r2','r3','r4','r5','overall',...Object.keys(SVC).map(k=>'r_'+k)]);
 const STYPE={GDA:'GDA (Attendant)',GNM:'GNM Nurse',SEMI:'Semi Nurse',BASIC:'Basic Nurse',ICU:'ICU Nurse',PHYSIO:'Physiotherapist',THERAPIST:'Therapist',OTHER:'Other'};
 const SHIFTS=['24 hr','12 hr day','12 hr night'];
 const SRC=[['Customer','Customer feedback (about staff / vendor)'],['Vendor','Vendor feedback (about customer)'],['Internal','Internal review (about staff)']];
@@ -320,6 +326,8 @@ const DEFAULT_SETTINGS={company:'Swayam Senior Care',address:'',contact:'',prefi
  bank:{name:'',bank:'',branch:'',account:'',ifsc:'',swift:''},
  rates:Object.fromEntries(Object.keys(SVC).map(k=>[k,{vendor:'',short:'',long:''}]))};
 DEFAULT_SETTINGS.rates.GDA={vendor:900,short:1400,long:1350};
+// pricing rules for the Offerings section and orders (editable on the Offerings screen)
+Object.assign(DEFAULT_SETTINGS,{transportBuffer:200,minMarginPct:15,depositCap:1500,markupPct:15});
 Object.assign(DEFAULT_SETTINGS,{careUrl:'https://carerwithswayam.vercel.app/',officeUrl:'https://swayamseniorcare.vercel.app/',waMsg:'Hello {name}, this is Swayam Senior Care. ',waBiz:true,fyStart:4,
  invMsg:'Hi {name}, Please find the Invoice for service {start} to {end} for {total}. Please share a screenshot of payment once completed.\n\nThanks for choosing Team Swayam for Care',
  uoms:[],catalog:[],
@@ -334,7 +342,7 @@ const OLD_INTAKE_MSG='Hello{name}, greetings from Team Swayam. To plan the right
 
 /* ============ data layer (local device or Google Sheet via Apps Script) ============ */
 const store={mode:'',url:'',token:''};let cfgGap=false;
-let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],vendor_offerings:[],files:[],vendor_reqs:[],outreach:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
+let db={vendors:[],leads:[],customers:[],deliveries:[],invoices:[],payments:[],staff:[],assignments:[],feedback:[],sources:[],activities:[],orders:[],order_lines:[],care_logs:[],vendor_offerings:[],offerings:[],vendor_orders:[],returns:[],files:[],vendor_reqs:[],outreach:[],assets:{logo:'',qr:''},settings:structuredClone(DEFAULT_SETTINGS)};
 let queue=Promise.resolve();
 const setSync=(t,c)=>{['#sync','#sync2'].forEach(s=>{const e=$(s);if(e){e.innerHTML=(/^Saving/.test(t)?'<i class="spn"></i>':'')+esc(t);e.style.background=c||''}});soLock()};
 // while changes are still being saved, sign out is held so nothing is lost
@@ -345,7 +353,7 @@ function holdOut(){if(!saving())return false;toast('Saving, please wait. Sign ou
 // changes the Sheet refused are kept on this device (ssc_failed) so a reload or an old script never loses them; Retry sends them again
 let failed=(()=>{try{return JSON.parse(localStorage.getItem('ssc_failed')||'[]')}catch(e){return[]}})(),scriptOld=false,scriptVer=0;
 const failPut=()=>{try{localStorage.setItem('ssc_failed',JSON.stringify(failed.slice(-300)))}catch(e){}};
-function failReapply(){failed.forEach(f=>{const pl=f.payload||{};if(!Array.isArray(db[pl.table]))return;if(f.action==='upsert'&&pl.row){const i=db[pl.table].findIndex(x=>x.id===pl.row.id);const row=normalise(pl.table,{...pl.row});if(i<0)db[pl.table].push(row);else db[pl.table][i]=row}else if(f.action==='delete')db[pl.table]=db[pl.table].filter(x=>x.id!==pl.id)})}const NEED_VER=17;
+function failReapply(){failed.forEach(f=>{const pl=f.payload||{};if(!Array.isArray(db[pl.table]))return;if(f.action==='upsert'&&pl.row){const i=db[pl.table].findIndex(x=>x.id===pl.row.id);const row=normalise(pl.table,{...pl.row});if(i<0)db[pl.table].push(row);else db[pl.table][i]=row}else if(f.action==='delete')db[pl.table]=db[pl.table].filter(x=>x.id!==pl.id)})}const NEED_VER=18;
 // Master signed out every device: drop this device's sign-in and start again
 function forceOut(msg){localStorage.removeItem('ssc_cfg');localStorage.removeItem('ssc_carer');localStorage.removeItem('ssc_lock');sessionStorage.setItem('ssc_out',msg||'Signed out. Please sign in again.');location.hash='';location.reload()}
 const outMsg=()=>{const m=sessionStorage.getItem('ssc_out');sessionStorage.removeItem('ssc_out');return m||''};
@@ -553,22 +561,23 @@ const closeModal=()=>{$('#modal').classList.remove('on');$('#modal').innerHTML='
 const confirmDo=(msg,fn)=>{if(confirm(msg))fn()};
 
 /* ============ app shell ============ */
-let tab='home',filters={vq:'',vcat:'',vsvc:'',varea:'',vact:'Active',lst:'All',cst:'All',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All',ost:'Open',lsrc:'',srq:'',srch:''},period='month';
+let tab='home',filters={ovw:'cust',vq:'',vcat:'',vsvc:'',varea:'',vact:'Active',lst:'All',cst:'All',sq:'',sv:'',stype:'',sst:'Active',fsrc:'All',cq:'',ck:'All',ost:'Open',lsrc:'',srq:'',srch:''},period='month';
 const IC={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',leads:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c1.8.8 3 2.6 3.5 5.4"/>',
  sources:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
  orders:'<path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="M9 11h6M9 15h6"/>',
  contacts:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3"/>',staff:'<circle cx="12" cy="7" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
  invoices:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',ledger:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',feedback:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
  vendors:'<path d="M3 9l2-5h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18M9 20v-6h6v6"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+ offerings:'<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',outreach:'<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 10h6M9 13.5h4"/>',care:'<path d="M3 12h4l2-5 4 10 2-5h6"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M5 21c1-4 3.5-6 7-6s6 2 7 6"/><path d="M17 4l2 2 3-3"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
-const TABS=[['home','Dashboard'],['care','Care dashboard'],['me','Account'],['leads','Leads'],['sources','Sources'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['outreach','Vendor outreach'],['staff','Carers'],['feedback','Feedback'],['settings','Settings']];
-const NAVG=()=>[['Work',['home',...(careOn()?['care']:[]),'leads','orders','customers','contacts','sources']],['Money',['invoices','ledger']],['Team',['vendors','outreach','staff','feedback']],['',['settings']]];
+const TABS=[['home','Dashboard'],['offerings','Price list'],['care','Care dashboard'],['me','Account'],['leads','Leads'],['sources','Sources'],['orders','Orders'],['customers','Customers'],['contacts','Contacts'],['invoices','Invoices'],['ledger','Ledger'],['vendors','Vendors'],['outreach','Vendor outreach'],['staff','Carers'],['feedback','Feedback'],['settings','Settings']];
+const NAVG=()=>[['Work',['home',...(careOn()?['care']:[]),'leads','orders','customers','contacts','sources']],['Money',['invoices','ledger']],['Team',['vendors','outreach','staff','feedback']],['Offerings',['offerings']],['',['settings']]];
 const TL=Object.fromEntries(TABS);
 function shell(){document.body.classList.add('in');showFail();$('#app').classList.add('in');$('#menuBtn').style.visibility='visible';
- const CT=isCareTeam(),NG=CT?[['Care',['care','customers','staff']],['',['me']]]:NAVG();
+ const CT=isCareTeam(),NG=CT?[['Care',['care','customers','staff']],['Offerings',['offerings']],['',['me']]]:NAVG();
  $('#brand').innerHTML=`<img src="icons/icon-192.png" alt="" onerror="this.remove()"><span>${APP==='care'?'Swayam Care':'Swayam Office'}</span>`;
- if(CT&&!['care','customers','staff','me'].includes(tab))tab='care';
+ if(CT&&!['care','customers','staff','me','offerings'].includes(tab))tab='care';
  if(!careOn()&&tab==='care')tab='home';
  if(APP==='care'&&!window._tab0){window._tab0=1;if(isMaster())tab='care'}
  const other=APP==='care'?(store.role==='master'?['Swayam Office',officeBase()+'#u='+encodeURIComponent(store.url)]:null):['Swayam Care',careBase()];
@@ -584,7 +593,7 @@ function applyGo(){const g=GO;GO='';if(!g)return;if(location.search)history.repl
  if(!m[g]||(g==='invoices'&&isCareTeam())||(g==='lead'&&isCareTeam()))return;tab=m[g];render();if(g==='lead')leadForm()}
 function render(){document.body.classList.remove('drawer');
  document.querySelectorAll('#nav button,#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));$('#ttl').textContent=tl(tab)||'Swayam Senior Care';
- ({care:rCare,me:rMe,home:rHome,leads:rLeads,sources:rSources,orders:rOrders,customers:()=>isCareTeam()?rPatients():rCustomers(),contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,outreach:rOutreach,settings:rSettings})[tab]();labelTables($('#view'))}
+ ({care:rCare,me:rMe,home:rHome,leads:rLeads,sources:rSources,orders:rOrders,customers:()=>isCareTeam()?rPatients():rCustomers(),contacts:rContacts,staff:rStaff,invoices:rInvoices,ledger:rLedger,feedback:rFeedback,vendors:rVendors,outreach:rOutreach,settings:rSettings,offerings:rOfferings})[tab]();ofAfterRender();labelTables($('#view'));if(tab==='home')setTimeout(()=>renewPopup(),400)}
 /* phones: tables turn into cards; each cell gets its column name */
 function labelTables(root){root.querySelectorAll('table').forEach(t=>{if(t.closest('.paper'))return;t.classList.add('rt');
  const hr=[...t.rows].find(r=>r.querySelector('th'));if(!hr)return;hr.classList.add('thr');const H=[];[...hr.cells].forEach(c=>{for(let i=0;i<(c.colSpan||1);i++)H.push(i?'':c.textContent.trim())});
@@ -691,6 +700,7 @@ function rHome(){
   return fu.length?`<h3>Follow-ups due</h3><div class="cards">${fu.map(([k,x,dd])=>`<div class="card"><h4>${esc(x.name)} <span class="tag ${k==='lead'?leadTag(x.status):k==='cust'?'g':'src'}">${k==='lead'?esc(x.status):k==='cust'?'Customer':'Partner'}</span></h4><div class="m">Follow up ${fmtD(dd)}${dd<t?' (overdue)':''}${(acts(k,x.id)[0]||{}).text?' · '+esc(acts(k,x.id)[0].text):''}</div><div class="row"><button class="b s p" data-act="${k==='lead'?'openLead':k==='cust'?'openCust':'openSource'}" data-id="${x.id}">Open</button>${callWa(k==='lead'?(x.phone||x.nok_phone):x.phone,x.name,true,k,x.id)}${k==='lead'?nudgeBtn('lead',x):''}</div></div>`).join('')}</div>`:''})()}
  ${(()=>{const as=db.leads.filter(l=>!['Onboarded','Lost'].includes(l.status)&&isISO(l.assess_at)&&l.assess_at<=addDays(t,7)).sort((a,b)=>a.assess_at<b.assess_at?-1:1);
   return as.length?`<h3>Nursing assessments</h3><div class="cards">${as.map(l=>`<div class="card"><h4>${esc(l.name)} <span class="tag ${leadTag(l.status)}">${esc(l.status)}</span></h4><div class="m" ${l.assess_at<t?'style="color:var(--bad)"':''}>Assessment ${fmtD(l.assess_at)}${l.assess_at<t?' (date passed)':l.assess_at===t?' (today)':''}${l.area?' · '+esc(l.area):''}</div><div class="row"><button class="b s p" data-act="openLead" data-id="${l.id}">Open</button>${leadCallWa(l)}</div></div>`).join('')}</div>`:''})()}
+ ${renewPanel()}
  ${remindDue().length?`<h3>Vendor reminders due</h3><div class="cards"><div class="card"><h4>⏰ ${remindDue().length} vendor${remindDue().length>1?'s':''} to remind on WhatsApp</h4><div class="m">Messaged yesterday or earlier, no reply marked yet.</div><div class="row"><button class="b s p" data-act="tab" data-t="outreach">Open vendor outreach</button></div></div></div>`:''}
  <h3>To do</h3>
  ${td.length?`<div class="cards">${td.map(([m,c,k,act,lab])=>`<div class="card"><h4>${esc(c.name)}</h4><div class="m">${esc(m)}</div><div class="row"><button class="b s p" data-act="openCust" data-id="${c.id}">Open</button>${act?`<button class="b s" data-act="${act}" data-id="${c.id}">${lab}</button>`:''}</div></div>`).join('')}</div>`:'<p class="m">Nothing pending. 🎉</p>'}
@@ -702,7 +712,7 @@ const ordEnded=o=>o.closed==='Yes'||!!(o.end_date&&o.end_date<today());
 function orderMoney(o){const invs=db.invoices.filter(i=>i.order_id===o.id),L=oLines(o.id);
  const open=invs.filter(i=>invStatus(i)[0]!=='Paid'),over=open.filter(i=>i.due_date<today());
  const invoiced=sum(invs,i=>i.amount),received=sum(invs,i=>invPaid(i.id));
- return {invs,n:invs.length,value:sum(L,lineAmt),cost:sum(L,lineCost),invoiced,received,bal:invoiced-received,open:open.length,over:over.length}}
+ return {invs,n:invs.length,value:sum(L,lineAmt),dep:sum(L.filter(isDep),lineAmt),cost:sum(L,lineCost),invoiced,received,bal:invoiced-received,open:open.length,over:over.length}}
 function ordState(o){const m=orderMoney(o);if((!m.n&&m.value>0)||m.bal>0.005)return 'Open';return ordEnded(o)?'Closed':'Active'}
 const ordTag=k=>k==='Active'?'g':k==='Closed'?'':'w';
 function ordDur(o){const a=o.start_date||o.date;if(!a)return '';if(a>today())return `starts ${fmtD(a)}`;const b=ordEnded(o)?(o.end_date&&o.end_date<today()?o.end_date:today()):today();const n=diffDays(a,b)+1;return `${n} day${n===1?'':'s'}${ordEnded(o)?'':' so far'}`}
@@ -716,9 +726,11 @@ function orderCard(o,withCust){const c=cust(o.customer_id)||{},m=orderMoney(o),k
  <div class="m">${m.n?`${m.n} invoice${m.n>1?'s':''}${m.open?` · ${m.open} not fully paid`:' · all paid'}${m.over?` · <span style="color:var(--bad)">${m.over} overdue</span>`:''}${last?` · last ${esc(last.number)}`:''}`:'No invoice yet'}</div>
  <div class="row"><button class="b s p" data-act="viewOrder" data-id="${o.id}">Open</button>${k!=='Closed'?`<button class="b s" data-act="newInv" data-o="${o.id}">+ Invoice</button>`:''}${last?`<button class="b s" data-act="viewInv" data-id="${last.id}">Last invoice</button>`:''}${m.bal>0&&last?`<button class="b s" data-act="payIn" data-id="${last.id}" data-inv="1">+ Payment</button>`:''}</div></div>`}
 function rOrders(){
+ if(filters.ovw==='po'){$('#view').innerHTML=`<h2>Orders</h2><div class="bar"><div class="seg"><button data-act="poTab" data-k="cust">Customer orders</button><button class="on" data-act="poTab" data-k="po">Vendor orders <span class="m">${db.vendor_orders.length}</span></button></div></div>${poCards()}`;return}
  const k=filters.ost;const st=Object.fromEntries(db.orders.map(o=>[o.id,ordState(o)]));const cnt=Object.fromEntries(ORD_ST.map(([x])=>[x,db.orders.filter(o=>st[o.id]===x).length]));
  const list=db.orders.filter(o=>st[o.id]===k).sort((a,b)=>(a.date||'')<(b.date||'')?1:-1);
  $('#view').innerHTML=`<h2>Orders</h2>
+ <div class="bar"><div class="seg"><button class="on" data-act="poTab" data-k="cust">Customer orders</button><button data-act="poTab" data-k="po">Vendor orders <span class="m">${db.vendor_orders.length}</span></button></div></div>
  <div class="bar"><div class="seg">${ORD_ST.map(([x])=>`<button class="${k===x?'on':''}" data-act="ost" data-k="${x}">${x} <span class="m">${cnt[x]}</span></button>`).join('')}</div><span class="sp"></span><button class="b p" data-act="newOrder">+ New order</button></div>
  <p class="m" style="margin-top:-6px">${esc(ORD_ST.find(x=>x[0]===k)[1])}</p>
  <div class="cards">${list.map(o=>orderCard(o,true)).join('')||`<p class="m">No ${k.toLowerCase()} orders.</p>`}</div>`}
@@ -732,14 +744,23 @@ function orderOverview(){
  <tr class="tot"><td>Total</td><td class="n">${sum(rows,r=>r.n)}</td><td class="n">${inr0(sum(rows,r=>r.val))}</td><td class="n">${inr0(sum(rows,r=>r.inv))}</td><td class="n">${inr0(sum(rows,r=>r.rec))}</td><td class="n">${inr0(sum(rows,r=>r.bal))}</td><td class="n">${sum(rows,r=>r.open)}</td></tr></table></div></div>`}
 
 /* ---- order form: service lines with unit, quantity, price and vendor ---- */
+function ofRentMonths(o){const f=$('#o2f');if(f&&f.start_date&&f.end_date){const a=f.start_date.value,b=f.end_date.value;if(a&&b&&b>=a)return Math.max(1,Math.ceil((diffDays(a,b)+1)/30))}
+ const m=String(o&&o.min_period||'').match(/(\d+)\s*month/i);return m?Math.max(1,+m[1]):1}
+function ofDefaults(l,o,c){const g=ofGrp(o),b=ofBest(o.id);l.service='';l.offering_id=o.id;l.name=ofFull(o);l.kind='';l.units='';l.months='';
+ if(g==='Rent'){l.kind='rent';l.uom='Month';l.units=1;l.months=ofRentMonths(o);l.qty=l.units*l.months;l.rate=ofN(o.swayam_price)||''}
+ else if(g==='Sale'){l.uom=o.unit||'Each';l.qty=1;l.rate=ofN(o.swayam_price)||''}
+ else{l.uom=o.unit||'Day';const days=DAYU.has(l.uom)?(+c.first_days||15):1;l.qty=days;l.rate=(days<15&&o.short_term_price!==''?ofN(o.short_term_price):o.long_term_price!==''&&days>=15?ofN(o.long_term_price):ofN(o.swayam_price))||''}
+ if(b){l.vendor_id=b.row.vendor_id;l.vrate=b.price}else{l.vendor_id=l.vendor_id||'';l.vrate=ofN(o.selected_vendor_price)||''}}
 function svcDefaults(l,v,c){l._pick=v;
+ if(v!=='other'&&!v.startsWith('off:')){l.offering_id='';l.kind='';l.units='';l.months=''}
+ if(v.startsWith('off:')){const o=offer(v.slice(4));if(o){ofDefaults(l,o,c);return}}
  if(v==='other'){l.service='';l.name='';return}
  if(v.startsWith('cat:')){const x=(db.settings.catalog||[])[+v.slice(4)]||{};l.service='';l.name=x.name||'';l.uom=x.uom||'Day';l.rate=x.rate??'';l.vrate=x.vrate??'';return}
  l.service=v;l.name=SVC[v]||v;l.uom=CARE.includes(v)?(c.shift==='12'?'12 hr shift':'24 hr shift'):(SVC_UOM[v]||'Item');
  l.rate=(c.service===v&&c.rate_customer!=='')?c.rate_customer:custRate(v,'long');
  if(!l.vendor_id&&c.service===v)l.vendor_id=c.vendor_id||'';
  const vr=(c.service===v&&l.vendor_id===c.vendor_id&&c.rate_vendor!=='')?c.rate_vendor:vendorRate(vend(l.vendor_id),v,l.uom);l.vrate=vr??''}
-function pickOf(l){if(l.service)return l.service;const i=(db.settings.catalog||[]).findIndex(x=>x.name.toLowerCase()===String(l.name).toLowerCase());return i>=0?'cat:'+i:'other'}
+function pickOf(l){if(l.offering_id&&offer(l.offering_id))return 'off:'+l.offering_id;if(l.service)return l.service;const i=(db.settings.catalog||[]).findIndex(x=>x.name.toLowerCase()===String(l.name).toLowerCase());return i>=0?'cat:'+i:'other'}
 function orderForm(cid,oid){
  const E=oid?ord(oid):null;
  const pool=db.customers.filter(c=>c.status!=='Closed'||c.id===cid||(E&&E.customer_id===c.id));
@@ -748,49 +769,77 @@ function orderForm(cid,oid){
  const d=E||{id:uid(),number:nextOrderNo(),customer_id:c0.id,date:today(),start_date:c0.start_date&&c0.start_date>=today()?c0.start_date:today(),end_date:'',closed:'',notes:''};
  let L=E?oLines(E.id).map(x=>({...x,_pick:pickOf(x)})):[];const orig=new Set(L.map(x=>x.id));
  const C=()=>cust(($('#o2_c')||{}).value)||c0;
- const newLine=()=>{const c=C(),l={id:uid(),order_id:d.id,name:'',service:'',uom:'Day',qty:'',rate:'',vendor_id:'',vrate:'',notes:''};svcDefaults(l,c.service||'GDA',c);l.qty=DAYU.has(l.uom)?(+c.first_days||15):1;return l};
+ const blank=()=>({id:uid(),order_id:d.id,name:'',service:'',uom:'Day',qty:'',rate:'',vendor_id:'',vrate:'',notes:'',offering_id:'',kind:'',units:'',months:''});
+ const newLine=()=>{const c=C(),l=blank();svcDefaults(l,c.service||'GDA',c);l.qty=DAYU.has(l.uom)?(+c.first_days||15):1;return l};
+ L.forEach(l=>{if(l.months)l._mset=1;if(l.kind==='transport')l._re=1});
  if(!L.length)L.push(newLine());
- const svcOpts=()=>[...Object.entries(SVC),...(db.settings.catalog||[]).map((x,i)=>['cat:'+i,x.name]),['other','Other – type it…']];
+ const buf=()=>ofN(db.settings.transportBuffer)||0,cap=()=>ofN(db.settings.depositCap)||1500;
+ const pickOpts=l=>{const o=(v,t)=>`<option value="${esc(v)}" ${v===l._pick?'selected':''}>${esc(t)}</option>`,act=db.offerings.filter(x=>x.active!=='No');
+  return `<optgroup label="Standard services">${Object.entries(SVC).map(([v,t])=>o(v,t)).join('')}</optgroup>`
+   +OF_GRPS.map(([g,t])=>{const xs=act.filter(x=>ofGrp(x)===g).sort((a,b)=>a.id<b.id?-1:1);return xs.length?`<optgroup label="Offerings – ${esc(t)}">${xs.map(x=>o('off:'+x.id,ofFull(x))).join('')}</optgroup>`:''}).join('')
+   +((db.settings.catalog||[]).length?`<optgroup label="My service list">${(db.settings.catalog||[]).map((x,i)=>o('cat:'+i,x.name)).join('')}</optgroup>`:'')+o('other','Other – type it…')};
  const vOpts=l=>'<option value="">– no vendor / ourselves –</option>'+(l.service?vendorOptions(l.service,l.vendor_id):db.vendors.filter(v=>v.active!=='No').map(v=>`<option value="${v.id}" ${v.id===l.vendor_id?'selected':''}>${esc(v.company||v.name)}</option>`).join('')+freeOpts(l.vendor_id));
- const row=(l,i)=>`<tr data-i="${i}"><td><select data-f="_pick">${svcOpts().map(([v,t])=>`<option value="${esc(v)}" ${v===l._pick?'selected':''}>${esc(t)}</option>`).join('')}</select>${l._pick==='other'?`<input data-f="name" value="${esc(l.name)}" placeholder="Service name, e.g. Care Buddy" style="margin-top:6px"><label class="ck"><input type="checkbox" data-f="_save" ${l._save?'checked':''}> Save to my service list</label>`:''}</td>
-  <td><select data-f="uom">${allUoms().map(u=>`<option ${u===l.uom?'selected':''}>${esc(u)}</option>`).join('')}<option value="__new">+ New unit…</option></select></td>
-  <td><input data-f="qty" value="${esc(l.qty)}" inputmode="decimal"></td><td><input data-f="rate" value="${esc(l.rate)}" inputmode="decimal"></td><td class="n" data-amt><b>${inr0(lineAmt(l))}</b></td>
-  <td><select data-f="vendor_id">${vOpts(l)}</select></td><td><input data-f="vrate" value="${esc(l.vrate)}" inputmode="decimal" placeholder="–"></td><td class="n"><button type="button" class="b s d" data-rm="${i}" title="Remove">✕</button></td></tr>`;
+ const margTxt=l=>{const k=lineCost(l),a=lineAmt(l);if(isDep(l)||!k)return '';const p=(a-k)/k*100;return `<div class="m" style="color:${p<ofMinPct()-0.001?'var(--bad)':'var(--ok)'}">margin ${p.toFixed(0)}%${p<ofMinPct()-0.001?' ⚠':''}</div>`};
+ const row=(l,i)=>{const chg=isChg(l),rent=l.kind==='rent';
+  const first=chg?`<input data-f="name" value="${esc(l.name)}"><span class="tag">${CHG_K[l.kind]}</span>${l.kind==='transport'?`<div class="m">Price = vendor cost + ${inr0(buf())}, change it if needed</div>`:l.kind==='deposit'?`<div class="m">Refundable; not counted in margin</div>`:''}`
+   :`<select data-f="_pick">${pickOpts(l)}</select>${l._pick==='other'?`<input data-f="name" value="${esc(l.name)}" placeholder="Service name, e.g. Care Buddy" style="margin-top:6px"><label class="ck"><input type="checkbox" data-f="_save" ${l._save?'checked':''}> Save to my service list</label>`:''}${rent?`<div class="rentx m" style="margin-top:6px">Items <input data-f="units" value="${esc(l.units)}" inputmode="numeric" style="width:54px"> × months <input data-f="months" value="${esc(l.months)}" inputmode="numeric" style="width:54px"> <span>(minimum 1 month)</span></div>`:''}`;
+  return `<tr data-i="${i}"><td>${first}</td>
+  <td>${chg?`<span class="m">${esc(l.uom)}</span>`:`<select data-f="uom">${allUoms().map(u=>`<option ${u===l.uom?'selected':''}>${esc(u)}</option>`).join('')}<option value="__new">+ New unit…</option></select>`}</td>
+  <td><input data-f="qty" value="${esc(l.qty)}" inputmode="decimal" ${rent?'readonly':''}></td><td><input data-f="rate" value="${esc(l.rate)}" inputmode="decimal"></td><td class="n" data-amt><b>${inr0(lineAmt(l))}</b>${margTxt(l)}</td>
+  <td>${l.kind==='deposit'?'<span class="m">–</span>':`<select data-f="vendor_id">${vOpts(l)}</select>`}</td><td>${l.kind==='deposit'?'':`<input data-f="vrate" value="${esc(l.vrate)}" inputmode="decimal" placeholder="–">`}</td><td class="n"><button type="button" class="b s d" data-rm="${i}" title="Remove">✕</button></td></tr>`};
  modal(E?`Edit order ${esc(d.number)}`:'New order',`<form id="o2f"><div class="g">
  ${F.s('Customer','customer_id',d.customer_id,pool.map(c=>[c.id,c.name]),{id:'o2_c',wide:1})}
  ${F.t('Order date','date',d.date,{type:'date',req:1})}${F.t('Service starts','start_date',d.start_date,{type:'date',req:1})}
  ${F.t('Service ends (blank = ongoing)','end_date',d.end_date,{type:'date'})}${F.t('Order no.','number',d.number,{req:1})}</div>
- <h3>Services</h3><div class="tw"><table class="sm olt" id="olt"><thead><tr><th>Service</th><th>Unit</th><th>Qty</th><th>Price (₹)</th><th class="n">Amount</th><th>Vendor</th><th>Vendor price (₹)</th><th></th></tr></thead><tbody></tbody></table></div>
- <div class="bar" style="margin-top:8px"><button type="button" class="b s" id="oadd">+ Add service</button><span class="sp"></span><span id="otot"></span></div>
- <p class="hint">Not in the list? Pick <b>Other – type it…</b>, enter the name, unit, quantity and price. Tick <i>Save to my service list</i> to reuse it next time. Price is per unit; amount = quantity × price.</p>
+ <h3>Services and equipment</h3><div class="tw"><table class="sm olt" id="olt"><thead><tr><th>Service / item</th><th>Unit</th><th>Qty</th><th>Price (₹)</th><th class="n">Amount</th><th>Vendor</th><th>Vendor price (₹)</th><th></th></tr></thead><tbody></tbody></table></div>
+ <div class="bar" style="margin-top:8px"><button type="button" class="b s" id="oadd">+ Add service</button><button type="button" class="b s" id="otr">+ Transport</button><button type="button" class="b s" id="olo">+ Loading</button><button type="button" class="b s" id="ode">+ Deposit</button><span class="sp"></span><span id="otot"></span></div>
+ <div class="hint" id="ohint"></div>
+ <p class="hint">Pick an offering to fill the price and the lowest-cost vendor. Not in the list? Pick <b>Other – type it…</b>. Rent is monthly with a minimum of 1 month; the months default to the service dates (45 days = 2 months). Amount = quantity × price. Only you see the vendor price and margin.</p>
  <div class="g">${F.a('Notes','notes',d.notes)}</div>
  <div class="act">${E?'<button type="button" class="b d" id="o2del">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">${E?'Save order':'Punch order'}</button></div></form>`,
  {wide:1,mount:()=>{
   const tb=$('#olt tbody');
-  const tot=()=>{const v=sum(L,lineAmt),k=sum(L,lineCost);$('#otot').innerHTML=`Order total <b>${inr0(v)}</b> · vendor cost ${inr0(k)} · margin <b>${inr0(v-k)}</b>`};
+  const tot=()=>{const dep=sum(L.filter(isDep),lineAmt),v=sum(L,lineAmt)-dep,k=sum(L,lineCost),low=L.filter(l=>!isDep(l)&&lineCost(l)>0&&(lineAmt(l)-lineCost(l))/lineCost(l)*100<ofMinPct()-0.001).length;
+   $('#otot').innerHTML=`Order total <b>${inr0(v+dep)}</b>${dep?` (incl. refundable deposit ${inr0(dep)})`:''} · vendor cost ${inr0(k)} · margin <b>${inr0(v-k)}</b>`;
+   const rents=L.filter(l=>l.kind==='rent'),need=sum(rents,l=>rentUnits(l)*Math.min(cap(),ofN(l.rate)));
+   $('#ohint').innerHTML=(low?`⚠ ${low} line${low>1?'s are':' is'} below the ${ofMinPct()}% minimum margin. `:'')+(rents.length&&!L.some(l=>l.kind==='deposit')?`Rental lines found: add the refundable deposit (${inr0(need)}) with + Deposit.`:'');$('#ohint').className='hint'+(low?' w':'')};
   const draw=()=>{tb.innerHTML=L.map(row).join('');labelTables($('#o2f'));tot()};
-  tb.addEventListener('input',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(!tr||!t.dataset.f||t.tagName==='SELECT')return;const l=L[+tr.dataset.i];
-   l[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;tr.querySelector('[data-amt]').innerHTML=`<b>${inr0(lineAmt(l))}</b>`;tot()});
+  const upd=(tr,l)=>{tr.querySelector('[data-amt]').innerHTML=`<b>${inr0(lineAmt(l))}</b>${margTxt(l)}`;tot()};
+  tb.addEventListener('input',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(!tr||!t.dataset.f||t.tagName==='SELECT')return;const l=L[+tr.dataset.i],f=t.dataset.f;
+   l[f]=t.type==='checkbox'?t.checked:t.value;if(f==='months')l._mset=1;
+   if(l.kind==='rent'&&(f==='units'||f==='months')){l.qty=rentUnits(l)*Math.max(1,ofN(l.months)||1);tr.querySelector('[data-f=qty]').value=l.qty}
+   if(l.kind==='transport'){if(f==='rate')l._re=1;if(f==='vrate'&&!l._re){l.rate=ofN(l.vrate)?ofN(l.vrate)+buf():'';tr.querySelector('[data-f=rate]').value=l.rate}}
+   upd(tr,l)});
   tb.addEventListener('change',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(!tr||t.tagName!=='SELECT')return;const l=L[+tr.dataset.i],f=t.dataset.f;
-   if(f==='_pick'){const keepV=l.vendor_id;svcDefaults(l,t.value,C());if(keepV&&(l.service||l.name)){l.vendor_id=keepV;const r=vendorRate(vend(keepV),l.service,l.uom,l.name);if(r!==''&&r!=null)l.vrate=r}draw();return}
+   if(f==='_pick'){const keepV=l.vendor_id;svcDefaults(l,t.value,C());if(keepV&&(l.service||l.name)){l.vendor_id=keepV;const r=l.offering_id?ofVendorPrice(l.offering_id,keepV):vendorRate(vend(keepV),l.service,l.uom,l.name);if(r!==''&&r!=null)l.vrate=r}
+    // a vendor's one-time charge (set-up, fitting) is added as its own line
+    const b=l.offering_id?ofBest(l.offering_id):null;if(b&&ofN(b.row.one_time_charge)&&!L.some(x=>x.kind==='onetime'&&x._for===l.id)){L.push({...blank(),name:l.name+' – one-time charge',uom:'Item',qty:1,kind:'onetime',_for:l.id,vendor_id:b.row.vendor_id,vrate:ofN(b.row.one_time_charge),rate:ofCeil10(ofN(b.row.one_time_charge)*(1+ofMarkup()))})}
+    draw();return}
    if(f==='uom'){if(t.value==='__new'){const u=(prompt('New unit of measure (e.g. Week, Night, Km)')||'').trim();if(u){if(!allUoms().includes(u)){db.settings.uoms=[...(db.settings.uoms||[]),u];saveSettings()}l.uom=u}draw();return}l.uom=t.value;return}
-   if(f==='vendor_id'){l.vendor_id=t.value;{const r=vendorRate(vend(t.value),l.service,l.uom,l.name);if(r!==''&&r!=null)l.vrate=r}draw()}});
-  tb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){L.splice(+b.dataset.rm,1);draw()}});
+   if(f==='vendor_id'){l.vendor_id=t.value;{const r=l.offering_id?ofVendorPrice(l.offering_id,t.value):vendorRate(vend(t.value),l.service,l.uom,l.name);if(r!==''&&r!=null)l.vrate=r}if(l.kind==='transport'&&!l._re&&ofN(l.vrate))l.rate=ofN(l.vrate)+buf();draw()}});
+  tb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){const x=L.splice(+b.dataset.rm,1)[0];L=L.filter(y=>y._for!==x.id);draw()}});
   $('#oadd').onclick=()=>{L.push(newLine());draw()};
+  const mainV=()=>{const x=L.find(l=>(l.kind==='rent'||l.offering_id)&&l.vendor_id);return x?x.vendor_id:''};
+  $('#otr').onclick=()=>{L.push({...blank(),name:'Transport',uom:'Item',qty:1,kind:'transport',vendor_id:mainV()});draw()};
+  $('#olo').onclick=()=>{L.push({...blank(),name:'Loading / unloading',uom:'Item',qty:1,kind:'loading',vendor_id:mainV()});draw()};
+  $('#ode').onclick=()=>{const rents=L.filter(l=>l.kind==='rent');if(!rents.length){toast('Add a rental item first');return}
+   const amt=sum(rents,l=>rentUnits(l)*Math.min(cap(),ofN(l.rate)));L=L.filter(l=>l.kind!=='deposit');L.push({...blank(),name:'Refundable deposit (equipment)',uom:'Item',qty:1,rate:amt,kind:'deposit'});draw()};
   draw();
+  const refreshMonths=()=>{L.filter(l=>l.kind==='rent').forEach(l=>{const o=offer(l.offering_id);if(o&&!l._mset){l.months=ofRentMonths(o);l.qty=rentUnits(l)*l.months}});draw()};
+  $('#o2f').start_date.addEventListener('change',refreshMonths);$('#o2f').end_date.addEventListener('change',refreshMonths);
   $('#o2f').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
    if(!L.length){toast('Add at least one service');return}
    if(L.some(l=>!String(l.name||'').trim())){toast('Type a name for each manual service');return}
    if(f.end_date&&f.end_date<f.start_date){toast('Service end is before start');return}
    save('orders',{...d,...f,id:d.id});
    let cat=[...(db.settings.catalog||[])],ch=false;
-   L.forEach(l=>{const nm=String(l.name).trim();if(l._save&&!l.service&&!cat.some(x=>x.name.toLowerCase()===nm.toLowerCase())){cat.push({name:nm,uom:l.uom,rate:l.rate,vrate:l.vrate});ch=true}
-    const {_pick,_save,...r}=l;save('order_lines',{...r,name:nm,order_id:d.id})});
+   L.forEach(l=>{const nm=String(l.name).trim();if(l._save&&!l.service&&!l.offering_id&&!cat.some(x=>x.name.toLowerCase()===nm.toLowerCase())){cat.push({name:nm,uom:l.uom,rate:l.rate,vrate:l.vrate});ch=true}
+    const {_pick,_save,_re,_for,_mset,...r}=l;save('order_lines',{...r,name:nm,order_id:d.id})});
    orig.forEach(id=>{if(!L.some(l=>l.id===id))remove('order_lines',id)});
    if(ch){db.settings.catalog=cat;saveSettings()}
    closeModal();render();viewOrder(d.id);toast(E?'Order saved':'Order punched')};
   const dl=$('#o2del');if(dl)dl.onclick=()=>{if(db.invoices.some(i=>i.order_id===d.id)){toast('This order has invoices – close it instead');return}
-   confirmDo('Delete this order?',()=>{oLines(d.id).forEach(l=>remove('order_lines',l.id));remove('orders',d.id);closeModal();render()})}}})}
+   confirmDo('Delete this order?',()=>{oLines(d.id).forEach(l=>{db.returns.filter(r=>r.line_id===l.id).forEach(r=>remove('returns',r.id));remove('order_lines',l.id)});db.vendor_orders.filter(p=>p.order_id===d.id).forEach(p=>remove('vendor_orders',p.id));remove('orders',d.id);closeModal();render()})}}})}
 // vendor payout split for one order: each invoice line carries its vendor and vendor price
 function orderVendors(o){const m={};const g=v=>m[v]||(m[v]={pay:0,paid:0});
  db.invoices.filter(i=>i.order_id===o.id).forEach(i=>{const L=invLines(i);
@@ -802,12 +851,245 @@ function viewOrder(id){const o=ord(id);if(!o)return;const c=cust(o.customer_id)|
  modal(`${esc(o.number)} · ${esc(c.name||'')}`,`<div class="chips2"><span><small>Status</small><b><span class="tag ${ordTag(k)}" style="margin:0">${k}</span></b></span><span><small>Service</small><b>${fmtD(o.start_date||o.date)} – ${o.end_date?fmtD(o.end_date):'ongoing'}</b></span><span><small>Duration</small><b>${ordDur(o)}</b></span><span><small>Balance due</small><b style="color:${m.bal>0?'var(--bad)':'inherit'}">${inr0(m.bal)}</b></span></div>
  <div class="bar" style="margin:10px 0"><button class="b p s" data-act="newInv" data-o="${id}">+ Create invoice</button>${lastOpen?`<button class="b s" data-act="payIn" data-id="${lastOpen.id}" data-inv="1">+ Customer payment</button>`:''}<button class="b s" data-act="editOrder" data-id="${id}">Edit order</button><button class="b s" data-act="openCust" data-id="${c.id}">Customer</button>${o.closed==='Yes'?`<button class="b s" data-act="ordClose" data-id="${id}" data-v="">Reopen</button>`:`<button class="b s d" data-act="ordClose" data-id="${id}" data-v="Yes">Close order</button>`}</div>
  <h3>Services</h3><div class="tw"><table class="sm"><tr><th>Service</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th><th>Vendor</th><th class="n">Vendor price</th><th class="n">Vendor cost</th></tr>
- ${L.map(l=>{const v=vend(l.vendor_id);return `<tr><td>${esc(l.name)}</td><td class="n">${l.qty} ${esc(l.uom)}</td><td class="n">${inr(l.rate)}</td><td class="n"><b>${inr(lineAmt(l))}</b></td><td>${esc(v?(v.company||v.name):'–')}</td><td class="n">${l.vrate===''?'–':inr(l.vrate)}</td><td class="n">${inr(lineCost(l))}</td></tr>`}).join('')||'<tr><td colspan="7" class="m">No services.</td></tr>'}
+ ${L.map(l=>{const v=vend(l.vendor_id);return `<tr><td>${esc(l.name)}${CHG_K[l.kind]?` <span class="tag">${CHG_K[l.kind]}</span>`:''}${l.kind==='rent'?`<div class="m">${rentUnits(l)} item${rentUnits(l)>1?'s':''} × ${Math.max(1,ofN(l.months)||1)} month${Math.max(1,ofN(l.months)||1)>1?'s':''}</div>`:''}</td><td class="n">${l.qty} ${esc(l.uom)}</td><td class="n">${inr(l.rate)}</td><td class="n"><b>${inr(lineAmt(l))}</b></td><td>${esc(v?(v.company||v.name):'–')}</td><td class="n">${l.vrate===''?'–':inr(l.vrate)}</td><td class="n">${inr(lineCost(l))}</td></tr>`}).join('')||'<tr><td colspan="7" class="m">No services.</td></tr>'}
  <tr class="tot"><td colspan="3">Total</td><td class="n">${inr(m.value)}</td><td></td><td></td><td class="n">${inr(m.cost)}</td></tr></table></div>
- <div class="grid" style="margin-top:12px"><div class="kpi"><small>Order value</small><b>${inr0(m.value)}</b></div><div class="kpi"><small>Invoiced</small><b>${inr0(m.invoiced)}</b></div><div class="kpi"><small>Received</small><b>${inr0(m.received)}</b></div><div class="kpi"><small>Planned margin</small><b>${inr0(m.value-m.cost)}</b></div></div>
+ <div class="grid" style="margin-top:12px"><div class="kpi"><small>Order value</small><b>${inr0(m.value)}</b></div><div class="kpi"><small>Invoiced</small><b>${inr0(m.invoiced)}</b></div><div class="kpi"><small>Received</small><b>${inr0(m.received)}</b></div><div class="kpi"><small>Planned margin</small><b>${inr0(m.value-m.dep-m.cost)}</b></div></div>
+ ${rentPanel(o)}
  <h3>Invoices</h3>${invs.length?`<div class="tw"><table class="sm"><tr><th>No.</th><th>Period</th><th class="n">Amount</th><th class="n">Paid</th><th>Status</th><th></th></tr>${invs.map(i=>{const [st,kk]=invStatus(i);return `<tr><td>${esc(i.number)}<div class="m">${fmtD(i.date)}</div></td><td>${fmtD(i.period_from)}–${fmtD(i.period_to)}</td><td class="n">${inr(i.amount)}</td><td class="n">${inr(invPaid(i.id))}</td><td><span class="tag ${kk}">${st}</span></td><td class="n"><button class="b s" data-act="viewInv" data-id="${i.id}">View</button></td></tr>`}).join('')}</table></div>`:'<p class="m">No invoice yet. Use + Create invoice when you are ready.</p>'}
+ <h3>Vendor orders</h3>${(()=>{const ps=db.vendor_orders.filter(p=>p.order_id===o.id);return (ps.length?`<div class="tw"><table class="sm"><tr><th>No.</th><th>Vendor</th><th>Status</th><th class="n">Total (ex-GST)</th><th></th></tr>${ps.map(p=>{const v=vend(p.vendor_id)||{};return `<tr><td>${esc(p.number)}</td><td>${esc(v.company||v.name||'')}</td><td><span class="tag ${p.status==='Delivered'||p.status==='Closed'?'g':'w'}">${p.status}</span></td><td class="n">${inr(p.total)}</td><td class="n"><button class="b s" data-act="poView" data-id="${p.id}">Open</button></td></tr>`}).join('')}</table></div>`:'<p class="m">No vendor order yet.</p>')+`<div class="bar"><button class="b s p" data-act="poMake" data-id="${o.id}">+ Create vendor orders</button><span class="m">One purchase order per vendor, from the lines above.</span></div>`})()}
  <h3>Vendor payout split</h3>${Object.keys(vs).length?`<div class="tw"><table class="sm"><tr><th>Vendor</th><th class="n">Payable (invoiced work)</th><th class="n">Paid</th><th class="n">Balance</th><th></th></tr>${Object.entries(vs).map(([vid,x])=>{const v=vend(vid),inv1=invs.find(i=>(invLines(i)||[]).some(l=>l.vendor_id===vid))||invs[0];return `<tr><td>${esc(v?(v.company||v.name):vid)}</td><td class="n">${inr(x.pay)}</td><td class="n">${inr(x.paid)}</td><td class="n"><b>${inr(x.pay-x.paid)}</b></td><td class="n">${inv1&&x.pay-x.paid>0.005?`<button class="b s" data-act="payOutV" data-id="${inv1.id}" data-v="${vid}">Pay</button>`:''}</td></tr>`}).join('')}</table></div>`:'<p class="m">Vendor payable appears once an invoice is raised for this order.</p>'}
  ${o.notes?`<p class="m">📝 ${esc(o.notes)}</p>`:''}`,{wide:1})}
+
+/* ============ OFFERINGS (product catalogue: care services, equipment rent and sale) ============
+   The catalogue lives in its own Google Sheet (tab "offerings"). Vendor prices live in the master Sheet's
+   vendor_offerings tab, linked by offering_id. Only the office sees vendor prices and margins; the care team gets names and photos. */
+const ofN=x=>{const n=parseFloat(x);return isFinite(n)?n:0};
+const ofGrp=o=>/^rent/i.test(o.mode)?'Rent':/^sale/i.test(o.mode)?'Sale':/^care/i.test(o.section)?'Care':'Therapy';
+const OF_GRPS=[['Care','Care services'],['Therapy','Physio & speech'],['Rent','Equipment on rent'],['Sale','Equipment for sale']];
+const offer=id=>db.offerings.find(o=>o.id===id);
+const ofVO=id=>db.vendor_offerings.filter(v=>v.offering_id===id);
+const ofCeil10=x=>Math.ceil(Math.round(x*100)/100/10)*10;
+const ofMinPct=()=>ofN(db.settings.minMarginPct)||15;
+const ofMarkup=()=>(ofN(db.settings.markupPct)||15)/100;
+// newest price per vendor that is already valid, rows marked CHECK are never used
+function ofPrices(id){const t=today(),by={};
+ ofVO(id).filter(v=>v.price!==''&&ofN(v.price)>0&&!String(v.check_flag||'').trim()&&(!v.valid_from||v.valid_from<=t)).forEach(v=>{const c=by[v.vendor_id];if(!c||String(v.valid_from||'')>=String(c.valid_from||''))by[v.vendor_id]=v});
+ return Object.values(by).sort((a,b)=>ofN(a.price)-ofN(b.price))}
+function ofBest(id){const r=ofPrices(id)[0];return r?{row:r,vendor:vend(r.vendor_id),price:ofN(r.price)}:null}
+function ofVendorPrice(id,vid){const r=ofPrices(id).find(x=>x.vendor_id===vid);return r?ofN(r.price):''}
+const ofCost=o=>{const b=ofBest(o.id);return b?b.price:ofN(o.selected_vendor_price)};
+const ofSuggest=o=>{const c=ofCost(o);return c>0?Math.max(ofCeil10(c*(1+ofMarkup())),ofN(o.floor_price)):0};
+function ofMargin(o){const c=ofCost(o),p=ofN(o.swayam_price),m=p-c;return {cost:c,price:p,rs:m,pct:c>0?m/c*100:null}}
+const ofIsCheck=o=>/check/i.test(o.notes||'')||/weekly/i.test(o.mode||'')||!ofN(o.swayam_price);
+function ofFlags(o){const f=[],m=ofMargin(o);
+ if(ofIsCheck(o))f.push(['Check','w']);
+ if(!m.cost&&ofN(o.swayam_price))f.push(['No vendor price','w']);
+ if(m.cost&&m.price&&m.pct<ofMinPct()-0.001)f.push(['Margin below '+ofMinPct()+'%','r']);
+ if(ofN(o.floor_price)&&m.price&&m.price<ofN(o.floor_price))f.push(['Below floor','r']);
+ return f}
+function ofPriceTxt(o){const s=o.short_term_price,l=o.long_term_price;
+ if(s!==''&&l!==''&&(ofN(s)||ofN(l)))return `${inr0(s)} short<br>${inr0(l)} long`;
+ return ofN(o.swayam_price)?inr0(o.swayam_price):'<span class="m">–</span>'}
+const ofUnitTxt=o=>/^rent/i.test(o.mode)?'per month':/^sale/i.test(o.mode)?'each':'per '+String(o.unit||'unit').toLowerCase();
+const ofImgId=u=>{const m=String(u||'').match(/\/d\/([\w-]{10,})|[?&]id=([\w-]{10,})/);return m?(m[1]||m[2]):''};
+let ofReady=false,ofLoading=false;
+// all catalogue photos arrive in one request and are cached, instead of one request per photo
+function ofPreload(){if(ofReady||ofLoading||store.mode!=='sheet'||!db.offerings.some(o=>o.image_url))return;ofLoading=true;
+ remote('offerImgs').then(j=>{Object.assign(fileCache,j.imgs||{});ofReady=true;ofLoading=false;if(tab==='offerings')render()}).catch(()=>{ofLoading=false;ofReady=true})}
+function ofAfterRender(){if(tab==='offerings')ofPreload()}
+function ofImg(o,cls){const id=ofImgId(o.image_url),ini=esc(String(o.name||'?').trim().slice(0,1).toUpperCase());
+ if(id&&fileCache[id])return `<span class="oimg ${cls||''}"><img src="${fileCache[id]}" alt=""></span>`;
+ if(/^https:\/\//.test(o.image_url||'')&&!id)return `<span class="oimg ${cls||''}"><img src="${esc(o.image_url)}" alt=""></span>`;
+ return `<span class="oimg ph ${cls||''}">${ini}</span>`}
+const ofFull=o=>o.category&&o.category!==o.name&&ofGrp(o)!=='Care'&&ofGrp(o)!=='Therapy'?`${o.category} – ${o.name}`:o.name;
+let ofUI={g:'All',q:'',f:''};
+function rOfferings(){
+ if(isCareTeam())return rOfferGallery();
+ const all=db.offerings.filter(o=>o.active!=='No'),q=ofUI.q.toLowerCase();
+ const list=all.filter(o=>(ofUI.g==='All'||ofGrp(o)===ofUI.g)&&(!q||[o.name,o.category,o.section,o.notes].join(' ').toLowerCase().includes(q))&&(!ofUI.f||ofFlags(o).length)).sort((a,b)=>a.id<b.id?-1:1);
+ const cnt=g=>all.filter(o=>g==='All'||ofGrp(o)===g).length,bad=all.filter(o=>ofFlags(o).length).length;
+ if(!all.length){$('#view').innerHTML=`<h2>Price list</h2><div class="card"><h4>No offerings loaded</h4><p class="m">The catalogue is read from the Product Offerings Google Sheet (tab <b>offerings</b>). Check that the script's Google account can open it, that script version ${NEED_VER} is deployed, then reopen the app. You can also add offerings by hand.</p><div class="row"><button class="b p" data-act="ofEdit">+ Add offering</button></div></div>`;return}
+ $('#view').innerHTML=`<h2>Price list <span class="m">(${list.length} of ${all.length})</span></h2>
+ <p class="m" style="margin-top:-4px">Swayam price against the lowest vendor price (ex-GST). Margin is on vendor cost; the minimum is ${ofMinPct()}%. Only you see vendor prices and margins; the care team sees names and photos.</p>
+ <div class="bar"><div class="seg">${[['All','All'],...OF_GRPS].map(([k,l])=>`<button class="${ofUI.g===k?'on':''}" data-act="ofSeg" data-g="${k}">${l} <span class="m">${cnt(k)}</span></button>`).join('')}</div>
+ <input id="ofq" placeholder="Search…" value="${esc(ofUI.q)}"><label class="ck" style="margin:0"><input type="checkbox" id="off" ${ofUI.f?'checked':''}> Needs attention (${bad})</label><span class="sp"></span>
+ <button class="b s" data-act="ofRules">Pricing rules</button><button class="b s" data-act="ofCsv">⬇ CSV</button><button class="b s" data-act="ofPdf">⬇ Customer price list (PDF)</button><button class="b p" data-act="ofEdit">+ Add offering</button></div>
+ <div class="tw"><table><tr><th></th><th>Offering</th><th>Unit</th><th class="n">Swayam price</th><th class="n">Vendor price</th><th>Vendor</th><th class="n">Margin</th><th></th></tr>
+ ${list.map(o=>{const m=ofMargin(o),b=ofBest(o.id),fl=ofFlags(o);return `<tr><td>${ofImg(o)}</td><td><b>${esc(ofFull(o))}</b><div class="m">${esc(o.section)}${o.category&&o.category!==o.section?' · '+esc(o.category):''}${o.min_period?' · min '+esc(o.min_period):''}</div>${fl.map(([t,k])=>`<span class="tag ${k}">${esc(t)}</span>`).join('')}</td>
+  <td>${esc(ofUnitTxt(o))}</td><td class="n"><b>${ofPriceTxt(o)}</b>${ofN(o.floor_price)?`<div class="m">floor ${inr0(o.floor_price)}</div>`:''}</td>
+  <td class="n">${m.cost?inr0(m.cost):'<span class="m">–</span>'}${b&&b.row.one_time_charge?`<div class="m">+${inr0(b.row.one_time_charge)} one-time</div>`:''}</td><td>${b?esc(b.vendor?(b.vendor.company||b.vendor.name):b.row.vendor_id):(m.cost?'<span class="m">baseline</span>':'')}${ofPrices(o.id).length>1?`<div class="m">${ofPrices(o.id).length} vendors</div>`:''}</td>
+  <td class="n">${m.cost&&m.price?`${inr0(m.rs)}<div class="m" style="color:${m.pct<ofMinPct()?'var(--bad)':'var(--ok)'}">${m.pct.toFixed(1)}%</div>`:'<span class="m">–</span>'}</td>
+  <td class="n"><button class="b s" data-act="ofEdit" data-id="${o.id}">Edit</button></td></tr>`}).join('')||'<tr><td colspan="8" class="m">Nothing matches.</td></tr>'}</table></div>`;
+ $('#ofq').oninput=e=>{ofUI.q=e.target.value;const p=e.target.selectionStart;rOfferings();const n=$('#ofq');n.focus();n.setSelectionRange(p,p)};
+ $('#off').onchange=e=>{ofUI.f=e.target.checked?'1':'';rOfferings()}}
+// care team view: names and photos only
+function rOfferGallery(){const all=db.offerings.filter(o=>o.active!=='No'),q=ofUI.q.toLowerCase();
+ const list=all.filter(o=>(ofUI.g==='All'||ofGrp(o)===ofUI.g)&&(!q||[o.name,o.category].join(' ').toLowerCase().includes(q)));
+ $('#view').innerHTML=`<h2>Products &amp; services</h2><div class="bar"><div class="seg">${[['All','All'],...OF_GRPS].map(([k,l])=>`<button class="${ofUI.g===k?'on':''}" data-act="ofSeg" data-g="${k}">${l}</button>`).join('')}</div><input id="ofq" placeholder="Search…" value="${esc(ofUI.q)}"></div>
+ <div class="ogal">${list.map(o=>`<div class="ocard">${ofImg(o,'big')}<b>${esc(ofFull(o))}</b><div class="m">${esc(o.section)}</div></div>`).join('')||'<p class="m">Nothing to show yet.</p>'}</div>`;
+ $('#ofq').oninput=e=>{ofUI.q=e.target.value;const p=e.target.selectionStart;rOfferGallery();const n=$('#ofq');n.focus();n.setSelectionRange(p,p)}}
+// keep the stored selected vendor / price / margin columns of the Offerings sheet in step with the vendor prices
+function ofSync(o){const b=ofBest(o.id),m=ofMargin({...o,selected_vendor_price:b?b.price:o.selected_vendor_price});
+ return {...o,selected_vendor_id:b?b.row.vendor_id:o.selected_vendor_id,selected_vendor_price:b?b.price:o.selected_vendor_price,vendor_gst_pct:b?b.row.gst_pct:o.vendor_gst_pct,margin_rs:m.cost&&m.price?Math.round(m.rs):'',margin_pct:m.cost&&m.price?Math.round(m.pct*10)/1000:''}}
+function ofApplySuggest(id){const o=offer(id);if(!o)return;const s=ofSuggest(o);if(!s){toast('No vendor price to base it on');return}
+ save('offerings',ofSync({...o,swayam_price:s,floor_price:ofN(o.floor_price)||s}));render();toast('Price set to '+inr0(s))}
+function ofRules(){const S=db.settings;
+ modal('Pricing rules',`<form id="ofrf"><div class="g">${F.t('Markup on vendor cost (%)','markupPct',S.markupPct??15,{inp:1})}${F.t('Minimum margin on cost (%)','minMarginPct',S.minMarginPct??15,{inp:1})}${F.t('Transport buffer on vendor cost (₹)','transportBuffer',S.transportBuffer??200,{inp:1})}${F.t('Deposit cap per item (₹)','depositCap',S.depositCap??1500,{inp:1})}</div>
+ <p class="hint">Equipment price = lowest vendor price (ex-GST) × (1 + markup), rounded up to the next ₹10. Deposit per item = the lower of the cap and one month's rent. Transport price = vendor cost + buffer.</p>
+ <div class="act"><button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{$('#ofrf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);db.settings={...db.settings,markupPct:ofN(f.markupPct),minMarginPct:ofN(f.minMarginPct),transportBuffer:ofN(f.transportBuffer),depositCap:ofN(f.depositCap)};saveSettings();closeModal();render();toast('Saved')}}})}
+function ofNextId(mode){const g=/^rent/i.test(mode)?'R':/^sale/i.test(mode)?'S':'C',mx=Math.max(0,...db.offerings.filter(o=>o.id[0]===g).map(o=>parseInt(o.id.slice(1),10)||0));return g+String(mx+1).padStart(3,'0')}
+function offeringForm(id){
+ const E=id?offer(id):null,d=E||{id:'',section:'Equipment',category:'',name:'',mode:'Rent',unit:'Month',min_period:'1 month',swayam_price:'',floor_price:'',markup_pct:'',selected_vendor_id:'',selected_vendor_price:'',margin_rs:'',margin_pct:'',vendor_gst_pct:'',notes:'',active:'Yes',short_term_price:'',long_term_price:'',image_url:''};
+ const secs=[...new Set(['Care','Care - nursing procedures','Physio','Speech','Equipment',...db.offerings.map(o=>o.section)])],cats=[...new Set(db.offerings.map(o=>o.category))].filter(Boolean);
+ const vps=E?ofVO(E.id):[];
+ modal(E?'Edit offering':'New offering',`<form id="off2"><div class="g">
+ ${F.t('Name','name',d.name,{req:1,wide:1})}${F.s('Section','section',d.section,secs)}${F.t('Category','category',d.category,{ph:'e.g. Hospital bed'})}
+ ${F.s('Type','mode',d.mode,['Service','Rent','Sale','Rent (weekly)'])}${F.t('Unit','unit',d.unit,{ph:'12 hr shift, Month, Each…'})}${F.t('Minimum period','min_period',d.min_period,{ph:'1 month'})}
+ ${F.t('Swayam price (₹)','swayam_price',d.swayam_price,{inp:1})}${F.t('Floor price (₹, never go below)','floor_price',d.floor_price,{inp:1})}
+ ${F.t('Short-term price (₹, under 15 days)','short_term_price',d.short_term_price,{inp:1})}${F.t('Long-term price (₹)','long_term_price',d.long_term_price,{inp:1})}
+ ${F.t('Photo link (Google Drive or https)','image_url',d.image_url,{wide:1})}${F.s('Active','active',d.active||'Yes',['Yes','No'])}${F.a('Notes','notes',d.notes)}</div>
+ ${E?`<h3>Vendor prices <span class="m">(ex-GST, in the master Sheet)</span></h3><div class="tw"><table class="sm"><tr><th>Vendor</th><th class="n">Price</th><th class="n">GST</th><th class="n">One-time</th><th>Valid from</th><th></th></tr>
+ ${vps.map(v=>{const x=vend(v.vendor_id);return `<tr><td>${esc(x?(x.company||x.name):v.vendor_id)}${String(v.check_flag||'').trim()?' <span class="tag w">CHECK</span>':''}<div class="m">${esc(v.source||'')}</div></td><td class="n">${v.price===''?'–':inr0(v.price)}</td><td class="n">${v.gst_pct===''?'–':Math.round(ofN(v.gst_pct)*100)+'%'}</td><td class="n">${ofN(v.one_time_charge)?inr0(v.one_time_charge):'–'}</td><td>${fmtD(v.valid_from)}</td><td class="n"><button type="button" class="b s" data-act="ofVP" data-o="${E.id}" data-id="${v.id}">Edit</button></td></tr>`}).join('')||'<tr><td colspan="6" class="m">No vendor price yet.</td></tr>'}</table></div>
+ <div class="bar" style="margin-top:6px"><button type="button" class="b s" data-act="ofVP" data-o="${E.id}">+ Vendor price</button><span class="sp"></span>${ofSuggest(E)?`<span class="m">Suggested Swayam price ${inr0(ofSuggest(E))}</span><button type="button" class="b s" data-act="ofSuggest" data-id="${E.id}">Apply</button>`:''}</div>`:'<p class="hint">Save the offering first, then add vendor prices.</p>'}
+ <datalist id="ofcats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+ <div class="act">${E?'<button type="button" class="b d" id="ofdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {wide:1,mount:()=>{$('#off2').category.setAttribute('list','ofcats');
+  $('#off2').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);
+   const row=ofSync({...d,...f,id:d.id||ofNextId(f.mode)});
+   if(ofN(row.floor_price)&&ofN(row.swayam_price)&&ofN(row.swayam_price)<ofN(row.floor_price)){toast('Swayam price is below the floor price');return}
+   save('offerings',row);closeModal();render();toast('Saved')};
+  const dl=$('#ofdel');if(dl)dl.onclick=()=>{if(db.order_lines.some(l=>l.offering_id===d.id)){toast('Used in orders – mark it inactive instead');return}
+   confirmDo('Delete this offering and its vendor prices?',()=>{ofVO(d.id).forEach(v=>remove('vendor_offerings',v.id));remove('offerings',d.id);closeModal();render()})}}})}
+function vendorPriceForm(oid,vid){const o=offer(oid);if(!o)return;
+ const E=vid?db.vendor_offerings.find(x=>x.id===vid):null,d=E||{id:uid(),vendor_id:'',service:ofGrp(o)==='Care'||ofGrp(o)==='Therapy'?'':'EQUIP',name:ofFull(o),uom:o.unit,price:'',notes:'',offering_id:oid,gst_pct:'',one_time_charge:'',valid_from:today(),check_flag:'',source:''};
+ modal(E?'Edit vendor price':'New vendor price',`<form id="vpf"><p class="m">${esc(ofFull(o))}</p><div class="g">
+ ${F.s('Vendor','vendor_id',d.vendor_id,[['','– choose –'],...db.vendors.filter(v=>v.active!=='No').map(v=>[v.id,v.company||v.name])])}${F.t('Price ex-GST (₹)','price',d.price,{inp:1,req:1})}
+ ${F.t('Vendor GST (e.g. 0.18)','gst_pct',d.gst_pct,{inp:1})}${F.t('One-time charge (₹)','one_time_charge',d.one_time_charge,{inp:1})}${F.t('Valid from','valid_from',d.valid_from,{type:'date'})}${F.t('Source','source',d.source,{ph:'Rate card, quote…'})}
+ ${F.s('Use this price?','check_flag',String(d.check_flag||'').trim()?'CHECK':'',[['','Yes'],['CHECK','No – flagged to check']])}${F.a('Notes','notes',d.notes)}</div>
+ <div class="act">${E?'<button type="button" class="b d" id="vpdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{$('#vpf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target);if(!f.vendor_id){toast('Choose the vendor');return}
+   save('vendor_offerings',{...d,...f,id:d.id,offering_id:oid,price:ofN(f.price)});save('offerings',ofSync(offer(oid)));closeModal();render();offeringForm(oid)};
+  const dl=$('#vpdel');if(dl)dl.onclick=()=>confirmDo('Delete this vendor price?',()=>{remove('vendor_offerings',d.id);save('offerings',ofSync(offer(oid)));closeModal();render();offeringForm(oid)})}})}
+function ofCsv(){const q=x=>{const t=String(x??'');return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+ const H=['ID','Section','Category','Name','Type','Unit','Minimum period','Swayam price','Short-term price','Long-term price','Floor price','Vendor','Vendor price (ex-GST)','Vendor GST','One-time charge','Margin Rs','Margin % on cost','Notes'];
+ const rows=db.offerings.filter(o=>o.active!=='No').sort((a,b)=>a.id<b.id?-1:1).map(o=>{const m=ofMargin(o),b=ofBest(o.id);return [o.id,o.section,o.category,o.name,o.mode,o.unit,o.min_period,o.swayam_price,o.short_term_price,o.long_term_price,o.floor_price,b&&b.vendor?(b.vendor.company||b.vendor.name):'',m.cost||'',b?b.row.gst_pct:'',b?b.row.one_time_charge:'',m.cost&&m.price?m.rs:'',m.cost&&m.price?m.pct.toFixed(1):'',o.notes]});
+ const csv=[H,...rows].map(a=>a.map(q).join(',')).join('\r\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download=`price-list-${today()}.csv`;a.click();toast(rows.length+' rows downloaded. Open the file in Excel.')}
+// customer price list: Swayam prices only, no vendor names or margins
+function ofListHTML(){const S=db.settings,A=db.assets||{},all=db.offerings.filter(o=>o.active!=='No'&&ofN(o.swayam_price)>0&&!/weekly/i.test(o.mode)&&!/check/i.test(o.notes||''));
+ const by=g=>all.filter(o=>ofGrp(o)===g).sort((a,b)=>a.id<b.id?-1:1);
+ const tbl=(rows,rent)=>`<table class="it" style="margin-bottom:10px"><tr><th style="width:62px"></th><th>Item</th><th class="n" style="width:130px">${rent?'Rent per month':'Price'}</th></tr>${rows.map(o=>`<tr style="page-break-inside:avoid"><td>${ofImg(o,'pdf')}</td><td><b>${esc(ofFull(o))}</b>${o.unit&&!rent&&ofGrp(o)!=='Sale'?`<div style="color:#555;font-size:11px">${esc(ofUnitTxt(o))}</div>`:''}</td><td class="n"><b>${ofPriceTxt(o).replace(/<br>/g,' / ')}</b>${rent?'':ofGrp(o)==='Sale'?'':''}</td></tr>`).join('')}</table>`;
+ const sec=(t,rows,rent)=>rows.length?`<h3 style="margin:14px 20px 6px">${t}</h3><div style="padding:0 20px">${tbl(rows,rent)}</div>`:'';
+ const care=by('Care'),ther=by('Therapy'),physio=ther.filter(o=>/physio/i.test(o.section)),speech=ther.filter(o=>/speech/i.test(o.section)),oth=ther.filter(o=>!physio.includes(o)&&!speech.includes(o));
+ return `<div class="paper" style="min-height:1000px"><div class="hd"><div class="brand">${A.logo?`<img src="${A.logo}" alt="">`:''}<div><b>${esc(S.company)}</b>${S.address?`<div>${esc(S.address).replace(/\n/g,'<br>')}</div>`:''}${S.contact?`<div>${esc(S.contact)}</div>`:''}</div></div><div class="ti"><h1>PRICE LIST</h1><div>${fmtD(today())}</div></div></div>
+ <p style="padding:6px 20px;color:#444">Home care, nursing and medical equipment for seniors. All prices in rupees. No GST is charged.</p>
+ ${sec('Home care and nursing',care)}${sec('Physiotherapy',physio)}${sec('Speech therapy',speech)}${sec('Other services',oth)}
+ <h3 style="margin:14px 20px 6px">ECG / EEG at home</h3><p style="padding:0 20px;margin:0 0 8px">Available at your home. Price on request.</p>
+ ${sec('Medical equipment on rent',by('Rent'),true)}${sec('Medical equipment for sale',by('Sale'))}
+ <div style="padding:10px 20px;color:#444;font-size:11.5px;border-top:1px solid #bbb;margin-top:12px"><b>Notes</b><br>• Rental is charged monthly with a minimum of 1 month, even if returned earlier. A refundable deposit applies (the lower of ₹${inr0(db.settings.depositCap||1500).replace('₹','')} or one month's rent per item); it is refunded or adjusted against the last invoice once dues are clear.<br>• Transport and loading are charged extra, at actuals.<br>• Medicine delivery and lab tests at home are also available. Ask us.<br>• Prices may change; the price on your order applies.</div></div>`}
+async function ofPdf(){if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}
+ const n=db.offerings.filter(o=>o.active!=='No').length;if(!n){toast('No offerings yet');return}
+ toast('Preparing price list…');if(!ofReady&&store.mode==='sheet'){try{const j=await remote('offerImgs');Object.assign(fileCache,j.imgs||{});ofReady=true}catch(e){}}
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';host.innerHTML=ofListHTML();document.body.appendChild(host);
+ try{await new Promise(r=>setTimeout(r,300));const w=html2pdf().set({margin:[8,0,8,0],filename:`Swayam-price-list-${today()}.pdf`,image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,x:0,y:0,width:794,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:'tr'}}).from(host.firstElementChild);await w.save();toast('Price list downloaded')}
+ catch(e){toast('PDF failed: '+e.message)}finally{setTimeout(()=>host.remove(),20000)}}
+
+/* ============ RENTALS, RETURNS, VENDOR ORDERS (purchase orders), RENEWAL REMINDERS ============ */
+const CHG_K={transport:'Transport',loading:'Loading',deposit:'Deposit',onetime:'One-time charge'};
+const isChg=l=>!!CHG_K[l.kind];
+const isDep=l=>l.kind==='deposit'||l.kind==='depadj';
+const addMonthsISO=(s,n)=>{const d=parseD(s),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return iso(d)};
+const rentUnits=l=>Math.max(1,ofN(l.units)||1);
+const retOf=lid=>db.returns.filter(r=>r.line_id===lid).sort((a,b)=>a.date<b.date?-1:1);
+const heldQty=l=>Math.max(0,rentUnits(l)-sum(retOf(l.id),r=>r.qty));
+// the rental period always covers at least one month, even when the equipment comes back earlier
+const rentThrough=(o,l)=>addDays(addMonthsISO(o.start_date||o.date,Math.max(1,ofN(l.months)||1)),-1);
+const depHeld=oid=>sum(oLines(oid).filter(l=>l.kind==='deposit'),lineAmt)+sum(db.invoices.filter(i=>i.order_id===oid).flatMap(i=>invLines(i)||[]).filter(l=>l.kind==='depadj'),lineAmt);
+function returnForm(lid,eid){const l=db.order_lines.find(x=>x.id===lid);if(!l)return;const o=ord(l.order_id),E=eid?db.returns.find(r=>r.id===eid):null;
+ const others=sum(retOf(lid).filter(r=>!E||r.id!==E.id),r=>r.qty),room=rentUnits(l)-others;
+ if(!E&&room<=0){toast('Everything on this line is already returned');return}
+ const d=E||{id:uid(),order_id:l.order_id,line_id:lid,date:today(),qty:room,balance:'',source:'Customer',note:'',deposit:'Held'};
+ modal(E?'Edit return':'Record return',`<form id="rtf"><p class="m"><b>${esc(l.name)}</b> · ${rentUnits(l)} item${rentUnits(l)>1?'s':''} on rent · rental period to ${fmtD(rentThrough(o,l))}</p><div class="g">
+ ${F.t('Date returned','date',d.date,{type:'date',req:1})}${F.t('Quantity returned','qty',d.qty,{inp:1,req:1,id:'rt_q'})}
+ ${F.s('Reported by','source',d.source,['Customer','Vendor','Swayam'])}${F.s('Deposit','deposit',d.deposit||'Held',['Held','Refund due','Refunded','Adjusted against last invoice'])}
+ ${F.a('Note (from customer or vendor)','note',d.note)}</div><p class="hint" id="rt_h"></p>
+ <div class="act">${E?'<button type="button" class="b d" id="rtdel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">Save</button></div></form>`,
+ {mount:()=>{const h=()=>{const q=ofN($('#rt_q').value),b=Math.max(0,room-q);$('#rt_h').innerHTML=`Balance with the customer after this return: <b>${b}</b> of ${rentUnits(l)}. Rent already covers the full minimum month${depHeld(o.id)>0?`; deposit held ${inr0(depHeld(o.id))}: refund it or adjust it against the last invoice once dues are clear`:''}.`};
+  $('#rt_q').oninput=h;h();
+  $('#rtf').onsubmit=e=>{e.preventDefault();const f=fdata(e.target),q=ofN(f.qty);if(q<=0||q>room){toast('Quantity must be between 1 and '+room);return}
+   save('returns',{...d,...f,id:d.id,qty:q,balance:Math.max(0,room-q)});closeModal();render();viewOrder(o.id);toast('Return saved')};
+  const dl=$('#rtdel');if(dl)dl.onclick=()=>confirmDo('Delete this return record?',()=>{remove('returns',d.id);closeModal();render();viewOrder(o.id)})}})}
+function rentPanel(o){const R=oLines(o.id).filter(l=>l.kind==='rent');if(!R.length)return '';const dep=depHeld(o.id);
+ return `<h3>Equipment on rent &amp; returns</h3><div class="tw"><table class="sm"><tr><th>Equipment</th><th class="n">Items</th><th>Rental period</th><th class="n">With customer</th><th></th></tr>
+ ${R.map(l=>{const rs=retOf(l.id);return `<tr><td>${esc(l.name)}${rs.map(r=>`<div class="m">↩ ${fmtD(r.date)} · ${r.qty} back (${esc(r.source)})${r.note?' · '+esc(r.note):''}${r.deposit&&r.deposit!=='Held'?' · deposit '+esc(r.deposit.toLowerCase()):''} <a href="#" data-act="retEdit" data-id="${r.id}" data-l="${l.id}">edit</a> <a href="#" data-act="retDel" data-id="${r.id}" data-o="${o.id}">delete</a></div>`).join('')}</td><td class="n">${rentUnits(l)}</td><td>${fmtD(o.start_date||o.date)} – ${fmtD(rentThrough(o,l))}<div class="m">${Math.max(1,ofN(l.months)||1)} month${Math.max(1,ofN(l.months)||1)>1?'s':''}, min. 1 month</div></td><td class="n"><b>${heldQty(l)}</b></td><td class="n">${heldQty(l)>0?`<button class="b s" data-act="retAdd" data-l="${l.id}">Record return</button>`:'<span class="tag g">All returned</span>'}</td></tr>`}).join('')}</table></div>
+ ${dep?`<p class="m">Deposit held: <b>${inr0(dep)}</b>. Refund it, or adjust it against the last invoice (+ Deposit adjustment in the invoice form), once all dues are clear.</p>`:''}`}
+/* ---- vendor orders ---- */
+const PO_ST=['Draft','Sent','Delivered','Closed','Cancelled'];
+const po=id=>db.vendor_orders.find(x=>x.id===id);
+const poLines=p=>{try{const a=JSON.parse(p.lines||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
+function nextPoNo(dateISO){const pre=db.settings.prefix||'SSC',d=dateISO||today(),y=d.slice(0,4),m=MON[+d.slice(5,7)-1];
+ const mx=Math.max(0,...db.vendor_orders.filter(p=>String(p.number||'').startsWith(pre+'/PO/')).map(p=>parseInt(String(p.number).split('/').pop(),10)||0));
+ return `${pre}/PO/${y}/${m}/${String(mx+1).padStart(4,'0')}`}
+function poFromLines(L){return L.filter(l=>l.vendor_id&&!isDep(l)).map(l=>({name:l.name,uom:l.uom,qty:ofN(l.qty),vrate:l.vrate===''?'':ofN(l.vrate),amount:Math.round(lineCost(l)*100)/100,kind:l.kind||'',units:l.kind==='rent'?rentUnits(l):'',months:l.kind==='rent'?Math.max(1,ofN(l.months)||1):'',vendor_id:l.vendor_id,note:l.kind==='rent'?'Monthly rent, minimum billing 1 month':l.kind==='transport'?'Transport at actuals':''}))}
+function makePOs(oid){const o=ord(oid);if(!o)return;const L=oLines(oid),g={};
+ poFromLines(L).forEach(x=>{(g[x.vendor_id]||(g[x.vendor_id]=[])).push(x)});
+ const vids=Object.keys(g);if(!vids.length){toast('No lines with a vendor on this order');return}
+ let made=0,skipped=0;
+ vids.forEach(vid=>{if(db.vendor_orders.some(p=>p.order_id===oid&&p.vendor_id===vid&&p.status!=='Cancelled')){skipped++;return}
+  const ls=g[vid].map(({vendor_id,...r})=>r);save('vendor_orders',{id:uid(),number:nextPoNo(today()),order_id:oid,vendor_id:vid,date:today(),status:'Draft',notes:'',lines:JSON.stringify(ls),total:Math.round(sum(ls,x=>x.amount)*100)/100});made++});
+ render();viewOrder(oid);toast(made?`${made} vendor order${made>1?'s':''} created${skipped?`, ${skipped} already existed`:''}`:'Every vendor already has an order. Open one and use Refresh lines if the order changed.')}
+function poRefresh(id){const p=po(id);if(!p)return;if(p.status!=='Draft'){toast('Only a draft can be refreshed. Cancel it and create a new one.');return}
+ const ls=poFromLines(oLines(p.order_id)).filter(x=>x.vendor_id===p.vendor_id).map(({vendor_id,...r})=>r);
+ save('vendor_orders',{...p,lines:JSON.stringify(ls),total:Math.round(sum(ls,x=>x.amount)*100)/100});render();viewPO(id);toast('Lines refreshed from the order')}
+function poStatus(id,st){const p=po(id);if(!p)return;save('vendor_orders',{...p,status:st});render();viewPO(id)}
+function poDel(id){const p=po(id);if(!p)return;confirmDo('Delete this vendor order?',()=>{remove('vendor_orders',id);closeModal();render();viewOrder(p.order_id)})}
+function poHTML(p){const v=vend(p.vendor_id)||{},o=ord(p.order_id)||{},c=cust(o.customer_id)||{},N=nokOf(c),S=db.settings,A=db.assets||{},L=poLines(p);
+ return `<div class="paper"><div class="hd"><div class="brand">${A.logo?`<img src="${A.logo}" alt="">`:''}<div><b>${esc(S.company)}</b>${S.address?`<div>${esc(S.address).replace(/\n/g,'<br>')}</div>`:''}${S.contact?`<div>${esc(S.contact)}</div>`:''}</div></div><div class="ti"><h1>PURCHASE ORDER</h1><div>PO No. <b>${esc(p.number)}</b></div></div></div>
+ <table class="mt"><tr><td class="l">PO Date</td><td><b>: ${fmtD(p.date)}</b></td><td class="l bl">Customer order</td><td><b>: ${esc(o.number||'–')}</b></td></tr><tr><td class="l">Delivery needed by</td><td><b>: ${fmtD(o.start_date||o.date)}</b></td><td class="l bl">Status</td><td><b>: ${esc(p.status)}</b></td></tr></table>
+ <div class="cu">To : <b>${esc(v.company||v.name||'')}</b>${v.name&&v.company?` &nbsp;·&nbsp; Contact : ${esc(v.name)}`:''}${v.phone?` &nbsp;·&nbsp; Phone : ${esc(v.phone)}`:''}</div>
+ <div class="cu">Deliver to : <b>${esc(c.name||'')}</b>${c.address?`, ${esc(c.address)}`:''}${N.phone?` &nbsp;·&nbsp; Contact : ${esc(N.name||'')} ${esc(N.phone)}`:''}</div>
+ <table class="it"><tr><th style="width:42px">S.No.</th><th>Item</th><th class="n" style="width:80px">Qty</th><th style="width:70px">Unit</th><th class="n" style="width:100px">Rate</th><th class="n" style="width:110px">Amount</th></tr>
+ ${L.map((l,k)=>`<tr><td>${k+1}</td><td>${esc(l.name)}${l.note?`<div style="color:#555;font-size:11px">${esc(l.note)}${l.kind==='rent'?` · ${l.units} item${l.units>1?'s':''} × ${l.months} month${l.months>1?'s':''}`:''}</div>`:''}</td><td class="n">${l.qty}</td><td>${esc(l.uom)}</td><td class="n">${l.vrate===''?'–':inr(l.vrate)}</td><td class="n">${inr(l.amount)}</td></tr>`).join('')}</table>
+ <div class="ft"><div class="lf"><b>Terms</b><div style="color:#444;font-size:11.5px;margin-top:4px">• Rates are excluding GST; add GST only if applicable and shown on your invoice.<br>• Rentals are billed monthly with a minimum of 1 month, even if returned earlier.<br>• Please deliver to the address above and confirm delivery on WhatsApp.<br>• Payment to you after delivery, against your invoice quoting this PO number.${p.notes?`<br>• ${esc(p.notes)}`:''}</div></div>
+ <div class="rt"><table class="tt"><tr><td><b>Order total (ex-GST)</b></td><td class="n"><b>${inr(sum(L,x=>x.amount))}</b></td></tr></table><div style="text-align:right;margin-top:16px"><b>${esc(S.company.toUpperCase())}</b><br><br><br>${esc(S.signatory)}<br><span style="color:#555">Authorized Signature</span></div></div></div>
+ <div class="note">This is a computer generated purchase order.</div></div>`}
+function viewPO(id){const p=po(id);if(!p)return;const v=vend(p.vendor_id)||{};
+ modal(esc(p.number),`<div class="bar"><button class="b p" data-act="poPdf" data-id="${id}">⬇ Download PDF</button><button class="b wa" data-act="poSend" data-id="${id}" style="color:#128c4a;border-color:#bbf7d0;background:#f0fdf4">💬 Send to vendor</button><label class="f" style="margin:0;display:flex;gap:6px;align-items:center">Status <select data-chg="poStatus" data-id="${id}">${PO_ST.map(s=>`<option ${s===p.status?'selected':''}>${s}</option>`).join('')}</select></label>${p.status==='Draft'?`<button class="b s" data-act="poRefresh" data-id="${id}">Refresh lines</button>`:''}<button class="b s d" data-act="poDel" data-id="${id}">Delete</button></div>
+ <p class="m">${esc(v.company||v.name||'')} · ${p.status==='Draft'?'Draft: check the lines, then send it to the vendor.':''}</p>
+ <div id="prev" style="overflow:auto"><div id="prevIn" style="transform-origin:0 0">${poHTML(p)}</div></div>`,
+ {wide:1,mount:()=>{const w=Math.min(1,($('#prev').clientWidth-2)/794);if(w<1){$('#prevIn').style.transform=`scale(${w})`;$('#prev').style.height=($('#prevIn').firstElementChild.offsetHeight*w+4)+'px'}}})}
+const poFile=p=>String(p.number||'PO').replace(/\//g,'-')+'.pdf';
+async function makePoPdf(p){const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff';host.innerHTML=poHTML(p);document.body.appendChild(host);
+ try{return {w:html2pdf().set({margin:0,filename:poFile(p),image:{type:'jpeg',quality:.98},html2canvas:{scale:2,useCORS:true,scrollX:0,scrollY:0,x:0,y:0,width:794,windowWidth:794},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['avoid-all']}}).from(host.firstElementChild)}}
+ finally{setTimeout(()=>host.remove(),20000)}}
+async function poPdf(id){const p=po(id);if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}toast('Preparing PDF…');try{const {w}=await makePoPdf(p);await w.save();toast('PDF downloaded')}catch(e){toast('PDF failed: '+e.message)}}
+async function sendPO(id){const p=po(id),v=vend(p.vendor_id)||{},o=ord(p.order_id)||{},c=cust(o.customer_id)||{};
+ const msg=`Hi ${vName(v)||'team'}, Amrit here from Swayam Senior Care. Please find our purchase order ${p.number} attached, for delivery from ${fmtD(o.start_date||o.date)}. Delivery address and contact are on the order. Kindly confirm once delivered. Thank you.`;
+ if(typeof html2pdf==='undefined'){toast('PDF library not loaded – check internet');return}toast('Preparing PDF…');
+ try{const {w}=await makePoPdf(p);const blob=await w.outputPdf('blob');const file=new File([blob],poFile(p),{type:'application/pdf'});
+  if(p.status==='Draft')save('vendor_orders',{...p,status:'Sent'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg});render();return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=poFile(p);a.click();
+  if(intlNum(v.phone)){window.open(waLink(v.phone,v.name,msg),'_blank');toast(`PDF downloaded – attach it in the WhatsApp chat with ${vName(v)}`)}else toast('PDF downloaded – no phone number for this vendor');render()}
+ catch(e){if(e.name!=='AbortError')toast('Could not send: '+e.message)}}
+function poCards(){const list=[...db.vendor_orders].sort((a,b)=>a.date<b.date?1:-1);
+ return `<div class="cards">${list.map(p=>{const v=vend(p.vendor_id)||{},o=ord(p.order_id)||{},c=cust(o.customer_id)||{};return `<div class="card"><div style="display:flex;gap:8px"><div style="flex:1;min-width:0"><div class="m">${esc(p.number)} · ${fmtD(p.date)}</div><h4>${esc(v.company||v.name||'–')}</h4></div><span class="tag ${p.status==='Delivered'||p.status==='Closed'?'g':p.status==='Cancelled'?'':'w'}">${p.status}</span></div>
+  <div class="m">${esc(o.number||'')} · ${esc(c.name||'')} · ${poLines(p).map(l=>esc(l.name)).join(', ')}</div><div><b>${inr0(p.total)}</b> <span class="m">ex-GST, payable to vendor</span></div><div class="row"><button class="b s p" data-act="poView" data-id="${p.id}">Open</button></div></div>`}).join('')||'<p class="m">No vendor orders yet. Open a customer order and use Create vendor orders.</p>'}</div>`}
+/* ---- renewal reminders: equipment rent and carer service beyond the invoiced duration ---- */
+const rnSnz=()=>{try{return JSON.parse(localStorage.getItem('ssc_rn_snooze')||'{}')}catch(e){return {}}};
+function rnSnooze(k){const s=rnSnz();s[k]=today();try{localStorage.setItem('ssc_rn_snooze',JSON.stringify(s))}catch(e){}}
+function renewals(all){const t=today(),sn=all?{}:rnSnz(),out=[];
+ db.orders.filter(o=>!ordEnded(o)).forEach(o=>{const c=cust(o.customer_id);if(!c||c.status==='Closed')return;const L=oLines(o.id),invs=db.invoices.filter(i=>i.order_id===o.id),seen=new Set();
+  L.filter(l=>l.kind==='rent'&&heldQty(l)>0).forEach(l=>{const th=rentThrough(o,l);if(t>=addDays(th,-3))out.push({k:'rent:'+l.id,o,c,type:'rent',due:th,text:`${l.name}: rental period ${t>th?'ended':'ends'} ${fmtD(th)}, ${heldQty(l)} still with the customer. Extend the rental or record the return.`})});
+  L.filter(l=>DAYU.has(l.uom)&&!isChg(l)).forEach(l=>{if(seen.has(l.name))return;const ends=invs.filter(i=>(invLines(i)||[]).some(x=>x.name===l.name)).map(i=>i.period_to).sort();const last=ends[ends.length-1];
+   if(last&&last<t){seen.add(l.name);out.push({k:'care:'+o.id+':'+l.name,o,c,type:'care',due:last,text:`${l.name}: service continues but is invoiced only up to ${fmtD(last)}. Renew (new invoice) or end the service.`})}})});
+ return out.filter(x=>sn[x.k]!==t).sort((a,b)=>a.due<b.due?-1:1)}
+function renewRows(R){return R.map(x=>`<div class="card"><h4>${esc(x.c.name)} <span class="m">${esc(x.o.number)}</span></h4><div class="m">${esc(x.text)}</div><div class="row">${x.type==='care'?`<button class="b s p" data-act="newInv" data-o="${x.o.id}">Create invoice</button>`:`<button class="b s p" data-act="editOrder" data-id="${x.o.id}">Extend rental</button>`}<button class="b s" data-act="rnOpen" data-o="${x.o.id}">Open order</button><button class="b s" data-act="rnSnooze" data-k="${esc(x.k)}">Remind tomorrow</button></div></div>`).join('')}
+function renewPanel(){if(isCareTeam())return '';const R=renewals();return R.length?`<h3>Renewals due</h3><div class="cards">${renewRows(R)}</div>`:''}
+// once a day, when the office app opens on the dashboard, ask about anything running past what is invoiced or rented
+function renewPopup(force){if(isCareTeam())return;const R=renewals();if(!R.length){if(force)closeModal();return}
+ if(!force){if(localStorage.getItem('ssc_rn_pop')===today()||$('#modal').classList.contains('on'))return;try{localStorage.setItem('ssc_rn_pop',today())}catch(e){}}
+ modal(`⏰ ${R.length} renewal${R.length>1?'s':''} to decide`,`<div id="rnpop"><p class="m">Equipment rent or carer service has gone past what was rented or invoiced. Choose what to do for each.</p><div class="cards">${renewRows(R)}</div></div>`,{wide:1})}
 
 /* ============ CONTACTS ============ */
 const AVC=['#2563eb','#7c3aed','#db2777','#ea580c','#0d9488','#4f46e5','#0891b2','#65a30d'];
@@ -1307,7 +1589,7 @@ function invoiceForm(cid,editId,oid){
  ${F.t('Due date','due_date',d0.due_date,{type:'date',id:'i_due'})}</div>
  <div id="i_noord" class="hint w" style="display:none">Create an order for this customer first. <button type="button" class="b s" id="i_mko">+ New order</button></div>
  <h3>Lines</h3><div class="tw"><table class="sm olt" id="ilt"><thead><tr><th>Service</th><th>Unit</th><th>Qty</th><th>Price (₹)</th><th class="n">Amount</th><th></th></tr></thead><tbody></tbody></table></div>
- <div class="bar" style="margin-top:8px"><button type="button" class="b s" id="iadd">+ Add line</button><span class="sp"></span><span>Total <b id="itot"></b></span></div>
+ <div class="bar" style="margin-top:8px"><button type="button" class="b s" id="iadd">+ Add line</button><button type="button" class="b s" id="iadj">+ Deposit adjustment</button><span class="sp"></span><span>Total <b id="itot"></b></span></div>
  <div class="hint" id="i_h"></div><div class="g">${F.a('Internal notes','notes',d0.notes)}</div>
  <div class="act">${E?'<button type="button" class="b d" id="idel">Delete</button>':''}<button type="button" class="b" data-close>Cancel</button><button class="b p">${E?'Save':'Create invoice'}</button></div></form>`,
  {wide:1,mount:()=>{
@@ -1318,6 +1600,8 @@ function invoiceForm(cid,editId,oid){
   tb.addEventListener('input',e=>{const t=e.target,tr=t.closest('tr[data-i]');if(!tr||!t.dataset.f)return;const l=L[+tr.dataset.i];l[t.dataset.f]=t.value;tr.querySelector('[data-amt]').innerHTML=`<b>${inr(lineAmt(l))}</b>`;tot()});
   tb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){L.splice(+b.dataset.rm,1);draw()}});
   g('iadd').onclick=()=>{L.push({name:'',uom:'Item',qty:1,rate:'',vendor_id:'',vrate:''});draw()};
+  g('iadj').onclick=()=>{const o=O();if(!o){toast('Pick an order first');return}const held=depHeld(o.id)-sum(L.filter(l=>l.kind==='depadj'),lineAmt);if(held<=0){toast('No deposit is held on this order');return}
+   L.push({name:'Refundable deposit adjusted',uom:'Item',qty:1,rate:-Math.round(held*100)/100,vendor_id:'',vrate:'',kind:'depadj'});draw()};
   const due=()=>{g('i_due').value=addDays(g('i_d').value,+db.settings.dueDays||3)};
   const hint=()=>{const c=C();const n=delivered(c.id,g('i_f').value,g('i_to').value);g('i_h').textContent=`Days marked delivered for ${c.name} in this period: ${n}.`+(g('i_t').value==='first'?` First invoice is upfront for ${c.first_days} days.`:'')+' Vendor costs come from the order lines.'};
   const fill=(full)=>{const c=C(),o=O();g('i_noord').style.display=o?'none':'';if(!o){L=[];draw();hint();return}
@@ -1330,9 +1614,9 @@ function invoiceForm(cid,editId,oid){
    if(!g('i_to').value||g('i_to').value<f)g('i_to').value=endOfMonth(f);
    const to=g('i_to').value,billed=nm=>sum(others.flatMap(i=>invLines(i)||[]).filter(x=>x.name===nm),x=>x.qty);
    L=oLines(o.id).map(l=>{let q=Number(l.qty)||0;
-    if(t!=='order'){if(DAYU.has(l.uom))q=t==='first'?(+c.first_days||15):t==='monthly'?(delivered(c.id,f,to)||diffDays(f,to)+1):q;
+    if(t!=='order'){if(l.kind)q=Math.max(0,q-billed(l.name));else if(DAYU.has(l.uom))q=t==='first'?(+c.first_days||15):t==='monthly'?(delivered(c.id,f,to)||diffDays(f,to)+1):q;
      else if(l.uom==='Month')q=t==='monthly'?1:q;else q=Math.max(0,q-billed(l.name))}
-    return {name:l.name,uom:l.uom,qty:q,rate:l.rate,vendor_id:l.vendor_id,vrate:l.vrate}});
+    return {name:l.name,uom:l.uom,qty:q,rate:l.rate,vendor_id:l.vendor_id,vrate:l.vrate,kind:l.kind||'',offering_id:l.offering_id||''}});
    draw();hint()};
   if(!E){g('i_n').value=nextInvoiceNo(g('i_d').value);due();fill(true)}else{draw();hint();g('i_noord').style.display=O()?'none':''}
   g('i_c').onchange=()=>{d0.order_id='';g('i_o').innerHTML=oOpts(g('i_c').value);fill(true)};g('i_o').onchange=()=>fill(true);
@@ -2433,7 +2717,7 @@ const officeBase=()=>APP==='care'?(db.settings.officeUrl||OFFICE_URL_DEF):here()
 // carers show as "Name – Carer (GDA M)"
 const normUrl=(u,d)=>{u=String(u||'').trim();if(!/^https?:\/\/[^\s]+$/.test(u))return d;return u.endsWith('/')||/\.html$/.test(u)?u:u+'/'};
 const sLabel=s=>{const g=/^m/i.test(s.gender||'')?' M':/^f/i.test(s.gender||'')?' F':'';return `${s.name||''} – Carer (${s.type||'Other'}${g})`};
-const CARE_TL={customers:'Patients',staff:'Carers'};
+const CARE_TL={customers:'Patients',staff:'Carers',offerings:'Products'};
 const tl=k=>(isCareTeam()&&CARE_TL[k])||TL[k];
 const aadCarerId=a=>{const d=String(a||'').replace(/\D/g,'');return d.length===12?`${db.settings.prefix||'SSC'}-C-${d.slice(-4)}`:''};
 const nextCarerId=()=>{const n=Math.max(1000,...db.staff.map(s=>+((String(s.carer_id||'').match(/(\d+)\D*$/)||[])[1]||0)))+1;return `${db.settings.prefix||'SSC'}-C-${n}`};
@@ -2650,6 +2934,10 @@ const A={nkGo:d=>nkGo(d.k),
  addLead:()=>leadForm(),editLead:d=>leadForm(d.id),
  onboard:d=>onboardLead(d.id),editCust:d=>onboardForm(null,d.id),openLead:d=>openLead(d.id),
  addSource:()=>sourceForm(),editSource:d=>sourceForm(d.id),openSource:d=>openSource(d.id),
+ ofEdit:d=>offeringForm(d.id||null),ofSeg:d=>{ofUI.g=d.g;render()},ofCsv:()=>ofCsv(),ofPdf:()=>ofPdf(),ofRules:()=>ofRules(),ofSuggest:d=>ofApplySuggest(d.id),ofVP:d=>vendorPriceForm(d.o,d.id||null),
+ poMake:d=>makePOs(d.id),poView:d=>viewPO(d.id),poPdf:d=>poPdf(d.id),poSend:d=>sendPO(d.id),poRefresh:d=>poRefresh(d.id),poDel:d=>poDel(d.id),poTab:d=>{filters.ovw=d.k;render()},poStatus:(d,el)=>poStatus(d.id,el.value),
+ retAdd:d=>returnForm(d.l),retEdit:d=>returnForm(d.l,d.id),retDel:d=>confirmDo('Delete this return record?',()=>{remove('returns',d.id);const o=ord(d.o);render();o&&viewOrder(o.id)}),
+ rnSnooze:d=>{rnSnooze(d.k);render();if($('#modal').classList.contains('on')&&$('#modal').querySelector('#rnpop'))renewPopup(true)},rnOpen:d=>{closeModal();viewOrder(d.o)},
  newOrder:d=>orderForm(d.id||null),editOrder:d=>orderForm(null,d.id),viewOrder:d=>viewOrder(d.id),
  ordClose:d=>{const o=ord(d.id);if(d.v==='Yes'&&!confirm('Close this order? It moves to Closed once all its invoices are paid.'))return;save('orders',{...o,closed:d.v,end_date:d.v==='Yes'?(o.end_date&&o.end_date<=today()?o.end_date:today()):o.end_date});render();viewOrder(o.id)},
  ctab:d=>openCust(d.id,d.k),custDetails:d=>custDetails(d.id),
@@ -2704,6 +2992,7 @@ const A={nkGo:d=>nkGo(d.k),
  signoutAll:()=>confirmDo('Sign out ALL devices? Every office, care team and carer phone or laptop must sign in again the next time it opens. Passcodes and passkeys stay the same.',async()=>{try{const j=await remote('signoutAll');store.epoch=String(j.epoch);localStorage.setItem('ssc_cfg',JSON.stringify(store));toast('All other devices are signed out')}catch(e){toast('Not done: '+e.message)}}),
  signout:()=>holdOut()||confirmDo(store.mode==='sheet'?'Sign out of this device? You will need the passcode to sign in again. Data in the Google Sheet is not touched.':'Disconnect this device? (In "this device only" mode the local data is kept in this browser.)',()=>{localStorage.removeItem('ssc_cfg');location.reload()}),
 };
+document.addEventListener('change',e=>{const el=e.target.closest('[data-chg]');if(el&&A[el.dataset.chg])A[el.dataset.chg](el.dataset,el)});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||!A[el.dataset.act])return;if(el.tagName==='A')e.preventDefault();A[el.dataset.act](el.dataset,el)});
 
 /* ============ device lock (WebAuthn: Windows Hello / fingerprint / face / device PIN) ============ */
